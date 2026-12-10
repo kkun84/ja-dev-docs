@@ -26,7 +26,18 @@ describe("loadTranslations", () => {
       const loaded = yield* loadTranslations().pipe(Effect.provide(testLayer({ stored })))
 
       expect(loaded).toStrictEqual([
-        { page, record, display: { title: "題名", description: undefined, markdown: "\n## 節\n\n本文\n", headings: ["Section"] } }
+        {
+          page,
+          record,
+          display: {
+            title: "題名",
+            description: undefined,
+            release: undefined,
+            approved: undefined,
+            markdown: "\n## 節\n\n本文\n",
+            headings: ["Section"]
+          }
+        }
       ])
     })
   )

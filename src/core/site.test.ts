@@ -8,6 +8,7 @@ import {
   hostLabel,
   hostOf,
   licenseOf,
+  releaseDate,
   sectionOf,
   sourceFileUrl,
   type VariantLike
@@ -84,17 +85,54 @@ describe("alertsToCallouts", () => {
   })
 })
 
+describe("releaseDate", () => {
+  it("原文のサイトと同じ英語の書き方にする", () => {
+    expect(releaseDate("2026-01-05")).toBe("January 5, 2026")
+    expect(releaseDate("2026-12-31")).toBe("December 31, 2026")
+  })
+
+  it("読めない日付は書かれたまま返す", () => {
+    expect(releaseDate("2026-13-01")).toBe("2026-13-01")
+    expect(releaseDate("2026-00-01")).toBe("2026-00-01")
+    expect(releaseDate("next week")).toBe("next week")
+  })
+})
+
 describe("displayPage", () => {
   it("フロントマターの題名と説明を使う", () => {
     const page = displayPage("---\ntitle: \"題名\"\nintro: 'It''s here'\nversions:\n  fpt: \"*\"\n---\n## 節\n\n本文\n", ["Section"])
 
-    expect(page).toStrictEqual({ title: "題名", description: "It's here", markdown: "## 節\n\n本文\n", headings: ["Section"] })
+    expect(page).toStrictEqual({
+      title: "題名",
+      description: "It's here",
+      release: undefined,
+      approved: undefined,
+      markdown: "## 節\n\n本文\n",
+      headings: ["Section"]
+    })
   })
 
   it("題名が無ければ先頭の見出しを題名にし、本文と見出しの一覧から除く", () => {
     const page = displayPage("---\nOrder: 1\nMetaDescription: 説明\n---\n# 題名 <!-- note -->\n\n## 節\n", ["Title", "Section"])
 
-    expect(page).toStrictEqual({ title: "題名", description: "説明", markdown: "\n## 節\n", headings: ["Section"] })
+    expect(page).toStrictEqual({
+      title: "題名",
+      description: "説明",
+      release: undefined,
+      approved: undefined,
+      markdown: "\n## 節\n",
+      headings: ["Section"]
+    })
+  })
+
+  it("VS Codeのリリースノートの日付、エディション、版と、文書の日付を読む", () => {
+    const page = displayPage(
+      "---\nDate: 2026-11-11\nDownloadVersion: 1.146.0\nProductEdition: Stable\nDateApproved: 11/11/2026\n---\n# 1.146\n",
+      []
+    )
+
+    expect(page.release).toStrictEqual({ date: "November 11, 2026", edition: "Stable", version: "1.146.0" })
+    expect(page.approved).toBe("11/11/2026")
   })
 
   it("題名にする見出しから、入れ子や閉じていないHTMLコメントも除く", () => {

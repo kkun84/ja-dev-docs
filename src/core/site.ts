@@ -128,14 +128,57 @@ const stripComments = (text: string): string => {
   return current.replaceAll("<!--", "")
 }
 
+/** VS Codeのリリースノートの、題名の下に原文のサイトが出す版の情報。 */
+export interface Release {
+  /** 原文のサイトと同じ英語の書き方の日付。例: `November 11, 2026`。 */
+  readonly date: string
+  /** 例: `Stable`。 */
+  readonly edition: string | undefined
+  /** ダウンロードできる版。例: `1.146.0`。 */
+  readonly version: string | undefined
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+] as const
+
+/** `2026-11-11`を、原文のサイトと同じ`November 11, 2026`にする。読めない日付は書かれたまま返す。 */
+export const releaseDate = (date: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  const month = match === null ? undefined : MONTHS[Number(capture(match, 2)) - 1]
+  return match === null || month === undefined ? date : `${month} ${Number(capture(match, 3))}, ${capture(match, 1)}`
+}
+
 /** 表示するために整えた訳文。 */
 export interface DisplayPage {
   readonly title: string | undefined
   readonly description: string | undefined
+  /** VS Codeのリリースノートの版の情報。 */
+  readonly release: Release | undefined
+  /** VS Codeの文書の、本文の最後に原文のサイトが出す日付(`DateApproved`)。 */
+  readonly approved: string | undefined
   /** 描画するMarkdown。フロントマターと、題名にした先頭の見出しは除いてある。 */
   readonly markdown: string
   /** 描画するMarkdownの見出しに対応する、原文の見出し。 */
   readonly headings: ReadonlyArray<string>
+}
+
+const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => {
+  const date = fields.get("Date")
+  return date === undefined
+    ? undefined
+    : { date: releaseDate(date), edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
 }
 
 /**
@@ -151,6 +194,8 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
   return {
     title: fields.get("title") ?? fields.get("PageTitle") ?? (h1 === null ? undefined : stripComments(capture(h1, 1)).trim()),
     description: fields.get("intro") ?? fields.get("MetaDescription"),
+    release: releaseOf(fields),
+    approved: fields.get("DateApproved"),
     markdown: alertsToCallouts(displayInline(markdown)),
     headings: h1 === null ? originalHeadings : originalHeadings.slice(1)
   }

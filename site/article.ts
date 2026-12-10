@@ -61,6 +61,75 @@ const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string
 const OriginalLink = <M>(h: Html.H<M>, article: Article) =>
   h.p.class("original-link").children(h.a.attr("href", article.url).children("原文(英語)を読む"))
 
+// 原文のサイトと同じく、リリースノートの題名の下に日付とエディション、ダウンロードの一覧を出す。文言とリンクは原文のまま。
+const DOWNLOADS: ReadonlyArray<{ readonly platform: string; readonly links: ReadonlyArray<readonly [string, string]> }> = [
+  {
+    platform: "Windows",
+    links: [
+      ["x64", "win32-x64-user"],
+      ["Arm64", "win32-arm64-user"]
+    ]
+  },
+  {
+    platform: "macOS",
+    links: [
+      ["Universal", "darwin-universal-dmg"],
+      ["Intel", "darwin-x64-dmg"],
+      ["Apple silicon", "darwin-arm64-dmg"]
+    ]
+  },
+  {
+    platform: "Linux",
+    links: [
+      [".deb", "linux-deb-x64"],
+      [".rpm", "linux-rpm-x64"],
+      [".tar.gz", "linux-x64"],
+      ["Snap", "linux-snap-x64"]
+    ]
+  }
+]
+
+const ReleaseInfo = <M>(h: Html.H<M>, article: Article) => {
+  const { release } = article
+  if (release === undefined) {
+    return null
+  }
+  const { version } = release
+  return [
+    h.p
+      .class("release-metadata")
+      .children(
+        h.span.children(`Release date: ${release.date}`),
+        release.edition === undefined ? null : h.span.class("release-channel").children(release.edition)
+      ),
+    version === undefined
+      ? null
+      : h.details
+          .class("release-downloads")
+          .attr("data-pagefind-ignore", "all")
+          .children(
+            h.summary.children(`Downloads for ${version}`),
+            h.dl.children(
+              DOWNLOADS.map(({ platform, links }) =>
+                h.div
+                  .class("release-downloads-platform")
+                  .children(
+                    h.dt.children(platform),
+                    h.dd.children(
+                      links.map(([label, target]) =>
+                        h.a.attr("href", `https://update.code.visualstudio.com/${version}/${target}/stable`).children(label)
+                      )
+                    )
+                  )
+              )
+            )
+          )
+  ]
+}
+
+const Approved = <M>(h: Html.H<M>, article: Article) =>
+  article.approved === undefined ? null : h.div.class("body-footer").children(article.approved)
+
 const vscodeView = <M>(h: Html.H<M>, article: Article) =>
   h.div.class("layout layout-vscode").children(
     h.aside
@@ -79,8 +148,10 @@ const vscodeView = <M>(h: Html.H<M>, article: Article) =>
           .attr("data-pagefind-body", "")
           .children(
             h.h1.children(article.title),
+            ReleaseInfo(h, article),
             h.div.class("article-tools").attr("data-pagefind-ignore", "all").children(ModelSlot(h, article), OriginalLink(h, article)),
-            Variants(h, article)
+            Variants(h, article),
+            Approved(h, article)
           )
       ),
     h.aside

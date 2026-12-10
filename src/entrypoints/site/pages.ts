@@ -4,7 +4,17 @@ import { fallbackNav, localizeNav, navFor, NavTreeSchema, pathTo, type NavItem, 
 
 import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
-import { bookmarklet, groupPages, hostLabel, hostOf, licenseOf, sourceFileUrl, type License, type Page } from "../../core/site.ts"
+import {
+  bookmarklet,
+  groupPages,
+  hostLabel,
+  hostOf,
+  licenseOf,
+  sourceFileUrl,
+  type License,
+  type Page,
+  type Release
+} from "../../core/site.ts"
 import { loadTranslations } from "../../services/site.ts"
 import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
@@ -23,6 +33,8 @@ export interface VariantData {
   readonly page: string
   readonly title: string
   readonly description: string | undefined
+  readonly release: Release | undefined
+  readonly approved: string | undefined
   readonly record: TranslationRecord
 }
 
@@ -47,7 +59,14 @@ const readSite = Effect.gen(function* () {
   const variants = yield* Effect.forEach(translations, ({ page, record, display }) =>
     Effect.promise(() => renderMarkdown(display.markdown, { origin: record, originalHeadings: display.headings, translated })).pipe(
       Effect.map((rendered): Variant => ({
-        data: { page, title: display.title ?? page, description: display.description, record },
+        data: {
+          page,
+          title: display.title ?? page,
+          description: display.description,
+          release: display.release,
+          approved: display.approved,
+          record
+        },
         rendered
       }))
     )
@@ -128,6 +147,10 @@ export interface Article {
   readonly flavor: Flavor
   readonly title: string
   readonly description: string | undefined
+  /** VS Codeのリリースノートの版の情報。 */
+  readonly release: Release | undefined
+  /** VS Codeの文書の、本文の最後に出す日付。 */
+  readonly approved: string | undefined
   /** 原文のURL。 */
   readonly url: string
   readonly nav: NavTree
@@ -151,6 +174,8 @@ export const articleOf = (site: Site, page: SitePage): Article => {
     flavor: hostOf(page.id) === "docs.github.com" ? "github" : "vscode",
     title: data.title,
     description: data.description,
+    release: data.release,
+    approved: data.approved,
     url: data.record.url,
     nav,
     trail: trailOf(nav, page.id),

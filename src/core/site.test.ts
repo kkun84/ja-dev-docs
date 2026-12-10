@@ -147,6 +147,29 @@ describe("displayPage", () => {
     expect(displayPage('---\ntitle: "broken\nPageTitle: 予備\n---\n', []).title).toBe('"broken')
     expect(displayPage('---\ntitle: "\\u3042"\n---\n', []).title).toBe("あ")
   })
+
+  it("GitHub Docsの既定のツール、使える人と製品、下のページの一覧を読む", () => {
+    const children = JSON.stringify("* [概要](/a/b)\n\n  **導入**の文。\n  2行目。\n* [手順](/a/c)\n* 文だけの項目")
+    const page = displayPage(
+      `---\ndefaultTool: cli\ndefaultPlatform: mac\npermissions: "管理者"\nproduct: "[Pro](/plans)"\nchildPages: ${children}\n---\n本文\n`,
+      []
+    )
+
+    expect(page).toMatchObject({
+      defaultTool: "cli",
+      defaultPlatform: "mac",
+      permissions: "管理者",
+      product: "[Pro](/plans)",
+      children: [
+        { path: "/a/b", title: "概要", intro: "**導入**の文。\n2行目。" },
+        { path: "/a/c", title: "手順", intro: undefined }
+      ]
+    })
+  })
+
+  it("リストの無い下のページの一覧は空にする", () => {
+    expect(displayPage('---\nchildPages: "文だけ"\n---\n', []).children).toStrictEqual([])
+  })
 })
 
 describe("見出しのID", () => {

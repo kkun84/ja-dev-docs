@@ -18,6 +18,7 @@ import {
   RateLimiter,
   RequestQueue,
   SourceRepository,
+  SourceSite,
   TranslationStore,
   Translator,
   WorkflowDispatcher,
@@ -60,6 +61,8 @@ export interface TestOptions {
   /** bot判定の結果。`"not-configured"`なら、秘密鍵が登録されていない。 */
   readonly human?: boolean | "not-configured"
   readonly rateLimited?: boolean
+  /** 原文のサイトの転送。キーは転送元のURL、値は転送先のパス。 */
+  readonly redirects?: Readonly<Record<string, string>>
   /** 公開済みのページ。 */
   readonly published?: ReadonlyArray<string>
 }
@@ -90,6 +93,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
 
 export type TestServices =
   | SourceRepository
+  | SourceSite
   | Translator
   | CallBudget
   | RequestQueue
@@ -203,6 +207,7 @@ export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> 
       })
       return Layer.mergeAll(
         sourceLayer(options, record),
+        Layer.succeed(SourceSite, { redirect: (url) => Effect.succeed(Option.fromUndefinedOr(options.redirects?.[url])) }),
         modelLayers(options, record),
         storeLayers(options, record),
         edgeLayers(options, record),

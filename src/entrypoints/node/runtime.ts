@@ -2,6 +2,7 @@ import { Effect, Exit, Layer } from "effect"
 import { DEFAULT_CHAIN } from "../../core/model.ts"
 import { geminiTranslatorLayer } from "../../layers/http/gemini.ts"
 import { sourceRepositoryLayer } from "../../layers/http/source-repository.ts"
+import { sourceSiteLayer } from "../../layers/http/source-site.ts"
 import { disableFetchTimeouts } from "../../layers/node/fetch.ts"
 import { translationStoreLayer } from "../../layers/node/translation-store.ts"
 import { describeCause } from "../../services/errors.ts"
@@ -17,6 +18,7 @@ export const storeLayer = translationStoreLayer({ directory: CONTENT_DIRECTORY, 
 export const translationLayer = (environment: NodeJS.ProcessEnv, apiKey: string) =>
   Layer.mergeAll(
     sourceRepositoryLayer({ fetch, githubToken: environment["GITHUB_TOKEN"] }),
+    sourceSiteLayer(fetch),
     geminiTranslatorLayer({ apiKey, fetch }),
     storeLayer
   )

@@ -360,8 +360,10 @@ describe("VS Codeのタブ、action-card、機能の状態", () => {
   })
 
   it("タブとaction-cardのタグは、展開できずに残ったタグに数えない", () => {
-    expect(unresolvedLiquid(tabs)).toStrictEqual([])
-    expect(unresolvedLiquid('{% action-card title="x" %}\n{% /action-card %}\n')).toStrictEqual([])
+    // 変数はすべて値があるものとし、タグだけを見る。
+    const everyVariable = (path: string): string => path
+    expect(unresolvedLiquid(tabs, everyVariable)).toStrictEqual([])
+    expect(unresolvedLiquid('{% action-card title="x" %}\n{% /action-card %}\n', everyVariable)).toStrictEqual([])
   })
 })
 
@@ -410,6 +412,27 @@ describe("フロントマター", () => {
     expect(run(text, nothing).markdown).toBe(text)
   })
 
+  it("導入文、使える人、下のページの一覧はMarkdownとして断片に分けて訳す", () => {
+    const children = JSON.stringify("* [Child page](/a/b)\n\n  About the child.")
+    const result = run(`---\npermissions: "Owners and **admins**."\nchildPages: ${children}\n---\nBody text here.\n`, fake)
+
+    expect(result.plan.segments.map((segment) => segment.text)).toHaveLength(4)
+    expect(result.markdown).toBe(
+      `---\npermissions: "訳Owners and **admins**."\nchildPages: ${JSON.stringify("* 訳[Child page](/a/b)\n\n  訳About the child.")}\n---\n訳Body text here.\n`
+    )
+  })
+
+  it("フロントマターのMarkdownの構造を変える訳は採らない", () => {
+    const page = `---\nintro: ${JSON.stringify("First line here\\\nand the second line.")}\n---\nBody text here.\n`
+    const result = run(
+      page,
+      rewrite((source) => source.replaceAll(/(⟦\w+⟧)|[A-Za-z ]+/g, (_all, mark?: string) => (mark === undefined ? "訳" : `${mark}- Step `)))
+    )
+
+    expect(result.verdict.failed.map((failure) => failure.errors)).toStrictEqual([["page structure"]])
+    expect(result.markdown).toBe(page.replace("Body text here.", "訳."))
+  })
+
   it("引用符が閉じていない値は訳さない", () => {
     expect(run("---\ntitle: 'broken\n---\nBody text here.\n", fake).markdown).toBe("---\ntitle: 'broken\n---\n訳Body text here.\n")
   })
@@ -429,10 +452,13 @@ describe("対応表", () => {
 
 describe("unresolvedLiquid", () => {
   it("展開できずに残ったタグの名前を、重複なく返す", () => {
-    expect(unresolvedLiquid("{% ifversion x %}{% data variables.a.b %}{% raw %}{% endraw %}{% endif %}{% ifversion y %}")).toStrictEqual([
-      "ifversion",
-      "endif"
-    ])
+    expect(
+      unresolvedLiquid("{% ifversion x %}{% data variables.a.b %}{% raw %}{% endraw %}{% endif %}{% ifversion y %}", variables)
+    ).toStrictEqual(["ifversion", "endif", "data variables.a.b"])
+  })
+
+  it("展開したときに記録したタグがあれば、それを使う", () => {
+    expect(unresolvedLiquid("{% data variables.product.prodname_copilot_short %}", variables, ["for"])).toStrictEqual(["for"])
   })
 })
 

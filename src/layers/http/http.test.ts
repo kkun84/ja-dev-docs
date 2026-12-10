@@ -2,11 +2,12 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
-import { BotCheck, SourceRepository, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
 import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
+import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
 import { workflowDispatcherLayer } from "./workflow-dispatcher.ts"
 
@@ -169,6 +170,40 @@ describe("geminiTranslatorLayer", () => {
       expect(yield* Effect.flip(translate(rejected.fetch))).toMatchObject({ _tag: "ModelRequestFailed", status: 400 })
       expect(rejected.sent).toHaveLength(1)
       expect(yield* Effect.flip(translate(fakeFetch().fetch))).toMatchObject({ _tag: "ModelRequestFailed", status: undefined })
+    })
+  )
+})
+
+describe("sourceSiteLayer", () => {
+  const siteOf = (fetch: Fetch) => SourceSite.use((site) => Effect.succeed(site)).pipe(Effect.provide(sourceSiteLayer(fetch)))
+  const redirectTo =
+    (location: string, status = 301) =>
+    () =>
+      new Response(null, { status, headers: { location } })
+
+  it.effect("転送されるページは転送先のパスを返し、転送を追わない", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(redirectTo("/en/copilot/concepts/customizations/plugins"))
+      const site = yield* siteOf(fetch)
+
+      expect(yield* site.redirect("https://docs.github.com/en/copilot/concepts/agents/about-plugins")).toStrictEqual(
+        Option.some("/en/copilot/concepts/customizations/plugins")
+      )
+      expect(sent[0]?.init?.redirect).toBe("manual")
+      expect(sent[0]?.init?.method).toBe("HEAD")
+    })
+  )
+
+  it.effect("転送されなければNone、サーバーの障害と応答が無いことはSourceUnavailable", () =>
+    Effect.gen(function* () {
+      const url = "https://docs.github.com/en/x"
+
+      expect(yield* (yield* siteOf(fakeFetch(text("", 404)).fetch)).redirect(url)).toStrictEqual(Option.none())
+      expect(yield* (yield* siteOf(fakeFetch(text("", 200)).fetch)).redirect(url)).toStrictEqual(Option.none())
+      expect(yield* Effect.flip((yield* siteOf(fakeFetch(text("", 503)).fetch)).redirect(url))).toStrictEqual(
+        new SourceUnavailable({ url, detail: "HTTP 503" })
+      )
+      expect((yield* Effect.flip((yield* siteOf(fakeFetch().fetch)).redirect(url)))._tag).toBe("SourceUnavailable")
     })
   )
 })

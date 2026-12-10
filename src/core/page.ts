@@ -23,9 +23,13 @@ import {
 } from "./segment.ts"
 import { sameSkeleton, skeletonOf } from "./skeleton.ts"
 import { capture } from "./text.ts"
+import { unresolvedVariables } from "./variables.ts"
 
-// フロントマターのうち、訳すキー。
-const FRONT_MATTER_KEYS: ReadonlySet<string> = new Set(["title", "shortTitle", "intro", "PageTitle", "MetaDescription"])
+// フロントマターのうち、1行の文として訳すキー。
+const FRONT_MATTER_KEYS: ReadonlySet<string> = new Set(["title", "shortTitle", "PageTitle", "MetaDescription"])
+// フロントマターのうち、Markdownとして訳すキー。GitHub Docsの導入文、「Who can use this feature?」の囲み、分類のページの下のページの一覧。
+// 値は複数の段落やリストを含むので、本文と同じく断片に分ける。
+const FRONT_MARKDOWN_KEYS: ReadonlySet<string> = new Set(["intro", "permissions", "product", "childPages"])
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/
 const FRONT_MATTER_LINE = /^(\w+):[ \t]+(.+)$/
 
@@ -44,6 +48,8 @@ export interface PagePlan {
   readonly frontLines: ReadonlyArray<string> | undefined
   /** フロントマターの行の番号と、その行の値の断片。 */
   readonly frontSegments: ReadonlyMap<number, Segment>
+  /** フロントマターの行の番号と、その行のMarkdownの値から断片を取り出したもの。 */
+  readonly frontMarkdown: ReadonlyMap<number, Prepared>
   /** 本文とフロントマターの、すべての断片。 */
   readonly segments: ReadonlyArray<Segment>
   readonly kinds: ReadonlyMap<number, SegmentKind>
@@ -75,6 +81,15 @@ const scalar = (raw: string): string | undefined => {
   return /^[|>&*![{]/.test(value) ? undefined : value.replace(/\s+#.*$/, "")
 }
 
+// フロントマターの1行から、訳すキーとその値を取り出す。
+const frontEntry = (line: string): { readonly key: string; readonly value: string | undefined } | undefined => {
+  const match = FRONT_MATTER_LINE.exec(line)
+  const key = capture(match, 1)
+  return match !== null && (FRONT_MATTER_KEYS.has(key) || FRONT_MARKDOWN_KEYS.has(key))
+    ? { key, value: scalar(capture(match, 2)) }
+    : undefined
+}
+
 /** 原文から、訳す断片と、訳を差し込む先を取り出す。 */
 export const planPage = (text: string, options: PlanOptions): PagePlan => {
   const masker = new Masker(options.seed)
@@ -83,11 +98,21 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
   const segments = [...prepared.segments]
   const kinds = new Map(prepared.kinds)
   const frontSegments = new Map<number, Segment>()
+  const frontMarkdown = new Map<number, Prepared>()
   // フロントマターはLiquidを含み、厳密なYAMLでないことがあるので、1行の「キー: 値」だけを行単位で扱う。
   const frontLines = front?.split("\n")
   for (const [index, line] of (frontLines ?? []).entries()) {
-    const match = FRONT_MATTER_LINE.exec(line)
-    const value = match !== null && FRONT_MATTER_KEYS.has(capture(match, 1)) ? scalar(capture(match, 2)) : undefined
+    const entry = frontEntry(line)
+    const value = entry?.value
+    if (value !== undefined && FRONT_MARKDOWN_KEYS.has(entry?.key ?? "")) {
+      const markdown = renumber(prepare(value, masker, options), segments.length)
+      segments.push(...markdown.segments)
+      for (const [id, kind] of markdown.kinds) {
+        kinds.set(id, kind)
+      }
+      frontMarkdown.set(index, markdown)
+      continue
+    }
     const masked = value === undefined ? "" : maskInline(maskBlocks(value, masker, options), masker)
     if (hasText(masked)) {
       const segment = { id: segments.length + 1, text: masked }
@@ -96,7 +121,18 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
       frontSegments.set(index, segment)
     }
   }
-  return { masker, body: prepared, endsWithNewline: body.endsWith("\n"), frontLines, frontSegments, segments, kinds }
+  return { masker, body: prepared, endsWithNewline: body.endsWith("\n"), frontLines, frontSegments, frontMarkdown, segments, kinds }
+}
+
+// 断片の番号をずらす。フロントマターのMarkdownの断片を、本文の断片の後ろに続けて数えるため。
+const renumber = (prepared: Prepared, offset: number): Prepared => {
+  const shift = (segment: Segment): Segment => ({ id: segment.id + offset, text: segment.text })
+  return {
+    ...prepared,
+    segments: prepared.segments.map((segment) => shift(segment)),
+    ranges: prepared.ranges.map((range) => Object.assign({}, range, { segment: shift(range.segment) })),
+    kinds: new Map([...prepared.kinds].map(([id, kind]) => [id + offset, kind]))
+  }
 }
 
 /** モデルに渡す、目印と中身の対応表。渡す断片に含まれる目印だけを入れる。 */
@@ -132,22 +168,25 @@ const keepLeadingMarker = (source: string, text: string): string => {
     : marker + text.slice(bare.length).trimStart()
 }
 
-// 本文に訳を差し込み、目印を原文に戻したMarkdown。フロントマターの断片は本文に無いので影響しない。
-const bodyWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): string =>
-  plan.masker.unmask(assemble(plan.body, translations))
+// 本文とフロントマターのMarkdownの値に訳を差し込み、目印を原文に戻したMarkdownの並び。
+const documentsWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): ReadonlyArray<string> =>
+  [plan.body, ...plan.frontMarkdown.values()].map((prepared) => plan.masker.unmask(assemble(prepared, translations)))
+
+const skeletonsWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): ReadonlyArray<string> =>
+  documentsWith(plan, translations).flatMap((document, index) => [`document ${index}`].concat(skeletonOf(document)))
 
 /**
  * 断片ごとの検査を通った訳のうち、本文に差し込むと文書構造を原文から変えるものを見つける。
  * 断片だけを見ても分からないもの(行頭に来た記号が見出しになる、URLの直後の記号がURLに入る、など)を、
  * ページ全体を構文解析して確かめる。全部を差し込んで変わらなければ、それで済ませる。
- * 変わるときは、1つずつ足していき、足すと変わる訳を外す。
+ * 変わるときは、まとまりを半分ずつに分けて足していき、足すと変わる訳を外す。
  */
 const structureBreakers = (plan: PagePlan, candidates: ReadonlyMap<number, string>): ReadonlySet<number> => {
-  const original = skeletonOf(bodyWith(plan, new Map()))
+  const original = skeletonsWith(plan, new Map())
   const kept = new Map<number, string>()
   const breakers = new Set<number>()
   const keeps = (entries: ReadonlyArray<readonly [number, string]>): boolean =>
-    sameSkeleton(original, skeletonOf(bodyWith(plan, new Map([...kept, ...entries]))))
+    sameSkeleton(original, skeletonsWith(plan, new Map([...kept, ...entries])))
   // 構造を保つまとまりは丸ごと採り、崩すまとまりは半分に分けて調べる。1つずつ調べると、大きなページで解析の回数が訳の数だけ増えるため。
   const settle = (entries: ReadonlyArray<readonly [number, string]>): void => {
     if (entries.length === 0) {
@@ -238,6 +277,12 @@ export const renderPage = (plan: PagePlan, translations: ReadonlyMap<number, str
   const render = renderMasked(options, plan.masker)
   const body = plan.masker.unmask(assemble(plan.body, translations), render)
   const lines = plan.frontLines?.map((line, index) => {
+    const markdown = plan.frontMarkdown.get(index)
+    // Markdownの値は、訳した断片が1つも無ければ原文の行のまま残す。
+    if (markdown !== undefined && markdown.segments.some((segment) => translations.has(segment.id))) {
+      const value = plan.masker.unmask(assemble(markdown, translations), render)
+      return line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(value)}`)
+    }
     const translated = translations.get(plan.frontSegments.get(index)?.id ?? 0)
     return translated === undefined
       ? line
@@ -256,7 +301,15 @@ const LIQUID_TAG = /\{%-?\s*(\w+)[^%\n]*%\}/g
 // VS Codeのタブとaction-card(`{% action-card %}`は`action`と読む)は、表示用のHTMLにする。
 const EXPECTED_TAGS: ReadonlySet<string> = new Set(["data", "raw", "endraw", "tabs", "tab", "action"])
 
-/** 展開できずに原文に残ったLiquidのタグの名前。表示が崩れる原因になるので、記録に残す。 */
-export const unresolvedLiquid = (text: string): ReadonlyArray<string> => [
-  ...new Set([...text.matchAll(LIQUID_TAG)].map((match) => capture(match, 1)).filter((tag) => !EXPECTED_TAGS.has(tag)))
+/**
+ * 展開できずに原文に残ったLiquidのタグの名前と、値を決められない変数(`data variables.…`)。表示が崩れる原因になるので、記録に残す。
+ * `expanded`は、展開したときに記録したタグ。無ければ原文に残るタグを探す。
+ */
+export const unresolvedLiquid = (
+  text: string,
+  variables: (path: string) => string | undefined,
+  expanded?: ReadonlyArray<string>
+): ReadonlyArray<string> => [
+  ...(expanded ?? new Set([...text.matchAll(LIQUID_TAG)].map((match) => capture(match, 1)).filter((tag) => !EXPECTED_TAGS.has(tag)))),
+  ...unresolvedVariables(text, variables).map((path) => `data variables.${path}`)
 ]

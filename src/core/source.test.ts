@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pageId, pageUrl, parsePageUrl, parseSitePath, rawUrl, sourceOf } from "./source.ts"
+import { githubContentPath, latestReleaseNotes, pageId, pageUrl, parsePageUrl, parseSitePath, rawUrl, sourceOf } from "./source.ts"
 
 describe("parsePageUrl", () => {
   it.each([
@@ -61,5 +61,32 @@ describe("ページの名前とURL", () => {
     )
     expect(sourceOf("code.visualstudio.com")?.candidates("docs/a")).toStrictEqual(["docs/a.md", "docs/a/index.md"])
     expect(sourceOf("example.com")).toBeUndefined()
+  })
+})
+
+describe("latestReleaseNotes", () => {
+  it("版を数として比べ、いちばん新しいリリースノートのページを選ぶ", () => {
+    const latest = latestReleaseNotes(["v1_99.md", "v1_147.md", "v1_100.md", "README.md", "images"])
+
+    expect(latest === undefined ? undefined : pageUrl(latest)).toBe("https://code.visualstudio.com/updates/v1_147")
+  })
+
+  it("メジャーの版が上がれば、マイナーの版が小さくても新しい", () => {
+    const latest = latestReleaseNotes(["v1_200.md", "v2_0.md"])
+
+    expect(latest?.path).toBe("updates/v2_0")
+  })
+
+  it("リリースノートが無ければundefined", () => {
+    expect(latestReleaseNotes(["README.md", "v1_147.txt"])).toBeUndefined()
+  })
+})
+
+describe("githubContentPath", () => {
+  it("言語と版を除いた、原文のリポジトリでのパスにする", () => {
+    expect(githubContentPath("/en/get-started/start-your-journey/")).toBe("get-started/start-your-journey")
+    expect(githubContentPath("/enterprise-cloud@latest/admin/overview")).toBe("admin/overview")
+    expect(githubContentPath("/en/enterprise-server@3.18/admin")).toBe("admin")
+    expect(githubContentPath("/free-pro-team@latest")).toBe("")
   })
 })

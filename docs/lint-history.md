@@ -30,6 +30,14 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ## fallow（[.fallowrc.json](../.fallowrc.json)）
 
+### `entry`: Workerの入口と`cloudflare.config.ts`
+
+以前はfallowのwranglerの対応が`wrangler.jsonc`の`main`からWorkerの入口を見つけていました。CloudflareのCLIを`cf`に替えたので、Workerの入口(`src/entrypoints/worker/index.ts`)と、`cf`が読む`cloudflare.config.ts`を、手で入口に加えました。
+
+### `boundaries`: `layers-http`から`layers-d1`へ
+
+翻訳のジョブは、D1の列をCloudflareのREST APIで読み書きします(`src/layers/http/d1-rest.ts`)。REST APIの呼び出しはfetchの実装なので`layers-http`に置き、`layers-d1`の`D1Client`の形と、値をSQLのリテラルにする関数を使います。`layers-cloudflare`と`layers-node`が`layers-d1`を使えるのと同じ理由で、`layers-http`にも許しました。
+
 ### `ignoreDependencies`
 
 `@effect/language-service`と`@effect/tsgo`を入れています。前者はtsconfigのプラグイン、後者は`scripts/typecheck.ts`が実行ファイルとして呼ぶので、importの解析では使用を検出できません。
@@ -47,6 +55,14 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 vscode-ext-templateでは、`core`が使える外部パッケージは`effect`だけです。このリポジトリでは、Markdownの構文解析が翻訳の中心なので、純粋な構文解析のライブラリ(`unified`、`remark-parse`、`remark-gfm`、`mdast-util-to-string`、`github-slugger`、`yaml`)も許しました。どれも入出力をせず、同じ入力から同じ結果を返します。
 
 `src/core`のテストは、原文の写しを読むのに`node:fs`を、実行にvitestを使うので、テストファイルは除外しました。
+
+`ARCH-EFFECT-001`と`ARCH-CALL-001`は、`src/core`と`src/services`から外とのやりとりを禁じます。前者はfallowの分類で通信、保存、時間待ち、シェル、データベース、DOM、乱数に当たる呼び出しを、後者は`globalThis`、`document`、`localStorage`、`crypto`、`process`などの大域オブジェクトの呼び出しを見つけます。前者だけでは`localStorage`や`crypto.randomUUID`を見逃したので、後者を足しました。外とのやりとりは`src/services/ports.ts`のサービスを通して殻に任せます。
+
+`ARCH-EFFECT-002`は、画面の部品(`site`)から通信と保存を禁じます。ブラウザで通信するのは、島が使うサービスの実装(`site/request-browser.ts`)と、島を動かす入口(`site/client.ts`)だけなので、この2つは除外しました。
+
+## 層ごとの外部パッケージの許可リスト（[scripts/lint/layer-imports](../scripts/lint/layer-imports/README.md)）
+
+fallowのrule packは禁止リストしか書けず、`ARCH-EXTERNAL-001`は知っているパッケージを並べるだけでした。新しいパッケージを足すと、どの層からでも読み込めてしまいます。そこで、`src/core`、`src/services`、Workerの中で動く層、`site`について、読み込んでよい外部パッケージを許可リストで検査する自作lintを足しました。
 
 ## 型検査
 

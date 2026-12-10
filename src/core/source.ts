@@ -55,6 +55,13 @@ const github: Source = {
   }
 }
 
+/**
+ * GitHub Docsの本文のリンク(`/enterprise-cloud@latest/admin/…`、`/en/get-started/…`)から、
+ * 原文のリポジトリでの`content/`からのパスを作る。版はどれも同じファイルを指すので除く。
+ */
+export const githubContentPath = (href: string): string =>
+  stripLanguage(href.replaceAll(/^\/+|\/+$/g, "")).replace(/^(?:free-pro-team|enterprise-cloud|enterprise-server)@[^/]+(?:\/|$)/, "")
+
 const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github].map((source) => [source.host, source]))
 
 /** ホスト名から原文のサイトを引く。対象外のホストは`undefined`。 */
@@ -118,3 +125,25 @@ export const parsePageUrl = (input: string): PageRef | undefined => {
  */
 export const parseSitePath = (pathname: string): PageRef | undefined =>
   parsePageUrl(pathname.slice(1).replace(/^(https?):\/(?!\/)/, "$1://"))
+
+/** VS Codeのリリースノートを置く、原文のサイトとリポジトリのディレクトリ。 */
+export const RELEASE_NOTES = { source: vscode, directory: "release-notes" } as const
+
+const RELEASE_NOTES_FILE = /^v(\d+)_(\d+)\.md$/
+
+/**
+ * VS Codeのリリースノートのファイル名(`v1_147.md`など)から、いちばん新しい版のページを選ぶ。
+ * 版は数として比べる(`v1_99`より`v1_100`が新しい)。リリースノートが1つも無ければ`undefined`。
+ */
+export const latestReleaseNotes = (names: ReadonlyArray<string>): PageRef | undefined => {
+  let latest: { readonly major: number; readonly minor: number; readonly name: string } | undefined
+  for (const name of names) {
+    const match = RELEASE_NOTES_FILE.exec(name)
+    const major = Number(match?.[1])
+    const minor = Number(match?.[2])
+    if (match !== null && (latest === undefined || major > latest.major || (major === latest.major && minor > latest.minor))) {
+      latest = { major, minor, name: `v${match[1]}_${match[2]}` }
+    }
+  }
+  return latest === undefined ? undefined : { source: vscode, path: `updates/${latest.name}` }
+}

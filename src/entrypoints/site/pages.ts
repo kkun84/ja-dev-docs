@@ -1,4 +1,8 @@
-// Astroのページから使う、訳文のコレクションの読み方。Astroのページには表示だけを書き、計算はここを通してsrc/coreに任せる。
+// サイトの画面(site/)から使う、訳文の読み方。画面には表示だけを書き、計算はここを通してsrc/coreに任せる。
+import { Effect, Schema } from "effect"
+import { fallbackNav, localizeNav, navFor, NavTreeSchema, pathTo, type NavItem, type NavTree } from "../../core/nav.ts"
+import { childPagesMarkdown, releaseMinor, releaseNotesNav } from "../../core/presentation.ts"
+
 import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
 import {
@@ -7,33 +11,110 @@ import {
   hostLabel,
   hostOf,
   licenseOf,
-  sidebar,
   sourceFileUrl,
-  stashHeadingIds,
   type License,
   type Page,
-  type RenderedHeading
+  type Release
 } from "../../core/site.ts"
+import { loadTranslations } from "../../services/site.ts"
+import { TranslationStore } from "../../services/ports.ts"
+import { storeLayer } from "../node/runtime.ts"
 
-/** 訳文のコレクションの1件のデータ。ローダーが入れる。 */
+export { REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
+import { renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
+
+/** ナビゲーションの1項目。 */
+export type SiteNavItem = NavItem
+/** 1つのナビゲーション。 */
+export type SiteNavTree = NavTree
+
+/** 1ページの、モデルごとの訳の1つのデータ。 */
 export interface VariantData {
   /** ページの場所。 */
   readonly page: string
   readonly title: string
   readonly description: string | undefined
+  readonly release: Release | undefined
+  readonly approved: string | undefined
+  readonly shortTitle: string | undefined
+  readonly defaultPlatform: string | undefined
+  readonly defaultTool: string | undefined
   readonly record: TranslationRecord
 }
 
-/** 訳文のコレクションの1件。Astroの`getCollection("translations")`が返すもののうち、使う部分。 */
+/** 本文の周りに出す、Markdownで書かれた短い文。 */
+export interface Snippets {
+  /** 題名の下の導入文。 */
+  readonly lead: RenderedMarkdown | undefined
+  /** GitHub Docsの「Who can use this feature?」の、使える人と製品。 */
+  readonly permissions: RenderedMarkdown | undefined
+  readonly product: RenderedMarkdown | undefined
+  /** GitHub Docsのカテゴリのページの、下のページの一覧。 */
+  readonly children: RenderedMarkdown | undefined
+}
+
+/** 1ページの、モデルごとの訳の1つ。 */
 export interface Variant {
   readonly data: VariantData
-  readonly rendered?: { readonly html: string; readonly metadata?: { readonly headings?: ReadonlyArray<RenderedHeading> } }
+  readonly rendered: RenderedMarkdown
+  readonly snippets: Snippets
 }
 
 export type SitePage = Page<Variant>
 
-/** コレクションの訳を、ページごとにまとめる。 */
-export const toPages = (variants: ReadonlyArray<Variant>): ReadonlyArray<SitePage> => groupPages(variants, (variant) => variant.data)
+/** サイトに載せるもの。 */
+export interface Site {
+  readonly pages: ReadonlyArray<SitePage>
+  /** 原文のサイトのナビゲーション。訳があるページは訳の題名にしてある。 */
+  readonly navs: ReadonlyArray<NavTree>
+}
+
+const readSite = Effect.gen(function* () {
+  const translations = yield* loadTranslations()
+  const translated = new Set(translations.map((translation) => translation.page))
+  const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) => {
+    const render = (markdown: string, originalHeadings: ReadonlyArray<string>) =>
+      renderMarkdown(markdown, { origin: { page: origin, file: record.file }, originalHeadings, translated })
+    // 無い文は描画せず、`Promise.all`が`undefined`のまま返す。
+    const snippet = (markdown: string | undefined) => (markdown === undefined ? undefined : render(markdown, []))
+    return Effect.promise(() =>
+      Promise.all([
+        render(display.markdown, display.headings),
+        snippet(display.description),
+        snippet(display.permissions),
+        snippet(display.product),
+        snippet(display.children === undefined ? undefined : childPagesMarkdown(display.children))
+      ])
+    ).pipe(
+      Effect.map(([rendered, lead, permissions, product, children]): Variant => ({
+        data: {
+          page,
+          title: display.title ?? page,
+          // 検索結果やmetaに出す説明は、Markdownの記号を除いた文字にする。
+          description: lead === undefined ? undefined : textOf(lead.tree).trim(),
+          release: display.release,
+          approved: display.approved,
+          shortTitle: display.shortTitle,
+          defaultPlatform: display.defaultPlatform,
+          defaultTool: display.defaultTool,
+          record
+        },
+        rendered,
+        snippets: { lead, permissions, product, children }
+      }))
+    )
+  })
+  const pages = groupPages(variants, (variant) => variant.data)
+  const titles = new Map(pages.map((page) => [page.id, page.primary.data.title]))
+  const navs = yield* Effect.forEach(yield* (yield* TranslationStore).navs, (json) =>
+    Schema.decodeEffect(Schema.fromJsonString(NavTreeSchema))(json)
+  )
+  const site: Site = { pages, navs: navs.map((nav) => localizeNav(nav, titles)) }
+  return site
+}).pipe(Effect.withSpan("readSite"))
+
+/** 保存してある訳文とナビゲーションを読み、訳文を描画して、ページごとにまとめる。 */
+export const loadSite = readSite.pipe(Effect.provide(storeLayer))
 
 /** 場所の順に並べた、原文のサイトごとのページの一覧。 */
 export const pagesByHost = (
@@ -49,18 +130,20 @@ export const pagesByHost = (
     pages: grouped
   }))
 
-/** ページのサイドバー。同じ節の訳したページだけを並べる。 */
-export const sidebarFor = (pages: ReadonlyArray<SitePage>, current: string): ReturnType<typeof sidebar> =>
-  sidebar(
-    pages.map((page) => ({ id: page.id, title: page.primary.data.title })),
-    current
+/**
+ * ページの左側のナビゲーション。VS Codeのリリースノートは、原文のサイトと同じく版の一覧にする。
+ * 原文のナビゲーションに載っていなければ、同じ節の訳したページを並べる。
+ */
+const navOf = (site: Site, page: string): NavTree =>
+  (releaseMinor(page) === undefined ? undefined : releaseNotesNav(site.pages.map((each) => each.id))) ??
+  navFor(site.navs, page) ??
+  fallbackNav(
+    site.pages.map((each) => ({ id: each.id, title: each.primary.data.title })),
+    page
   )
 
-/** 訳のHTML。既定以外の訳は、見出しのIDが重複しないよう`data-id`に退避する。切り替えたときにスクリプトで入れ替える。 */
-export const variantHtml = (variant: Variant, isPrimary: boolean): string => {
-  const html = variant.rendered?.html ?? ""
-  return isPrimary ? html : stashHeadingIds(html)
-}
+/** ナビゲーションの中の、ページまでの項目の並び。 */
+const trailOf = (nav: NavTree, page: string): ReadonlyArray<NavItem> => pathTo(nav.items, page)
 
 /** 帰属表示に出す内容。 */
 export interface Attribution {
@@ -75,7 +158,7 @@ export interface Attribution {
 const SHORT_COMMIT_LENGTH = 7
 const DATE_LENGTH = 10
 
-export const attributionOf = ({ record }: VariantData): Attribution => {
+const attributionOf = ({ record }: VariantData): Attribution => {
   const url = sourceFileUrl(record)
   return {
     url: record.url,
@@ -92,5 +175,62 @@ export const usageOf = (origin: string): { readonly site: string; readonly host:
   return { site, host: new URL(site).host, bookmarklet: bookmarklet(site) }
 }
 
-/** 読者に見せるモデルの名前。 */
-export const modelName = (model: string): string => modelLabel(model)
+/** 原文のサイトの種類。画面の作りを原文のサイトに合わせて変える。 */
+export type { Flavor }
+
+/** 1ページの画面に要るもの。 */
+export interface Article {
+  readonly id: string
+  readonly flavor: Flavor
+  readonly title: string
+  /** パンくずリストの最後に出す、短い題名。 */
+  readonly shortTitle: string | undefined
+  /** metaに出す説明。Markdownの記号を除いた文字。 */
+  readonly description: string | undefined
+  /** 題名の下の導入文と、GitHub Docsの「Who can use this feature?」。既定の訳のもの。 */
+  readonly snippets: Snippets
+  /** GitHub Docsのプラットフォームとツールの切り替えの既定。 */
+  readonly defaults: { readonly platform: string | undefined; readonly tool: string | undefined }
+  /** VS Codeのリリースノートの版の情報。 */
+  readonly release: Release | undefined
+  /** VS Codeの文書の、本文の最後に出す日付。 */
+  readonly approved: string | undefined
+  /** 原文のURL。 */
+  readonly url: string
+  readonly nav: NavTree
+  /** ナビゲーションの中の、このページまでの項目。 */
+  readonly trail: ReadonlyArray<NavItem>
+  /** 既定の訳を先頭にした、モデルごとの訳。 */
+  readonly variants: ReadonlyArray<{
+    readonly model: string
+    readonly label: string
+    readonly rendered: RenderedMarkdown
+    readonly attribution: Attribution
+  }>
+}
+
+/** 1ページの画面に要るものを集める。 */
+export const articleOf = (site: Site, page: SitePage): Article => {
+  const nav = navOf(site, page.id)
+  const { data } = page.primary
+  return {
+    id: page.id,
+    flavor: hostOf(page.id) === "docs.github.com" ? "github" : "vscode",
+    title: data.title,
+    shortTitle: data.shortTitle,
+    description: data.description,
+    snippets: page.primary.snippets,
+    defaults: { platform: data.defaultPlatform, tool: data.defaultTool },
+    release: data.release,
+    approved: data.approved,
+    url: data.record.url,
+    nav,
+    trail: trailOf(nav, page.id),
+    variants: page.variants.map((variant) => ({
+      model: variant.data.record.model,
+      label: modelLabel(variant.data.record.model),
+      rendered: variant.rendered,
+      attribution: attributionOf(variant.data)
+    }))
+  }
+}

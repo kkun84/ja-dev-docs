@@ -8,7 +8,7 @@ pre-commit:
   piped: true
   jobs:
     - name: format
-      glob: "**/*.{ts,astro,json,jsonc,md,mdx,yml,yaml,html,css}"
+      glob: "**/*.{ts,json,jsonc,md,mdx,yml,yaml,html,css}"
       exclude: &generated ["content/**", "test/fixtures/**"]
       run: pnpm -s exec oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true

@@ -1,12 +1,13 @@
 // Cloudflare Workerの入口。訳があるページは静的ファイルとして先に配信されるので、ここに来るのはそれ以外のURLだけ。
 //
 // - 原文のURLの書き方の揺れ(https://付き、URLエンコード)を、正規の形へリダイレクトする。
-// - 訳がまだ無いページでは、翻訳をリクエストする画面を返す。
+// - 訳がまだ無いページでは、翻訳をリクエストする画面(サイトのビルドが作った静的ファイル)を返す。
 // - /api/request: bot判定で確かめてから、順番待ちの列に入れ、翻訳のワークフローを起動する。
 // - /api/status: リクエストしたページの状態を返す。
 //
 // 訳文やサイトの部品、Markdownの解析は読み込まない。Workerを小さく保ち、ページが増えてもデプロイの上限に届かないようにする。
 import { Effect, Option, Schema } from "effect"
+import { fillRequestPage, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
 import type { Env } from "../../layers/cloudflare/bindings.ts"
 import type { Fetch } from "../../layers/http/fetch.ts"
 import { describeCause } from "../../services/errors.ts"
@@ -35,24 +36,39 @@ const handleStatus = Effect.fn("handleStatus")(function* (url: URL) {
   return Option.match(reply, { onNone: () => rejection("unsupported"), onSome: (status) => json(status) })
 })
 
-const handlePage = (url: URL, env: Env): Response => {
+/** 訳がまだ無いページの画面が、サイトのビルドに無かった。 */
+class RequestPageMissing extends Schema.TaggedError<RequestPageMissing, { readonly brand: unique symbol }>()("RequestPageMissing", {
+  status: Schema.Finite
+}) {}
+
+// 画面はサイトのビルドが静的ファイルとして作る。どのページかとサイトキーだけを埋めて返す。
+const untranslatedPage = Effect.fn("untranslatedPage")(function* (url: URL, page: string, env: Env) {
+  const response = yield* Effect.promise(() => env.ASSETS.fetch(new URL(`/${REQUEST_PAGE_DIRECTORY}/`, url).toString()))
+  const html = response.ok ? fillRequestPage(yield* Effect.promise(() => response.text()), page, env.TURNSTILE_SITE_KEY) : undefined
+  if (html === undefined) {
+    return yield* new RequestPageMissing({ status: response.status })
+  }
+  return requestPage(html)
+})
+
+const handlePage = (url: URL, env: Env) => {
   const reply = resolvePage(url.pathname)
   if (reply.kind === "redirect") {
-    return redirect(reply.location)
+    return Effect.succeed(redirect(reply.location))
   }
-  return reply.kind === "untranslated" ? requestPage(reply.page, env.TURNSTILE_SITE_KEY) : notFound()
+  return reply.kind === "untranslated" ? untranslatedPage(url, reply.page, env) : Effect.succeed(notFound())
 }
 
-const route = (request: Request, env: Env) => {
+const route = Effect.fn("route")(function* (request: Request, env: Env) {
   const url = new URL(request.url)
   if (url.pathname === "/api/request" && request.method === "POST") {
-    return handleRequest(request)
+    return yield* handleRequest(request)
   }
   if (url.pathname === "/api/status" && request.method === "GET") {
-    return handleStatus(url)
+    return yield* handleStatus(url)
   }
-  return Effect.succeed(url.pathname.startsWith("/api/") ? apiNotFound() : handlePage(url, env))
-}
+  return url.pathname.startsWith("/api/") ? apiNotFound() : yield* handlePage(url, env)
+})
 
 /** Workerを作る。`fetch`は、原文のリポジトリ、bot判定、ワークフローの起動に使う。 */
 export const createWorker = (fetch: Fetch) => ({
@@ -66,4 +82,6 @@ export const createWorker = (fetch: Fetch) => ({
     )
 })
 
-export default createWorker(fetch)
+// Workerの`fetch`は、`globalThis`以外を`this`にして呼ぶと「Illegal invocation」で失敗する。
+// 層は`options.fetch(...)`の形で呼ぶので、そのまま渡さず、`this`を持たない関数に包む。
+export default createWorker((url, init) => fetch(url, init))

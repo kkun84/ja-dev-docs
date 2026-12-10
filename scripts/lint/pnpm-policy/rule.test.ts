@@ -11,27 +11,44 @@ const valid = [
   '  "@vscode/vsce-sign": false'
 ].join("\n")
 
+const TODAY = "2026-12-10"
+
 describe("checkWorkspace", () => {
   it("必須の設定が揃っていれば通す", () => {
-    expect(checkWorkspace(valid)).toStrictEqual([])
+    expect(checkWorkspace(valid, TODAY)).toStrictEqual([])
   })
 
   it("必須の設定が無ければ指摘する", () => {
-    expect(checkWorkspace("")).toHaveLength(4)
+    expect(checkWorkspace("", TODAY)).toHaveLength(4)
   })
 
   it("minimumReleaseAgeを緩めたら指摘する", () => {
-    expect(checkWorkspace(valid.replace("10080", "10079"))).toStrictEqual(["pnpm-workspace.yaml: minimumReleaseAge must be >= 10080"])
+    expect(checkWorkspace(valid.replace("10080", "10079"), TODAY)).toStrictEqual([
+      "pnpm-workspace.yaml: minimumReleaseAge must be >= 10080"
+    ])
   })
 
-  it("除外の一覧を指摘する", () => {
-    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - foo`)).toStrictEqual([
-      "pnpm-workspace.yaml: minimumReleaseAgeExclude is not allowed"
+  it("除外の一覧には、許した名前@版だけを期限まで書ける", () => {
+    const exclude = (entry: string) => `${valid}\nminimumReleaseAgeExclude:\n  - "${entry}"`
+
+    expect(checkWorkspace(exclude("cf@1.0.0"), "2026-12-17")).toStrictEqual([])
+    expect(checkWorkspace(exclude("cf@1.0.0"), "2026-12-18")).toStrictEqual([
+      "pnpm-workspace.yaml: the exception for cf@1.0.0 expired on 2026-12-17; remove it"
+    ])
+    expect(checkWorkspace(exclude("cf"), TODAY)).toStrictEqual(["pnpm-workspace.yaml: minimumReleaseAgeExclude must not list cf"])
+    expect(checkWorkspace(exclude("cf@1.0.1"), TODAY)).toStrictEqual([
+      "pnpm-workspace.yaml: minimumReleaseAgeExclude must not list cf@1.0.1"
+    ])
+  })
+
+  it("除外を一覧でない形で書いたら指摘する", () => {
+    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude: cf@1.0.0`, TODAY)).toStrictEqual([
+      "pnpm-workspace.yaml: minimumReleaseAgeExclude must be a list of name@version"
     ])
   })
 
   it("許可していないパッケージのビルドを指摘する", () => {
-    expect(checkWorkspace(`${valid}\n  esbuild: true`)).toStrictEqual(["pnpm-workspace.yaml: allowBuilds must not enable esbuild"])
+    expect(checkWorkspace(`${valid}\n  esbuild: true`, TODAY)).toStrictEqual(["pnpm-workspace.yaml: allowBuilds must not enable esbuild"])
   })
 })
 

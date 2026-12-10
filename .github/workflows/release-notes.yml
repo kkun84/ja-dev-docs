@@ -1,0 +1,41 @@
+name: release-notes
+
+# VS Codeは毎週Stable版を出す。毎週木曜の7時(日本時間)に、いちばん新しいリリースノートを確かめ、
+# まだ訳していなければ翻訳のワークフローに回す。訳してあれば何もしない。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 4"
+      timezone: "Asia/Tokyo"
+
+permissions:
+  contents: read
+
+jobs:
+  enqueue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: latest
+        name: Find the latest release notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node src/entrypoints/node/release-notes.ts
+      - name: Translate
+        if: ${{ steps.latest.outputs.url != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.latest.outputs.url }}
+        run: gh workflow run translate.yml --repo "$GITHUB_REPOSITORY" --ref main -f urls="$URL"

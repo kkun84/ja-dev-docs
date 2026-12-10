@@ -1,5 +1,5 @@
 /**
- * Workerに渡る、Cloudflareのバインディングと変数。`wrangler.jsonc`の定義に合わせる。
+ * Workerに渡る、Cloudflareのバインディングと変数。`cloudflare.config.ts`の定義に合わせる。
  *
  * 使う部分だけを書く。Cloudflareの型のパッケージ全体は入れない。
  */

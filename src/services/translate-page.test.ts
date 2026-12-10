@@ -33,9 +33,11 @@ const constant =
 describe("translatePage: VS Codeのページ", () => {
   const files = {
     [`${VSCODE}:docs/editing/basics.md`]:
-      "---\nMetaDescription: Learn the basics.\n---\n# Basic editing\n\nPress kb(editor.action.copy) to copy.\n",
+      "---\nMetaDescription: Learn the basics.\n---\n# Basic editing\n\nPress kb(editor.action.copy) to copy `feature(copy)`.\n",
     [`${VSCODE}:build/keybindings/doc.keybindings.win.json`]: JSON.stringify([{ key: "ctrl+c", command: "editor.action.copy" }]),
-    [`${VSCODE}:build/keybindings/doc.keybindings.osx.json`]: JSON.stringify([{ key: "cmd+c", command: "editor.action.copy" }])
+    [`${VSCODE}:build/keybindings/doc.keybindings.osx.json`]: JSON.stringify([{ key: "cmd+c", command: "editor.action.copy" }]),
+    [`${VSCODE}:build/keybindings/doc.keybindings.linux.json`]: JSON.stringify([{ key: "ctrl+shift+c", command: "editor.action.copy" }]),
+    [`${VSCODE}:build/feature-lifecycle.json`]: JSON.stringify({ features: { copy: { label: "Copy", state: "preview" } } })
   }
 
   it.effect("訳文と記録を、ホスト、パス、モデルの場所に書く", () =>
@@ -53,7 +55,11 @@ describe("translatePage: VS Codeのページ", () => {
         })
       )
       expect(written?.markdown).toBe(
-        '---\nMetaDescription: "訳Learn the basics."\n---\n# 訳Basic editing\n\n訳Press <kbd title="macOS: ⌘C">Ctrl+C</kbd> to copy.\n'
+        '---\nMetaDescription: "訳Learn the basics."\n---\n# 訳Basic editing\n\n訳Press ' +
+          '<span class="dynamic-keybinding" data-command="editor.action.copy" data-osx="⌘C" data-win="Ctrl+C" data-linux="Ctrl+Shift+C">' +
+          '<span class="keybinding">⌘C</span> (Windows <span class="keybinding">Ctrl+C</span>, Linux <span class="keybinding">Ctrl+Shift+C</span>)</span>' +
+          ' to copy <span class="docs-feature-lifecycle-inline docs-feature-lifecycle-inline--preview" data-feature="copy" data-status="preview" ' +
+          'data-description="Copyはプレビュー版です。一般提供の前に変わることがあります。">プレビュー</span>.\n'
       )
       expect(yield* decodeRecord(written?.record ?? "")).toMatchObject({
         url: "https://code.visualstudio.com/docs/editing/basics",
@@ -79,7 +85,9 @@ describe("translatePage: VS Codeのページ", () => {
       expect(record.reads).toStrictEqual([
         `${VSCODE}:docs/editing/basics.md@c0ffee`,
         `${VSCODE}:build/keybindings/doc.keybindings.win.json@c0ffee`,
-        `${VSCODE}:build/keybindings/doc.keybindings.osx.json@c0ffee`
+        `${VSCODE}:build/keybindings/doc.keybindings.osx.json@c0ffee`,
+        `${VSCODE}:build/keybindings/doc.keybindings.linux.json@c0ffee`,
+        `${VSCODE}:build/feature-lifecycle.json@c0ffee`
       ])
     })
   )
@@ -200,6 +208,20 @@ describe("translatePage: GitHub Docsのページ", () => {
       const written = record.written.get("docs.github.com/en/x/gemini-3.5-flash-lite")
 
       expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["unknowntag"])
+    })
+  )
+
+  it.effect("値を決められない変数も記録に残す", () =>
+    Effect.gen(function* () {
+      const { record } = yield* run("docs.github.com/en/x", {
+        files: {
+          [`${GITHUB}:content/x.md`]: "Use {% data variables.product.missing %} here.\n",
+          [`${GITHUB}:data/variables/product.yml`]: "other: Other\n"
+        }
+      })
+      const written = record.written.get("docs.github.com/en/x/gemini-3.5-flash-lite")
+
+      expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["data variables.product.missing"])
     })
   )
 })

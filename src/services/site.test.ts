@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Option } from "effect"
 import { encodeRecord, type TranslationRecord } from "../core/record.ts"
+import { parsePageUrl } from "../core/source.ts"
 import { testLayer } from "../layers/test/index.ts"
 import { StoreFailed } from "./errors.ts"
 import { loadTranslations } from "./site.ts"
@@ -26,7 +27,20 @@ describe("loadTranslations", () => {
       const loaded = yield* loadTranslations().pipe(Effect.provide(testLayer({ stored })))
 
       expect(loaded).toStrictEqual([
-        { page, record, display: { title: "題名", description: undefined, markdown: "\n## 節\n\n本文\n", headings: ["Section"] } }
+        {
+          page,
+          record,
+          origin: parsePageUrl(record.url),
+          display: {
+            title: "題名",
+            description: undefined,
+            release: undefined,
+            approved: undefined,
+            shortTitle: undefined,
+            markdown: "\n## 節\n\n本文\n",
+            headings: ["Section"]
+          }
+        }
       ])
     })
   )
@@ -38,6 +52,17 @@ describe("loadTranslations", () => {
 
       expect(Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined).toBeInstanceOf(StoreFailed)
       expect(Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined).toMatchObject({ path: page })
+    })
+  )
+
+  it.effect("記録の原文のURLが対象のサイトのページでなければ、どのページかを示して失敗する", () =>
+    Effect.gen(function* () {
+      const stored = [{ page, markdown: "本文\n", record: encodeRecord({ ...record, url: "https://example.com/a" }) }]
+      const exit = yield* Effect.exit(loadTranslations().pipe(Effect.provide(testLayer({ stored }))))
+      const error = Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
+
+      expect(error).toBeInstanceOf(StoreFailed)
+      expect(error).toMatchObject({ path: page })
     })
   )
 })

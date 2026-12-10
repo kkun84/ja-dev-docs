@@ -8,6 +8,28 @@ const ALLOWED_BUILDS: ReadonlySet<string> = new Set(["lefthook"])
 
 const MINIMUM_RELEASE_AGE = 10_080
 
+/**
+ * 公開から7日経つ前に入れてよい版と、その例外を消す期限(この日まで有効)。
+ *
+ * 版を固定した`名前@版`だけを認める。期限を過ぎたら検査が落ちるので、そのときに例外を消す。
+ * 足すときはREADME.mdに理由を書く。
+ */
+const RELEASE_AGE_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
+  ["cf@1.0.0", "2026-12-17"],
+  ["@cloudflare/config@1.0.0", "2026-12-17"],
+  ["@cloudflare/build-output-utils@1.0.0", "2026-12-17"],
+  ["@cloudflare/runtime-types@1.0.1", "2026-12-17"],
+  ["miniflare@5.20261207.1", "2026-12-17"],
+  ["workerd@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workerd-linux-64@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workerd-linux-arm64@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workerd-darwin-64@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workerd-darwin-arm64@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workerd-windows-64@1.20261207.1", "2026-12-17"],
+  ["@cloudflare/workers-types@5.20261207.1", "2026-12-17"],
+  ["@tanstack/oracles@0.0.5", "2026-12-17"]
+])
+
 const REQUIRED: ReadonlyArray<readonly [key: string, ok: (value: unknown) => boolean, expected: string]> = [
   ["minimumReleaseAge", (value) => typeof value === "number" && value >= MINIMUM_RELEASE_AGE, `>= ${MINIMUM_RELEASE_AGE}`],
   ["engineStrict", (value) => value === true, "true"],
@@ -17,7 +39,6 @@ const REQUIRED: ReadonlyArray<readonly [key: string, ok: (value: unknown) => boo
 
 // 方針の例外を作る設定。どこにも書かせない。
 const FORBIDDEN_KEYS: ReadonlyArray<string> = [
-  "minimumReleaseAgeExclude",
   "trustPolicyExclude",
   "trustPolicyIgnoreAfter",
   "dangerouslyAllowAllBuilds",
@@ -25,7 +46,7 @@ const FORBIDDEN_KEYS: ReadonlyArray<string> = [
 ]
 
 // コマンドラインで上の設定を上書きする書き方。
-const POLICY_KEYS: ReadonlyArray<string> = [...REQUIRED.map(([key]) => key), ...FORBIDDEN_KEYS, "allowBuilds"]
+const POLICY_KEYS: ReadonlyArray<string> = [...REQUIRED.map(([key]) => key), ...FORBIDDEN_KEYS, "allowBuilds", "minimumReleaseAgeExclude"]
 
 const kebab = (key: string): string => key.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)
 
@@ -37,8 +58,25 @@ const FORBIDDEN_OPTIONS: ReadonlyArray<string> = [
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** pnpm-workspace.yamlの中身を検査する。 */
-export const checkWorkspace = (source: string): ReadonlyArray<string> => {
+// minimumReleaseAgeExcludeの各行が、一覧にあって期限内の`名前@版`か。`today`はYYYY-MM-DD。
+const checkReleaseAgeExclude = (value: unknown, today: string): ReadonlyArray<string> => {
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value)) {
+    return ["pnpm-workspace.yaml: minimumReleaseAgeExclude must be a list of name@version"]
+  }
+  return value.flatMap((entry: unknown) => {
+    const until = typeof entry === "string" ? RELEASE_AGE_EXCEPTIONS.get(entry) : undefined
+    if (until === undefined) {
+      return [`pnpm-workspace.yaml: minimumReleaseAgeExclude must not list ${String(entry)}`]
+    }
+    return today > until ? [`pnpm-workspace.yaml: the exception for ${String(entry)} expired on ${until}; remove it`] : []
+  })
+}
+
+/** pnpm-workspace.yamlの中身を検査する。`today`はYYYY-MM-DDで、例外の期限と比べる。 */
+export const checkWorkspace = (source: string, today: string): ReadonlyArray<string> => {
   const parsed: unknown = parse(source)
   const config = isRecord(parsed) ? parsed : {}
   const required = REQUIRED.filter(([key, ok]) => !ok(config[key])).map(
@@ -49,7 +87,7 @@ export const checkWorkspace = (source: string): ReadonlyArray<string> => {
   const unexpectedBuilds = builds
     .filter(([name, allowed]) => allowed !== false && !ALLOWED_BUILDS.has(name))
     .map(([name]) => `pnpm-workspace.yaml: allowBuilds must not enable ${name}`)
-  return [...required, ...forbidden, ...unexpectedBuilds]
+  return [...required, ...forbidden, ...checkReleaseAgeExclude(config["minimumReleaseAgeExclude"], today), ...unexpectedBuilds]
 }
 
 /** package.jsonにpnpmの設定が無いことを検査する。設定はpnpm-workspace.yamlだけに置く。 */

@@ -14,12 +14,14 @@ on:
         public/**,
         content/**,
         migrations/**,
-        astro.config.ts,
-        wrangler.jsonc,
+        scripts/build-site.ts,
+        cloudflare.config.ts,
+        budgets.json,
         package.json,
         pnpm-lock.yaml,
         pnpm-workspace.yaml,
-        scripts/deploy.sh
+        scripts/deploy.sh,
+        scripts/build-worker.ts
       ]
 
 permissions:
@@ -48,6 +50,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # mainへのpushではCIの結果を待たずに動くので、テストが落ちるコードは出さない。
+      - run: pnpm test
       # ビルドには秘密を渡さない。
       - run: pnpm build
       - name: Deploy

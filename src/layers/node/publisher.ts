@@ -9,14 +9,16 @@ export interface PublisherOptions {
   /** pushする先のブランチ。 */
   readonly branch: string
   readonly message: string
+  /** gitの作業ツリー。渡さなければ、今のディレクトリ。 */
+  readonly repository?: string
 }
-
-const git = (...args: ReadonlyArray<string>) => runCommand("git", args)
 
 /**
  * 訳文をgitでコミットし、pushする。コミットするのは訳文のディレクトリの中だけで、ほかの変更は巻き込まない。
- *ほかの実行が先にpushしていても通るよう、pushの前にrebaseする。 */
+ * ほかの実行が先にpushしていても通るよう、pushの前にrebaseする。
+ */
 export const gitPublisherLayer = (options: PublisherOptions): Layer.Layer<Publisher> => {
+  const git = (...args: ReadonlyArray<string>) => runCommand("git", args, options.repository)
   const publish = Effect.gen(function* () {
     yield* git("add", "--", options.directory)
     // 変更が無ければ、diff --quietが成功する。訳文のディレクトリの外の変更は、ステージされていても見ない。

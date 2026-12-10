@@ -1,4 +1,4 @@
-import { SECURITY_HEADERS, untranslatedPage } from "../../core/request-page.ts"
+import { SECURITY_HEADERS } from "../../core/security-headers.ts"
 import { REJECTIONS, UNEXPECTED_MESSAGE, type Rejection } from "../../core/reply.ts"
 
 const OK = 200
@@ -24,7 +24,7 @@ export const notFound = (): Response =>
 export const redirect = (location: string): Response => new Response(null, { status: MOVED_PERMANENTLY, headers: { location } })
 
 /** 翻訳をリクエストする画面。検索エンジンには載せない。 */
-export const requestPage = (page: string, siteKey: string): Response =>
-  new Response(untranslatedPage(page, siteKey), {
+export const requestPage = (html: string): Response =>
+  new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex", "cache-control": "no-store", ...SECURITY_HEADERS }
   })

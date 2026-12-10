@@ -13,7 +13,12 @@ interface World {
   /** bot判定の結果。 */
   readonly human?: boolean
   readonly secret?: string
+  /** サイトのビルドが、訳がまだ無いページの画面を作ったか。 */
+  readonly requestPage?: boolean
 }
+
+// サイトのビルドが作る、訳がまだ無いページの画面。
+const REQUEST_TEMPLATE = '<main><h1>まだ日本語訳がありません</h1><div class="island" data-island="request"></div></main>'
 
 // Workerの外の世界。原文のリポジトリにはdocs/a.mdだけがある。外へ送った要求のURLを覚えておく。
 const setup = (world: World = {}) => {
@@ -33,7 +38,11 @@ const setup = (world: World = {}) => {
     DB: memoryD1Binding(),
     ASSETS: {
       fetch: (url) =>
-        Promise.resolve(new Response("", { status: world.published?.some((page) => url === `${ORIGIN}/${page}/`) === true ? 200 : 404 }))
+        Promise.resolve(
+          url === `${ORIGIN}/_request/`
+            ? new Response(REQUEST_TEMPLATE, { status: world.requestPage === false ? 404 : 200 })
+            : new Response("", { status: world.published?.some((page) => url === `${ORIGIN}/${page}/`) === true ? 200 : 404 })
+        )
     },
     TURNSTILE_SITE_KEY: "site-key",
     ...(world.secret === "" ? {} : { TURNSTILE_SECRET: world.secret ?? "secret" }),
@@ -57,7 +66,13 @@ describe("訳が無いページ", () => {
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
     expect(response.headers.get("x-robots-tag")).toBe("noindex")
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'")
-    expect(await response.text()).toContain(`data-page="${PAGE}"`)
+    expect(await response.text()).toContain(`data-island="request" data-page="${PAGE}" data-site-key="site-key"`)
+  })
+
+  it("訳がまだ無いページの画面がサイトのビルドに無ければ、500で答える", async () => {
+    const response = await setup({ requestPage: false }).get(`/${PAGE}`)
+
+    expect(response.status).toBe(500)
   })
 
   it("https://付きやURLエンコードされた形は、正規の形へ移す", async () => {

@@ -1,0 +1,358 @@
+import type { Page } from "@playwright/test"
+import { SECURITY_HEADERS } from "../src/core/security-headers.ts"
+import { axeViolations, expect, test } from "./fixtures.ts"
+import { SAMPLE_PATHS, samplePage } from "./sample.ts"
+
+// 見本のページを、Workerの場所で出す。サイトのJSとCSSは、ビルドしたサイトからWorkerが返す。
+const serve = async (page: Page, flavor: keyof typeof SAMPLE_PATHS, html: string): Promise<void> => {
+  await page.route(
+    (url) => url.pathname === SAMPLE_PATHS[flavor],
+    (route) => route.fulfill({ contentType: "text/html; charset=utf-8", headers: { ...SECURITY_HEADERS }, body: html })
+  )
+}
+
+// 見本の本文を描画して出し、開く。`search`はURLのクエリかハッシュ。
+const open = async (page: Page, flavor: keyof typeof SAMPLE_PATHS, markdown: string, search = ""): Promise<void> => {
+  await serve(page, flavor, await samplePage(flavor, markdown))
+  await page.goto(`${SAMPLE_PATHS[flavor]}${search}`)
+}
+
+const PLATFORMS = `<div class="ghd-tool mac">
+
+Macの手順
+
+</div>
+
+<div class="ghd-tool windows">
+
+Windowsの手順
+
+</div>
+
+<div class="ghd-tool linux">
+
+Linuxの手順
+
+</div>
+`
+
+const SWITCHERS = `<div class="docs-switcher" data-switcher-id="views">
+<div class="docs-switcher-panel" data-label="Chat view">
+
+チャットビューの説明
+
+</div>
+<div class="docs-switcher-panel" data-label="Editor">
+
+エディターの説明
+
+### Editor details
+
+エディターの詳細
+
+</div>
+</div>
+
+段落
+
+<div class="docs-switcher" data-switcher-id="views">
+<div class="docs-switcher-panel" data-label="Chat view">
+
+二つ目のチャットビュー
+
+</div>
+<div class="docs-switcher-panel" data-label="Editor">
+
+二つ目のエディター
+
+</div>
+</div>
+`
+
+const KEYBINDING = `チャットを開くには<span class="dynamic-keybinding" data-command="workbench.action.chat.open" data-osx="⌃⌘I" data-win="Ctrl+Alt+I" data-linux="Ctrl+Shift+I"><span class="keybinding">⌃⌘I</span> (Windows <span class="keybinding">Ctrl+Alt+I</span>, Linux <span class="keybinding">Ctrl+Shift+I</span>)</span>を押します。
+`
+
+const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+const WINDOWS_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+
+// 見せるプラットフォームの本文だけが見えていること。
+const visible = async (page: Page, shown: string): Promise<void> => {
+  await Promise.all(
+    ["Mac", "Windows", "Linux"].map((name) => {
+      const text = page.getByText(`${name}の手順`)
+      return name === shown ? expect(text).toBeVisible() : expect(text).toBeHidden()
+    })
+  )
+}
+
+test.describe("GitHub Docsのプラットフォームの切り替え", () => {
+  test.use({ userAgent: WINDOWS_UA })
+
+  test("URLのクエリのプラットフォームを見せ、選ぶとURLとcookieに書く", async ({ page, context }) => {
+    await open(page, "github", PLATFORMS, "?platform=linux")
+
+    const picker = page.getByTestId("platform-picker")
+    await expect(picker.getByRole("navigation", { name: "プラットフォーム" }).getByRole("link")).toHaveText(["Mac", "Windows", "Linux"])
+    await expect(picker.locator('[aria-current="page"]')).toHaveText("Linux")
+    await visible(page, "Linux")
+
+    await picker.getByRole("link", { name: "Mac" }).click()
+
+    await visible(page, "Mac")
+    expect(new URL(page.url()).searchParams.get("platform")).toBe("mac")
+    expect((await context.cookies()).find((cookie) => cookie.name === "os_preferred")?.value).toBe("mac")
+
+    // クエリが無ければ、覚えたプラットフォームを見せる。
+    await page.goto(SAMPLE_PATHS.github)
+    await visible(page, "Mac")
+  })
+
+  test("クエリもcookieも無ければ読者のOS、前付けの既定があればそれを見せる", async ({ page }) => {
+    await open(page, "github", PLATFORMS)
+    await visible(page, "Windows")
+
+    await page.unrouteAll()
+    await serve(page, "github", await samplePage("github", PLATFORMS, { defaults: { platform: "linux", tool: undefined } }))
+    await page.goto(SAMPLE_PATHS.github)
+    await visible(page, "Linux")
+  })
+
+  test("JavaScriptが動かなければ、すべてのプラットフォームを並べる", async ({ page }) => {
+    await page.route(/.*\/_site\/client\.js$/, (route) => route.fulfill({ contentType: "text/javascript", body: "" }))
+    await open(page, "github", PLATFORMS)
+
+    // JavaScriptが動かなければ、原文のサイトと同じく、すべてのプラットフォームの本文を見せる。
+    await Promise.all(["Mac", "Windows", "Linux"].map((name) => expect(page.getByText(`${name}の手順`)).toBeVisible()))
+  })
+})
+
+test.describe("VS Codeのタブ", () => {
+  test("同じIDのタブは一緒に切り替わり、選んだタブをURLと保存領域に書く", async ({ page }) => {
+    await open(page, "vscode", SWITCHERS)
+
+    const tablists = page.getByRole("tablist")
+    await expect(tablists).toHaveCount(2)
+    await expect(page.getByText("チャットビューの説明")).toBeVisible()
+    await expect(page.getByText("エディターの説明")).toBeHidden()
+
+    await tablists.first().getByRole("tab", { name: "Editor" }).click()
+
+    await expect(page.getByText("エディターの説明")).toBeVisible()
+    await expect(page.getByText("二つ目のエディター")).toBeVisible()
+    await expect(page.getByText("二つ目のチャットビュー")).toBeHidden()
+    await expect(tablists.nth(1).getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true")
+    expect(new URL(page.url()).searchParams.get("views")).toBe("editor")
+    expect(await page.evaluate(() => globalThis.localStorage.getItem("docs-switcher:views"))).toBe("editor")
+
+    // 矢印のキーで隣のタブへ動く。
+    await tablists.first().getByRole("tab", { name: "Editor" }).press("ArrowRight")
+    await expect(tablists.first().getByRole("tab", { name: "Chat view" })).toBeFocused()
+    await expect(page.getByText("チャットビューの説明")).toBeVisible()
+
+    // タブの区画は、タブと結んである。
+    const tab = tablists.first().getByRole("tab", { name: "Chat view" })
+    const panel = page.locator(`[id="${(await tab.getAttribute("aria-controls")) ?? ""}"]`)
+    await expect(panel).toHaveAttribute("role", "tabpanel")
+    await expect(panel).toHaveAttribute("aria-labelledby", (await tab.getAttribute("id")) ?? "")
+  })
+
+  test("URLのハッシュが隠れたタブの中を指していれば、そのタブを開く", async ({ page }) => {
+    await open(page, "vscode", SWITCHERS, "#_editor-details")
+
+    await expect(page.getByText("エディターの詳細")).toBeVisible()
+    await expect(page.getByRole("tablist").first().getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true")
+
+    // ページの中でハッシュが変わったときも開く。
+    await page.getByRole("tablist").first().getByRole("tab", { name: "Chat view" }).click()
+    await expect(page.getByText("エディターの詳細")).toBeHidden()
+    await page.evaluate(() => {
+      globalThis.location.hash = "#top"
+    })
+    await page.evaluate(() => {
+      globalThis.location.hash = "#_editor-details"
+    })
+    await expect(page.getByText("エディターの詳細")).toBeVisible()
+  })
+
+  test("URLのクエリのタブを開く", async ({ page }) => {
+    await open(page, "vscode", SWITCHERS, "?views=editor")
+
+    await expect(page.getByText("エディターの説明")).toBeVisible()
+    await expect(page.getByText("チャットビューの説明")).toBeHidden()
+  })
+})
+
+test.describe("VS Codeのキー割り当て", () => {
+  const readers = [
+    { name: "macOS", userAgent: MAC_UA, text: "⌃⌘I", title: "Windows: Ctrl+Alt+I, Linux: Ctrl+Shift+I" },
+    { name: "Windows", userAgent: WINDOWS_UA, text: "Ctrl+Alt+I", title: "macOS: ⌃⌘I, Linux: Ctrl+Shift+I" }
+  ] as const
+
+  for (const reader of readers) {
+    test.describe(`${reader.name}の読者`, () => {
+      test.use({ userAgent: reader.userAgent })
+
+      test(`${reader.name}のキーを出し、ほかのOSのキーをtitleにする`, async ({ page }) => {
+        await open(page, "vscode", KEYBINDING)
+
+        const key = page.locator(".dynamic-keybinding")
+        await expect(key).toHaveText(reader.text)
+        await expect(key).toHaveAttribute("title", reader.title)
+      })
+    })
+  }
+})
+
+test.describe("コードブロックのコピー", () => {
+  test("VS Codeのコードブロックのボタンで、コードをクリップボードに入れる", async ({ page, context, baseURL }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL ?? "" })
+    await open(page, "vscode", "```bash\nnpm install\nnpm test\n```\n")
+
+    const button = page.getByRole("button", { name: "Bashのコードをクリップボードにコピー" })
+    await button.click()
+
+    await expect(page.getByRole("button", { name: "コピーしました" })).toBeVisible()
+    expect(await page.evaluate(() => globalThis.navigator.clipboard.readText())).toBe("npm install\nnpm test")
+    // 原文のサイトと同じく、しばらくすると元に戻る。
+    await expect(button).toBeVisible()
+  })
+
+  test("GitHub Docsは、copyの付いたコードブロックに言語名とコピーのボタンを付ける", async ({ page, context, baseURL }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL ?? "" })
+    await open(page, "github", "```shell copy\ngh auth login\n```\n\n```shell\nls\n```\n")
+
+    await expect(page.locator(".code-example")).toHaveCount(1)
+    await expect(page.locator(".code-example-header")).toContainText("Shell")
+    await page.getByRole("button", { name: "Shellのコードをクリップボードにコピー" }).click()
+
+    expect(await page.evaluate(() => globalThis.navigator.clipboard.readText())).toBe("gh auth login")
+  })
+})
+
+const VSCODE_ALL = `${SWITCHERS}
+${KEYBINDING}
+設定<span class="setting" data-setting-id="chat.agent.enabled"><code>chat.agent.enabled</code></span>を有効にします。
+
+<span class="docs-feature-lifecycle-inline docs-feature-lifecycle-inline--preview" data-feature="agents" data-status="preview" data-description="この機能はプレビューです。">Preview</span>
+
+<div class="action-card" data-title="エージェントを試す" data-href="/docs/agents/overview">
+
+エージェントの使い方を学びます。
+
+</div>
+
+\`\`\`prompt
+Explain this file
+\`\`\`
+
+| 名前 | 説明 |
+| - | - |
+| a | 一 |
+| b | 二 |
+| c | 三 |
+`
+
+const GITHUB_ALL = `${PLATFORMS}
+<div class="ghd-codetabs">
+<div class="ghd-codetab" data-lang="typescript">
+
+\`\`\`typescript
+const a = 1
+\`\`\`
+
+</div>
+<div class="ghd-codetab" data-lang="python">
+
+\`\`\`python
+a = 1
+\`\`\`
+
+</div>
+</div>
+
+<div class="ghd-rowheaders">
+
+| 機能 | Free | Pro |
+| - | - | - |
+| Actions | 有り | 有り |
+
+</div>
+
+\`\`\`shell copy
+gh auth login
+\`\`\`
+`
+
+test.describe("本文の部品のアクセシビリティ", () => {
+  const samples = [
+    ["VS Code", "vscode", VSCODE_ALL],
+    ["GitHub Docs", "github", GITHUB_ALL]
+  ] as const
+
+  for (const [name, flavor, markdown] of samples) {
+    test(`${name}の部品にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+      await open(page, flavor, markdown)
+      await expect(page.locator(".island").first()).toBeAttached()
+
+      expect(await axeViolations(page)).toStrictEqual([])
+    })
+  }
+
+  test("GitHub Docsの行の見出しとコードのタブ", async ({ page, context }) => {
+    await open(page, "github", GITHUB_ALL)
+
+    await expect(page.getByRole("rowheader", { name: "Actions" })).toBeVisible()
+    await expect(page.getByRole("columnheader", { name: "Free" })).toBeVisible()
+    const languages = page.getByRole("navigation", { name: "コードの言語" })
+    await languages.getByRole("link", { name: "Python" }).click()
+    await expect(page.getByText("a = 1", { exact: true })).toBeVisible()
+    await expect(page.getByText("const a = 1")).toBeHidden()
+    expect(new URL(page.url()).hash).toBe("")
+    expect((await context.cookies()).find((cookie) => cookie.name === "code_sample_language_preferred")?.value).toBe("python")
+  })
+})
+
+test.describe("GitHub Docsの記事の頭", () => {
+  test("導入文をMarkdownとして描き、「この機能を使用できるユーザー」をアイコンと一緒に出す", async ({ page }) => {
+    const html = await samplePage("github", "本文\n", {
+      lead: "**Copilot**を[使う](https://docs.github.com/en/copilot)方法。",
+      permissions: "Organizationの**所有者**",
+      product: "GitHub Copilot Business"
+    })
+    await serve(page, "github", html)
+    await page.goto(SAMPLE_PATHS.github)
+
+    const lead = page.getByTestId("lead")
+    await expect(lead.locator("strong")).toHaveText("Copilot")
+    await expect(lead.getByRole("link", { name: "使う" })).toHaveAttribute("href", "https://docs.github.com/en/copilot")
+    const callout = page.getByTestId("permissions-callout")
+    await expect(callout.getByRole("heading", { level: 2 })).toHaveText("この機能を使用できるユーザー")
+    await expect(callout.getByTestId("permissions-statement")).toHaveText("Organizationの所有者")
+    await expect(callout.getByTestId("product-statement")).toHaveText("GitHub Copilot Business")
+    await expect(callout.locator("svg.octicon-person")).toHaveCount(1)
+    await expect(callout.locator("svg.octicon-briefcase")).toHaveCount(1)
+    expect(await axeViolations(page)).toStrictEqual([])
+  })
+})
+
+test.describe("GitHub Docsのカテゴリのページ", () => {
+  test("下のページを、題名のリンクと導入文で並べる", async ({ page }) => {
+    const html = await samplePage("github", "", {
+      children: [
+        { path: "/get-started/learning-about-github/access-permissions-on-github", title: "アクセス権限", intro: "**誰が**何をできるか。" },
+        { path: "/get-started/learning-about-github/githubs-plans", title: "GitHubのプラン", intro: undefined }
+      ]
+    })
+    await serve(page, "github", html)
+    await page.goto(SAMPLE_PATHS.github)
+
+    const list = page.getByTestId("table-of-contents")
+    await expect(list.getByRole("listitem")).toHaveCount(2)
+    // 訳があるページは訳へ、無いページは原文のサイトへのリンクにする。
+    await expect(list.getByRole("link", { name: "GitHubのプラン" })).toHaveAttribute(
+      "href",
+      "https://docs.github.com/en/get-started/learning-about-github/githubs-plans"
+    )
+    await expect(list.locator("strong")).toHaveText("誰が")
+  })
+})

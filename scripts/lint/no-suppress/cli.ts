@@ -2,13 +2,11 @@
 // 使い方: node scripts/lint/no-suppress/cli.ts [paths...]
 // パスを渡さなければリポジトリ全体を検査する。判定はrule.ts、経緯はREADME.mdにある。
 import { readFileSync } from "node:fs"
-import { extname, relative, resolve } from "node:path"
-import { listFiles, report, runAsCli } from "../shared/files.ts"
+import { extname, relative } from "node:path"
+import { type CliResult, REPO_ROOT, listFiles, report, runAsCli } from "../shared/files.ts"
 import { findSuppressions, isSupportedSuppressionFile } from "./rule.ts"
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../..")
-
-export const run = (args: ReadonlyArray<string>): { readonly output: string; readonly exitCode: number } => {
+export const run = (args: ReadonlyArray<string>): CliResult => {
   const files = listFiles(
     args.filter((arg) => !arg.startsWith("--")),
     REPO_ROOT

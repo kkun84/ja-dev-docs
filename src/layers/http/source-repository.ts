@@ -10,6 +10,11 @@ const NOT_FOUND = 404
 const Commit = Schema.Struct({ sha: Schema.String })
 const decodeCommit = Schema.decodeUnknownOption(Commit)
 
+// GitHubのcontents APIが返す、ディレクトリの中身。
+const DirectoryEntries = Schema.Array(Schema.Struct({ name: Schema.String, type: Schema.String }))
+const decodeDirectoryEntries = Schema.decodeUnknownEffect(DirectoryEntries)
+const readJson = (response: Response): Promise<unknown> => response.json()
+
 export interface SourceRepositoryOptions {
   readonly fetch: Fetch
   /** GitHubのAPIのトークン。無くても動くが、認証なしの回数の上限にかかりやすくなる。 */
@@ -35,24 +40,39 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
       return Option.map(decodeCommit(body), (commit) => commit.sha)
     }).pipe(Effect.orElseSucceed(() => Option.none<string>()))
 
+  // 応答の状態と本文を読む。応答が無ければSourceUnavailableにする。本文は成功したときだけ読む。
+  const get = <A>(url: string, init: RequestInit, readBody: (response: Response) => Promise<A>) =>
+    Effect.tryPromise({
+      try: async () => {
+        const response = await options.fetch(url, withTimeout(init, TIMEOUT_MILLIS))
+        return { status: response.status, body: response.ok ? Option.some(await readBody(response)) : Option.none<A>() }
+      },
+      catch: (error) => new SourceUnavailable({ url, detail: String(error) })
+    })
+
   const read = (repo: string, revision: string, file: string) => {
     const url = rawUrl(repo, revision, file)
-    const unavailable = (detail: string) => new SourceUnavailable({ url, detail })
-    return Effect.tryPromise({
-      try: async () => {
-        const response = await options.fetch(url, withTimeout({}, TIMEOUT_MILLIS))
-        return { status: response.status, ok: response.ok, text: response.ok ? await response.text() : "" }
-      },
-      catch: (error) => unavailable(String(error))
-    }).pipe(
-      Effect.flatMap(({ status, ok, text }) => {
+    return get(url, {}, (response) => response.text()).pipe(
+      Effect.flatMap(({ status, body }) => {
         if (status === NOT_FOUND) {
           return Effect.succeed(Option.none<string>())
         }
-        return ok ? Effect.succeedSome(text) : Effect.fail(unavailable(`HTTP ${status}`))
+        return Option.isSome(body) ? Effect.succeed(body) : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
       })
     )
   }
 
-  return Layer.succeed(SourceRepository, { latestCommit, read })
+  const list = (repo: string, revision: string, directory: string) => {
+    const url = `https://api.github.com/repos/${repo}/contents/${directory}?ref=${encodeURIComponent(revision)}`
+    return get(url, { headers }, readJson).pipe(
+      Effect.flatMap(({ status, body }) =>
+        Option.isSome(body)
+          ? decodeDirectoryEntries(body.value).pipe(Effect.mapError((error) => new SourceUnavailable({ url, detail: String(error) })))
+          : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
+      ),
+      Effect.map((entries) => entries.filter((entry) => entry.type === "file").map((entry) => entry.name))
+    )
+  }
+
+  return Layer.succeed(SourceRepository, { latestCommit, read, list })
 }

@@ -3,8 +3,25 @@
 # 供給網対策。理由はscripts/lint/pnpm-policy/README.mdにある。
 
 # 1.公開から7日(10080分)経っていない版は入れない。乗っ取られた版が取り下げられるまでの
-#    時間を置く。minimumReleaseAgeExcludeの例外は作らない。
+#    時間を置く。
 minimumReleaseAge: 10080
+
+# 1の例外。期限付きで、版を固定して許す。理由と期限はscripts/lint/pnpm-policy/README.mdにあり、
+# 期限を過ぎるとpnpm-policyの検査が落ちる。
+minimumReleaseAgeExclude:
+  - cf@1.0.0
+  - "@cloudflare/config@1.0.0"
+  - "@cloudflare/build-output-utils@1.0.0"
+  - "@cloudflare/runtime-types@1.0.1"
+  - miniflare@5.20261207.1
+  - workerd@1.20261207.1
+  - "@cloudflare/workerd-linux-64@1.20261207.1"
+  - "@cloudflare/workerd-linux-arm64@1.20261207.1"
+  - "@cloudflare/workerd-darwin-64@1.20261207.1"
+  - "@cloudflare/workerd-darwin-arm64@1.20261207.1"
+  - "@cloudflare/workerd-windows-64@1.20261207.1"
+  - "@cloudflare/workers-types@5.20261207.1"
+  - "@tanstack/oracles@0.0.5"
 
 # 2. package.jsonのenginesに合わないNode.jsやpnpmでは、インストールを失敗させる。
 engineStrict: true

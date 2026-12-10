@@ -18,6 +18,7 @@ import {
   RateLimiter,
   RequestQueue,
   SourceRepository,
+  SourceSite,
   TranslationStore,
   Translator,
   WorkflowDispatcher,
@@ -53,11 +54,15 @@ export interface TestOptions {
   readonly glossary?: string
   /** 最初から保存してある訳文。 */
   readonly stored?: ReadonlyArray<StoredTranslation>
+  /** 最初から保存してあるナビゲーションのJSON。 */
+  readonly navs?: ReadonlyArray<string>
   readonly failWrites?: boolean
   readonly failPublish?: boolean
   /** bot判定の結果。`"not-configured"`なら、秘密鍵が登録されていない。 */
   readonly human?: boolean | "not-configured"
   readonly rateLimited?: boolean
+  /** 原文のサイトの転送。キーは転送元のURL、値は転送先のパス。 */
+  readonly redirects?: Readonly<Record<string, string>>
   /** 公開済みのページ。 */
   readonly published?: ReadonlyArray<string>
 }
@@ -66,6 +71,8 @@ export interface TestOptions {
 interface TestRecord {
   /** 書いた訳文。キーは置き場所からの相対パス。 */
   readonly written: ReadonlyMap<string, { readonly markdown: string; readonly record: string }>
+  /** 書いたナビゲーション。キーは名前。 */
+  readonly navs: ReadonlyMap<string, string>
   /** 翻訳モデルを呼んだ指定と、渡した断片の番号。 */
   readonly calls: ReadonlyArray<{
     readonly spec: string
@@ -86,6 +93,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
 
 export type TestServices =
   | SourceRepository
+  | SourceSite
   | Translator
   | CallBudget
   | RequestQueue
@@ -108,6 +116,15 @@ const sourceLayer = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
           ? Effect.fail(new SourceUnavailable({ url: `${repo}/${revision}/${file}`, detail: "test" }))
           : Effect.succeed(Option.fromUndefinedOr(options.files?.[key]))
       return Ref.update(record, (current) => ({ ...current, reads: [...current.reads, `${key}@${revision}`] })).pipe(Effect.andThen(result))
+    },
+    // `files`のキーのうち、ディレクトリの直下にあるファイルの名前。
+    list: (repo, _revision, directory) => {
+      const prefix = `${repo}:${directory}/`
+      return Effect.succeed(
+        Object.keys(options.files ?? {})
+          .filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/"))
+          .map((key) => key.slice(prefix.length))
+      )
     }
   })
 
@@ -143,7 +160,12 @@ const storeLayers = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
           ? Effect.fail(new StoreFailed({ path, detail: "test" }))
           : Ref.update(record, (current) => ({ ...current, written: new Map(current.written).set(path, { markdown, record: json }) })),
       list: Effect.succeed(options.stored ?? []),
-      glossary: Effect.succeed(options.glossary ?? "code.visualstudio.com: {}\ndocs.github.com: {}\n")
+      glossary: Effect.succeed(options.glossary ?? "code.visualstudio.com: {}\ndocs.github.com: {}\n"),
+      writeNav: (name, json) =>
+        options.failWrites === true
+          ? Effect.fail(new StoreFailed({ path: name, detail: "test" }))
+          : Ref.update(record, (current) => ({ ...current, navs: new Map(current.navs).set(name, json) })),
+      navs: Effect.succeed(options.navs ?? [])
     }),
     Layer.succeed(Publisher, {
       publish:
@@ -174,9 +196,18 @@ const edgeLayers = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
 export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const record = yield* Ref.make<TestRecord>({ written: new Map(), calls: [], reads: [], publishes: 0, dispatches: 0, outputs: {} })
+      const record = yield* Ref.make<TestRecord>({
+        written: new Map(),
+        navs: new Map(),
+        calls: [],
+        reads: [],
+        publishes: 0,
+        dispatches: 0,
+        outputs: {}
+      })
       return Layer.mergeAll(
         sourceLayer(options, record),
+        Layer.succeed(SourceSite, { redirect: (url) => Effect.succeed(Option.fromUndefinedOr(options.redirects?.[url])) }),
         modelLayers(options, record),
         storeLayers(options, record),
         edgeLayers(options, record),

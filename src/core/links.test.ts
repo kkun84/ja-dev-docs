@@ -1,76 +1,97 @@
 import { describe, expect, it } from "vitest"
-import { rewriteHtmlLinks } from "./links.ts"
+import { rewriteLink, type LinkOrigin } from "./links.ts"
+import { parsePageUrl } from "./source.ts"
 
-const vscode = { url: "https://code.visualstudio.com/docs/agents/overview", file: "docs/agents/overview.md" }
-const notes = { url: "https://code.visualstudio.com/updates/v1_147", file: "release-notes/v1_147.md" }
-const github = { url: "https://docs.github.com/en/copilot/x", file: "content/copilot/x.md" }
+const at = (url: string, file: string): LinkOrigin => {
+  const page = parsePageUrl(url)
+  if (page === undefined) {
+    throw new Error(`解釈できない原文のURL: ${url}`)
+  }
+  return { page, file }
+}
+
+const vscode = at("https://code.visualstudio.com/docs/agents/overview", "docs/agents/overview.md")
+const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/v1_147.md")
+const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
 const translated = new Set([
   "code.visualstudio.com/docs/agents/quickstart",
   "code.visualstudio.com/updates/v1_146",
   "docs.github.com/en/copilot/y"
 ])
 
-describe("rewriteHtmlLinks", () => {
+const page = (href: string, origin = vscode): string => rewriteLink(href, origin, translated, false)
+const media = (src: string, origin = vscode): string => rewriteLink(src, origin, translated, true)
+
+describe("rewriteLink", () => {
   it("訳があるページはこのサイトへ、無いページは原文のサイトへ", () => {
-    expect(
-      rewriteHtmlLinks('<a href="/docs/agents/quickstart.md#x">a</a><a href="../editing/codebasics.md">b</a>', vscode, translated)
-    ).toBe(
-      '<a href="/code.visualstudio.com/docs/agents/quickstart#x">a</a><a href="https://code.visualstudio.com/docs/editing/codebasics">b</a>'
-    )
-    expect(rewriteHtmlLinks('<a href="/copilot/y">a</a> <a href="/copilot/z#k">b</a>', github, translated)).toBe(
-      '<a href="/docs.github.com/en/copilot/y">a</a> <a href="https://docs.github.com/en/copilot/z#k">b</a>'
-    )
+    expect(page("/docs/agents/quickstart.md#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#_x")
+    expect(page("../editing/codebasics.md")).toBe("https://code.visualstudio.com/docs/editing/codebasics")
+    expect(page("/copilot/y", github)).toBe("/docs.github.com/en/copilot/y")
+    expect(page("/copilot/z#k", github)).toBe("https://docs.github.com/en/copilot/z#k")
   })
 
   it("リリースノートとindexは、サイトのURLの形にする", () => {
-    expect(rewriteHtmlLinks('<a href="v1_146.md">a</a><a href="/docs/setup/index.md">b</a>', notes, translated)).toBe(
-      '<a href="/code.visualstudio.com/updates/v1_146">a</a><a href="https://code.visualstudio.com/docs/setup">b</a>'
-    )
+    expect(page("v1_146.md", notes)).toBe("/code.visualstudio.com/updates/v1_146")
+    expect(page("/docs/setup/index.md", notes)).toBe("https://code.visualstudio.com/docs/setup")
   })
 
   it("画像と動画は原文のサイトの配信元から読む", () => {
-    expect(rewriteHtmlLinks('<img src="images/a/b.png" alt="x">', vscode, translated)).toBe(
-      '<img src="https://code.visualstudio.com/assets/docs/agents/a/b.png" alt="x">'
-    )
-    expect(rewriteHtmlLinks('<video src="images/v.mp4">', vscode, translated)).toBe(
-      '<video src="https://code.visualstudio.com/assets/docs/agents/v.mp4">'
-    )
-    expect(rewriteHtmlLinks('<img src="images/1_147/g.png">', notes, translated)).toBe(
-      '<img src="https://code.visualstudio.com/assets/updates/1_147/g.png">'
-    )
-    expect(rewriteHtmlLinks('<img src="/assets/images/a.png">', github, translated)).toBe(
-      '<img src="https://docs.github.com/assets/images/a.png">'
-    )
-    expect(rewriteHtmlLinks("<a href='/docs/files/sample.zip'>z</a>", vscode, translated)).toBe(
-      '<a href="https://code.visualstudio.com/docs/files/sample.zip">z</a>'
-    )
+    expect(media("images/a/b.png")).toBe("https://code.visualstudio.com/assets/docs/agents/a/b.png")
+    expect(media("images/v.mp4")).toBe("https://code.visualstudio.com/assets/docs/agents/v.mp4")
+    expect(media("images/1_147/g.png", notes)).toBe("https://code.visualstudio.com/assets/updates/1_147/g.png")
+    expect(media("/assets/images/a.png", github)).toBe("https://docs.github.com/assets/images/a.png")
+    expect(page("/docs/files/sample.zip")).toBe("https://code.visualstudio.com/docs/files/sample.zip")
   })
 
-  it("コードの中の文字や、http以外のスキームは書き換えない", () => {
-    const code = '<pre><code>handlers[name](event); &#x3C;a href="/api"></code></pre>'
-
-    expect(rewriteHtmlLinks(code, vscode, translated)).toBe(code)
-    expect(rewriteHtmlLinks('<a href="vscode:extension/ms-python.python">x</a>', vscode, translated)).toBe(
-      '<a href="vscode:extension/ms-python.python">x</a>'
-    )
-    expect(rewriteHtmlLinks('<a href="#top">x</a><a href="">y</a>', vscode, translated)).toBe('<a href="#top">x</a><a href="">y</a>')
-    expect(rewriteHtmlLinks('<a href="//example.com/x">x</a>', vscode, translated)).toBe('<a href="https://example.com/x">x</a>')
+  it("ページ内のリンクと、http以外のスキームは書き換えない", () => {
+    expect(page("vscode:extension/ms-python.python")).toBe("vscode:extension/ms-python.python")
+    expect(page("#top", github)).toBe("#top")
+    expect(page("")).toBe("")
+    expect(page("//example.com/x")).toBe("https://example.com/x")
   })
 
   it("原文のサイトへの絶対URLも、訳があれば書き換える", () => {
-    expect(rewriteHtmlLinks('<a href="https://code.visualstudio.com/docs/agents/quickstart">a</a>', vscode, translated)).toBe(
-      '<a href="/code.visualstudio.com/docs/agents/quickstart">a</a>'
+    expect(page("https://code.visualstudio.com/docs/agents/quickstart")).toBe("/code.visualstudio.com/docs/agents/quickstart")
+    expect(page('https://example.com/?a=1&b="x"')).toBe('https://example.com/?a=1&b="x"')
+  })
+
+  it("GitHub Docsの相対リンクは、原文のページのURLを起点に解決する", () => {
+    expect(page("y", github)).toBe("/docs.github.com/en/copilot/y")
+    expect(page("../get-started#k", github)).toBe("https://docs.github.com/en/get-started#k")
+  })
+
+  it("言語の無い、または版の付いたGitHub Docsの絶対URLも、原文のURLと同じ規則でまとめる", () => {
+    expect(page("https://docs.github.com/copilot/y#k")).toBe("/docs.github.com/en/copilot/y#k")
+    expect(page("https://docs.github.com/en/free-pro-team@latest/copilot/y")).toBe("/docs.github.com/en/copilot/y")
+    expect(page("HTTPS://code.visualstudio.com/docs/agents/quickstart")).toBe("/code.visualstudio.com/docs/agents/quickstart")
+  })
+
+  it("画像とファイルへのリンクも、#の後ろとクエリを保つ", () => {
+    expect(media("images/v.mp4#t=5")).toBe("https://code.visualstudio.com/assets/docs/agents/v.mp4#t=5")
+    expect(page("/docs/files/sample.zip?raw=1#x")).toBe("https://code.visualstudio.com/docs/files/sample.zip?raw=1#x")
+    expect(media("/assets/images/a.png#dark", github)).toBe("https://docs.github.com/assets/images/a.png#dark")
+  })
+
+  it("VS Codeの相対リンクにクエリがあっても、.mdを外して解決する", () => {
+    expect(page("../editing/codebasics.md?view=1#x")).toBe("https://code.visualstudio.com/docs/editing/codebasics?view=1#_x")
+    expect(page("quickstart.md?view=1#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#_x")
+  })
+
+  // 原文のサイト(code.visualstudio.com/docs/editing/codebasics)は、原文のMarkdownの#hot-exitを#_hot-exitにして出す。
+  it("VS Codeのページの見出しへのリンクは、原文のサイトと同じく#の後ろに_を付ける", () => {
+    expect(page("#hot-exit")).toBe("#_hot-exit")
+    expect(page("#_hot-exit")).toBe("#_hot-exit")
+    expect(page("#")).toBe("#")
+    expect(page("/docs/editing/codebasics.md#hot-exit")).toBe("https://code.visualstudio.com/docs/editing/codebasics#_hot-exit")
+    expect(page("https://code.visualstudio.com/docs/editing/codebasics#hot-exit")).toBe(
+      "https://code.visualstudio.com/docs/editing/codebasics#hot-exit"
     )
   })
 
-  it("文字参照を解釈してから書き換え、属性の値として書き戻す", () => {
-    expect(rewriteHtmlLinks('<a href="https://example.com/?a=1&amp;b=&#34;x&#x22;">a</a>', vscode, translated)).toBe(
-      '<a href="https://example.com/?a=1&amp;b=&quot;x&quot;">a</a>'
-    )
-  })
-
-  it("GitHub Docsの相対リンクと、対象外のサイトのページのリンクはそのまま", () => {
-    expect(rewriteHtmlLinks('<a href="relative/path">a</a>', github, translated)).toBe('<a href="relative/path">a</a>')
-    expect(rewriteHtmlLinks('<a href="/x">a</a>', { url: "https://example.com/a", file: "a.md" }, translated)).toBe('<a href="/x">a</a>')
+  it("このサイトへ向けるときは、クエリのplatformとtoolだけを残す", () => {
+    expect(page("/copilot/y?platform=mac#usage", github)).toBe("/docs.github.com/en/copilot/y?platform=mac#usage")
+    expect(page("/copilot/y?view=all&tool=cli&platform=linux", github)).toBe("/docs.github.com/en/copilot/y?tool=cli&platform=linux")
+    expect(page("/copilot/y?toolbar=1", github)).toBe("/docs.github.com/en/copilot/y")
+    expect(page("/copilot/x?platform=mac", github)).toBe("https://docs.github.com/en/copilot/x?platform=mac")
   })
 })

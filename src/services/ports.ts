@@ -21,8 +21,19 @@ export class SourceRepository extends Context.Service<
     readonly latestCommit: (repo: string, branch: string) => Effect.Effect<Option.Option<string>>
     /** ファイルの中身。ファイルが無ければ`None`。`revision`はブランチ名かコミット。 */
     readonly read: (repo: string, revision: string, file: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
+    /** ディレクトリの直下にあるファイルの名前。`revision`はブランチ名かコミット。 */
+    readonly list: (repo: string, revision: string, directory: string) => Effect.Effect<ReadonlyArray<string>, SourceUnavailable>
   }
 >()("ja-dev-docs/SourceRepository") {}
+
+/** 原文のサイト(docs.github.com)。移動したページの転送先を調べる。 */
+export class SourceSite extends Context.Service<
+  SourceSite,
+  {
+    /** URLのページが別のページへ転送されるなら、転送先のパス(`/en/…`)。転送されなければ`None`。 */
+    readonly redirect: (url: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
+  }
+>()("ja-dev-docs/SourceSite") {}
 
 /** 翻訳モデル。断片と、目印の対応表を渡して、断片ごとの訳を受け取る。 */
 export class Translator extends Context.Service<
@@ -84,6 +95,10 @@ export class TranslationStore extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<StoredTranslation>, StoreFailed>
     /** 用語集のYAML。 */
     readonly glossary: Effect.Effect<string, StoreFailed>
+    /** 原文のサイトのナビゲーションのJSONを書く。`name`は`code.visualstudio.com`や`docs.github.com/en/get-started`。 */
+    readonly writeNav: (name: string, json: string) => Effect.Effect<void, StoreFailed>
+    /** 書いてあるナビゲーションのJSONをすべて読む。 */
+    readonly navs: Effect.Effect<ReadonlyArray<string>, StoreFailed>
   }
 >()("ja-dev-docs/TranslationStore") {}
 

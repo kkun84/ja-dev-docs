@@ -33,6 +33,9 @@ const AHEAD = `SELECT COUNT(*) AS n FROM requests WHERE state = 'queued'
 const TAKE = `SELECT page FROM requests WHERE state = 'queued' OR (state = 'translating' AND updated_at < ?1)
   ORDER BY count DESC, first_requested_at LIMIT ?2`
 
+// 取り出したページ(JSONの配列)を、まとめて「翻訳中」にする。
+const MARK_TRANSLATING = `UPDATE requests SET state = 'translating', updated_at = ?2 WHERE page IN (SELECT value FROM json_each(?1))`
+
 const RESERVE = "INSERT INTO usage (day, model, count) VALUES (?1, ?2, 1) ON CONFLICT(day, model) DO UPDATE SET count = count + 1"
 
 // D1が返した行を、決まった形として読む。形が違えば、列を使えないものとして扱う。
@@ -84,13 +87,7 @@ const make = (client: D1Client): RequestQueue["Service"] => {
   const takeNext = Effect.fn("RequestQueue.takeNext")(function* (limit: number) {
     const now = yield* Clock.currentTimeMillis
     const pages = (yield* rows(PageName, TAKE, [staleBefore(now), limit])).map(({ page }) => page)
-    yield* Effect.forEach(
-      pages,
-      (page) => run("UPDATE requests SET state = 'translating', updated_at = ?2 WHERE page = ?1", [page, isoTime(now)]),
-      {
-        discard: true
-      }
-    )
+    yield* run(MARK_TRANSLATING, [JSON.stringify(pages), isoTime(now)])
     return pages
   })
 

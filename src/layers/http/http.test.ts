@@ -1,11 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { passTime } from "../test/time.ts"
-import { BotCheckNotConfigured, ModelRequestFailed, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
-import { BotCheck, SourceRepository, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
+import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
+import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
 import { workflowDispatcherLayer } from "./workflow-dispatcher.ts"
 
@@ -58,6 +60,30 @@ describe("sourceRepositoryLayer", () => {
         new SourceUnavailable({ url: "https://raw.githubusercontent.com/github/docs/main/x.md", detail: "HTTP 500" })
       )
       expect(yield* Effect.flip(offline.read("github/docs", "main", "x.md"))).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+
+  it.effect("ディレクトリの直下のファイルの名前を、contents APIから取得する", () =>
+    Effect.gen(function* () {
+      const entries = [
+        { name: "v1_147.md", type: "file" },
+        { name: "images", type: "dir" }
+      ]
+      const { fetch, sent } = fakeFetch(json(entries))
+      const repository = yield* repositoryOf({ fetch })
+
+      expect(yield* repository.list("microsoft/vscode-docs", "main", "release-notes")).toStrictEqual(["v1_147.md"])
+      expect(sent[0]?.url).toBe("https://api.github.com/repos/microsoft/vscode-docs/contents/release-notes?ref=main")
+    })
+  )
+
+  it.effect("ディレクトリを取得できないときと、応答が決まった形でないときは、SourceUnavailableにする", () =>
+    Effect.gen(function* () {
+      const failing = yield* repositoryOf({ fetch: fakeFetch(json({ message: "Not Found" }, 404)).fetch })
+      const malformed = yield* repositoryOf({ fetch: fakeFetch(json({ name: "v1_147.md" })).fetch })
+
+      expect(yield* Effect.flip(failing.list("microsoft/vscode-docs", "main", "release-notes"))).toMatchObject({ detail: "HTTP 404" })
+      expect(yield* Effect.flip(malformed.list("microsoft/vscode-docs", "main", "release-notes"))).toBeInstanceOf(SourceUnavailable)
     })
   )
 
@@ -148,6 +174,40 @@ describe("geminiTranslatorLayer", () => {
   )
 })
 
+describe("sourceSiteLayer", () => {
+  const siteOf = (fetch: Fetch) => SourceSite.use((site) => Effect.succeed(site)).pipe(Effect.provide(sourceSiteLayer(fetch)))
+  const redirectTo =
+    (location: string, status = 301) =>
+    () =>
+      new Response(null, { status, headers: { location } })
+
+  it.effect("転送されるページは転送先のパスを返し、転送を追わない", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(redirectTo("/en/copilot/concepts/customizations/plugins"))
+      const site = yield* siteOf(fetch)
+
+      expect(yield* site.redirect("https://docs.github.com/en/copilot/concepts/agents/about-plugins")).toStrictEqual(
+        Option.some("/en/copilot/concepts/customizations/plugins")
+      )
+      expect(sent[0]?.init?.redirect).toBe("manual")
+      expect(sent[0]?.init?.method).toBe("HEAD")
+    })
+  )
+
+  it.effect("転送されなければNone、サーバーの障害と応答が無いことはSourceUnavailable", () =>
+    Effect.gen(function* () {
+      const url = "https://docs.github.com/en/x"
+
+      expect(yield* (yield* siteOf(fakeFetch(text("", 404)).fetch)).redirect(url)).toStrictEqual(Option.none())
+      expect(yield* (yield* siteOf(fakeFetch(text("", 200)).fetch)).redirect(url)).toStrictEqual(Option.none())
+      expect(yield* Effect.flip((yield* siteOf(fakeFetch(text("", 503)).fetch)).redirect(url))).toStrictEqual(
+        new SourceUnavailable({ url, detail: "HTTP 503" })
+      )
+      expect((yield* Effect.flip((yield* siteOf(fakeFetch().fetch)).redirect(url)))._tag).toBe("SourceUnavailable")
+    })
+  )
+})
+
 describe("turnstileLayer", () => {
   const verify = (fetch: Fetch, secret?: string) =>
     BotCheck.use((check) => check.verify("token", "203.0.113.1")).pipe(Effect.provide(turnstileLayer({ fetch, secret })))
@@ -211,6 +271,44 @@ describe("workflowDispatcherLayer", () => {
     Effect.gen(function* () {
       yield* dispatch(fakeFetch(text("forbidden", 403)).fetch, "token")
       yield* dispatch(fakeFetch().fetch, "token")
+    })
+  )
+})
+
+describe("d1RestClient", () => {
+  const DATABASES = json({ success: true, errors: [], result: [{ uuid: "db-1", name: "ja-dev-docs" }] })
+  const options = (fetch: Fetch) => ({ fetch, accountId: "acct", apiToken: "token", database: "ja-dev-docs" })
+
+  it.effect("名前からIDを1回だけ引き、値を埋め込んだSQLを送って、行を返す", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(DATABASES, json({ success: true, errors: [], result: [{ results: [{ page: "a" }] }] }))
+      const client = yield* d1RestClient(options(fetch))
+
+      expect(yield* client.query("SELECT * FROM q WHERE page = ?1 AND n > ?2", ["it's", 3])).toStrictEqual([{ page: "a" }])
+      expect(yield* client.query("SELECT 1", [])).toStrictEqual([{ page: "a" }])
+      expect(sent.map((request) => request.url)).toStrictEqual([
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database?name=ja-dev-docs",
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-1/query",
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-1/query"
+      ])
+      expect(sent[1]?.init?.body).toBe(JSON.stringify({ sql: "SELECT * FROM q WHERE page = 'it''s' AND n > 3" }))
+      expect(headerOf(sent[1], "authorization")).toBe("Bearer token")
+    })
+  )
+
+  it.effect("データベースが無いとき、APIが失敗を返したとき、形の違う応答のときは、QueueUnavailable", () =>
+    Effect.gen(function* () {
+      const missing = yield* d1RestClient(options(fakeFetch(json({ success: true, errors: [], result: [] })).fetch))
+      const refused = yield* d1RestClient(
+        options(fakeFetch(DATABASES, json({ success: false, errors: [{ code: 7500, message: "no such table: q" }] })).fetch)
+      )
+      const garbled = yield* d1RestClient(options(fakeFetch(DATABASES, text("<html>")).fetch))
+      const offline = yield* d1RestClient(options(fakeFetch().fetch))
+
+      expect(yield* Effect.flip(missing.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
+      expect((yield* Effect.flip(refused.query("SELECT 1", []))).detail).toContain("no such table: q")
+      expect(yield* Effect.flip(garbled.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
+      expect(yield* Effect.flip(offline.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
     })
   )
 })

@@ -43,23 +43,71 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 - 静的アセットにあるのは、日本語訳があるページだけです。それ以外のURLは、静的アセットに一致しないので、Workerが処理します。
 - 無料プランの静的アセットは、1バージョンあたり2万ファイルが上限です。モデルごとの訳文は1ページのHTMLにまとめて入れ、ファイル数を訳したページの数と同じに抑えます。
 - 翻訳リクエストと投票のAPIも、同じWorkerで動かします。データはD1に置きます。Workersの無料プランは、APIへのリクエストが1日10万回までです。
-- Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。AstroのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
-- サイトは、GitHub Actionsでビルドし、Wranglerでデプロイします。
+- Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。フレームワークのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
+- サイトは、GitHub Actionsでビルドし、CloudflareのCLI(`cf`)でデプロイします。Workerは`scripts/build-worker.ts`がesbuildでまとめ、Build Output(`.cloudflare/output/`)に書き出して`cf deploy --prebuilt`で出します。
 
 ## フレームワーク
 
-AstroのドキュメントテーマStarlightを使います。
+画面はEffectの`effect/ui`で書き、`scripts/build-site.ts`がサーバーで描画して静的なHTMLに書き出します。以前はAstroのテーマStarlightを使っていましたが、原文のサイトと同じ作りの画面にするには、テーマの部品を差し替えるより自分で組む方が近づけられるため、やめました。
 
+- 最上位のヘッダーは、どのページでも同じ、このサイトのものです。訳したページは、その下に原文のサイトと同じ作りで本文を出します。VS Codeは左のトピック、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左の製品のナビゲーション、題名と導入文、本文、右の「この記事の内容」です。
+- 左のナビゲーションは、原文のサイトのもの(VS Codeは`docs/toc.json`、GitHub Docsは製品ごとの`index.md`の`children`)を、翻訳のジョブが`content/_nav/`に取り込みます。訳があるページは訳の題名にします。
 - 日本語訳があるページは、ビルド時に静的に生成します。全モデルの訳文を、1ページのHTMLにまとめて入れます。
-- 日本語訳が無いページと、翻訳リクエストと投票のAPIは、Astroではなく、上の小さなWorkerで返します。日本語訳が無いページは、Starlightとは別の単独のHTMLです。
-- モデルの切り替えは、Starlightのページ部品を差し替えて実装します。既定以外の訳文は、検索の索引から外します。
-- 検索は、Starlightが既定で使うPagefindです。日本語の分割に対応しています。
-- GitHub Docsの独自のLiquidタグは、ビルドの前に自前のスクリプトで展開します。
-- 各ページのURLは、訳文のフロントマターの`slug`で明示します。Astroは既定でファイル名を正規化し、`code.visualstudio.com`のような点を含むパスを書き換えてしまうためです。
-- ページ内のリンクの書き換えは、描画した後のHTMLの`a`、`img`、`video`、`source`の属性に対して行います。Markdownの文字列に対して行うと、コードブロックの中の文字まで書き換えてしまうためです。
+- 日本語訳が無いページと、翻訳リクエストと投票のAPIは、上の小さなWorkerで返します。日本語訳が無いページの画面は、サイトのビルドが`/_request/`に1つだけ作り、Workerはどのページかとbot判定のサイトキーを埋めて返します。画面の中のリクエストの部分は、ブラウザで島(`site/islands/request.ts`)が動かします。
+- ブラウザで動く部分(モデルの切り替え、検索、本文の部品の一部)は、`site/islands`の部品を島として埋め込み、描画の状態と一緒に渡して`site/client.ts`が引き継ぎます。既定以外の訳文は、検索の索引から外します。
+- 検索はPagefindです。日本語の分割に対応しています。
+- GitHub DocsのLiquidは、翻訳のジョブが訳す前に、読者の版(fpt)で展開します(`src/core/liquid.ts`)。原文のサイトの描画(github/docsの`src/content-render/liquid`)に合わせます。
+  - `{% ifversion %}`、`{% if %}`、`{% for %}`、`{% assign %}`、`{% case %}`、`{{ }}`は、原文のリポジトリの`data/`(`data/tables/`、`data/glossaries/`など)とREST APIの版の設定で評価します。
+  - 再利用部品は本文に埋め込み、ページ全体を同じ文脈で訳せるようにします。`{% data variables.… %}`は残し、訳すときに目印にします。
+  - `[AUTOTITLE](/path)`は、リンク先の題名にします。原文のリポジトリに無いページは、移動したページなので、原文のサイトの転送先(`redirect_from`から作られる)をHEADで問い合わせて引き直します(`SourceSite`)。
+  - ツールとプラットフォームの切り替え、コードのタブ、プロンプト、行見出しの表、アイコンは、サイトが描画するHTMLの囲み(`ghd-tool`、`ghd-codetab`など)にします。囲みはMarkdownの断片の外に出るので、訳しても残ります。
+  - フロントマターの題名、導入文、「Who can use this feature?」の`permissions`と`product`も展開します。導入文、`permissions`、`product`はMarkdownとして断片に分けて訳します。
+  - 分類のページ(`children`のあるページ)には、読者の版にある下のページの題名と導入文の一覧を、フロントマターの`childPages`にMarkdownのリストとして足し、本文と一緒に訳します。
+  - 展開できなかったタグは原文の字面のまま残し、訳文の記録の`unresolvedLiquid`に残します。
+- 訳文はunifiedでhastにし、`site/hast.ts`が決めたタグと属性だけをeffect/uiの要素に組み直します。effect/uiには生のHTMLを差し込む口が無く、訳文は翻訳モデルの出力なので、通すものを絞ります。コードの色付けはshikiです。
+- ページ内のリンクの書き換えは、描画した後のhastの`a`、`img`、`video`、`audio`、`source`の属性に対して行います。Markdownの文字列に対して行うと、コードブロックの中の文字まで書き換えてしまうためです。
 - VS Codeの画像と動画は、原文のリポジトリではGit LFSに入っていて`raw.githubusercontent.com`からは取れません。原文のサイトの配信元(`code.visualstudio.com/assets/...`)から読みます。
 - サイドバーには、同じ節(VS Codeなら`docs/agents`、GitHub Docsなら`en/copilot`)の訳したページだけを並べます。全ページを並べると、1ページ足すたびに全ページのHTMLが変わり、サイトの大きさがページ数の2乗で増えるためです。全ページの一覧は`/list/`に置きます。
 - 差分ビルド(`experimental.incrementalBuild`)は、ページが増えてビルドが遅くなってから入れます。
+
+### 本文の部品
+
+原文のサイトには、タブ、キー割り当て、設定のリンクのように、Markdownの外で作る部品があります。翻訳のジョブ(`src/core`)は、部品を決めた目印のHTMLにして訳文に書き、画面(`site/hast.ts`)が目印から部品を作ります。目印の形は次のとおりです。
+
+| 原文のサイト | 部品                     | 目印                                                                                                                                        |
+| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Docs  | プラットフォームとツール | `<div class="ghd-tool NAME">`、`<span class="ghd-tool NAME">`。原文の`platform-NAME`と`tool-NAME`も同じに扱う                               |
+| GitHub Docs  | コードのタブ             | `<div class="ghd-codetabs">`の中に`<div class="ghd-codetab" data-lang="LANG" data-label="LABEL">`。タブの名前は`data-label`、無ければ言語名 |
+| GitHub Docs  | プロンプト               | `<code>`の後ろの、中身の無い`<a class="ghd-prompt" href aria-label>`。Copilotの印は画面が描き、行き先はCopilot Chatに限る                   |
+| GitHub Docs  | 行の見出し               | `<div class="ghd-rowheaders">`の中の表。各行の先頭のセルを`<th scope="row">`にする                                                          |
+| GitHub Docs  | Octicons                 | `<span class="octicon" data-octicon="NAME" aria-label="LABEL">`                                                                             |
+| VS Code      | タブ                     | `<div class="docs-switcher" data-switcher-id="ID">`の中に`<div class="docs-switcher-panel" data-label="LABEL">`                             |
+| VS Code      | キー割り当て             | `<span class="dynamic-keybinding" data-command data-osx data-win data-linux>`。中身はJavaScriptが動かないときの、3つのOSのキーの並び        |
+| VS Code      | 設定                     | `<span class="setting" data-setting-id="ID"><code>ID</code></span>`                                                                         |
+| VS Code      | 機能の状態               | `<span class="docs-feature-lifecycle-inline docs-feature-lifecycle-inline--STATUS" data-feature data-status data-description>`              |
+| VS Code      | action-card              | `<div class="action-card" data-title>`                                                                                                      |
+
+- `site/hast.ts`は、目印のclassとdata-の属性と、描画する側(色付け、脚注、見出しのリンク、リリースノートの形)が付けるclassだけを通します。訳文は翻訳モデルの出力なので、ほかのclassやdata-の属性は落とし、訳文から島の場所(`data-island`)を作らせません。部品の中のボタンやリンクは`site/hast.ts`が作り、訳文からは通しません。
+- 読者ごとに表示が変わる部品は島にします。プラットフォームとツールの切り替え(`site/islands/picker.ts`)、タブ(`tabs.ts`)、キー割り当て(`keybinding.ts`)、コードブロックのコピーのボタン(`copy.ts`)です。本文の島は1ページに何個もあるので、部品が島の場所に`data-island-props`で値を書き、ビルド(`scripts/document.ts`)がその値で島を描いて、島ごとに別の鍵で描画の状態を置きます。島が触る本文の表示、URL、cookie、保存領域は`site/client.ts`のサービスにまとめます。
+- どれを見せるかの選び方は、原文のサイトの配信JSと同じ規則にし、`src/core/preference.ts`に書きます。プラットフォームは、クエリ(`?platform=`)、前付けの`defaultPlatform`、cookie(`os_preferred`)、読者のOS、最後の選択肢の順に見ます。ツールは、クエリ、cookie(`tool_preferred`)、`defaultTool`、`webui`、`cli`、最初の選択肢の順です。選ぶとcookieとURLのクエリに書きます。原文のサイトは履歴に積みますが(`router.push`)、このサイトは履歴を増やさないように書き換えます(`history.replaceState`)。
+- VS Codeのタブは、原文のサイトと同じく、タブの名前を小文字にして記号をハイフンにした値で選びます。クエリ(`?ID=`)、保存領域(`docs-switcher:ID`)、最初のタブの順に見て、同じIDのタブはページの中で一緒に切り替えます。URLのハッシュが隠れたタブの中を指していれば、そのタブを開きます。タブの名前を訳すと値も変わり、原文のサイトのURLのクエリとは合わなくなります。
+- 設定のメニューと機能の状態の説明は、JavaScriptを使わずにHTMLの`popover`で開きます。
+- GitHub Docsのカテゴリのページの下のページの一覧は、`DisplayPage`の`children`(前付けの`childPages`)から、題名のリンクと導入文のMarkdownのリストを作り(`src/core/presentation.ts`の`childPagesMarkdown`)、本文と同じく描画して本文の後ろに出します。リンクは本文と同じく、訳があれば訳へ書き換えます。
+- コードの色付けの配色は、GitHub DocsはGitHubの配色、VS CodeはVS Codeの既定の配色(Light+とDark+)です。
+
+#### アイコン
+
+- GitHub DocsのOcticons(MIT)は、`@primer/octicons`の図形のデータ(`build/data.json`)をビルドで読み、ページで使うアイコンの図形だけをSVGとして埋め込みます。GitHub Docsの本文が使うアイコンは百数十種あり、図形を手で写すと原文の追加に追いつけないため、依存関係にしました。ブラウザには何も足しません。
+- VS CodeのCodicons(CC BY 4.0)は、原文のサイトと同じくフォントです。`@vscode/codicons`のCSSとフォントと使用許諾を`/_site/codicons/`に写し、VS Codeのページだけで読みます。同じサイトから配るので、CSPの`font-src`は`default-src 'self'`のままで足ります。
+
+#### 動画
+
+原文の本文にあるYouTubeの埋め込み(`iframe`)は、YouTubeで見るリンクに置き換えます。訳文の`iframe`を通すと、翻訳モデルの出力が任意のページをフレームに入れられるようになり、CSPの`frame-src`も広げることになるためです。埋め込みを開いただけで読者の情報がYouTubeへ送られることも避けられます。
+
+#### まだ出せないもの
+
+- GitHub Docsの「Up next」と学習の道筋(journey)は、原文のリポジトリの入口のページの前付け(`journeyTracks`)から、前後のページを決めます。訳文の記録には入っていないので、今は出しません。出すには、翻訳のジョブ(`src/services`)が入口のページの前付けを読み、ページごとの前後のページ(場所と題名)を訳文の記録に書き、`DisplayPage`から`Article`に渡して、`site/article.ts`が本文の後ろに出します。
+- VS Codeのリリースノートの左の「Updates」には、原文のサイトと同じく、Insiders、新しい順に20の版、「View All Releases」を並べます。原文のサイトの最新の版はビルドの時点で分からないので、訳した版のうち最も新しいものを最新とみなします。
 
 ## 対象範囲
 
@@ -114,7 +162,9 @@ Workerがその場でページを返します。
 訳文の中の、ほかのページへのリンクは、次のように書き換えます。
 
 - リンク先に日本語訳があれば、このサイトの日本語訳へのリンクにします。
-- リンク先に日本語訳が無ければ、原文のサイトへのリンクにします。
+- リンク先に日本語訳が無ければ、原文のサイトへのリンクにします。GitHub DocsのEnterpriseの版のページは訳さないので、原文のサイトへのリンクのままです。
+- `#`の後ろは保ちます。VS Codeの原文がパスか`#`だけで書いた見出しへのリンクは、原文のサイトと同じく`#`の後ろに`_`を付けます(`#hot-exit`は`#_hot-exit`)。
+- このサイトへ向けるときは、クエリのうち、表示する手順を選ぶ`platform`と`tool`だけを残します。VS Codeのタブを選ぶクエリ(`?ID=`)は残しません。
 
 新しいページを訳すたびにサイト全体をビルドし直すので、リンクの書き換えも、その時点の日本語訳の有無に合わせて更新されます。
 
@@ -125,7 +175,7 @@ Workerがその場でページを返します。
 翻訳は、順番待ちの列から自動で順に行います。
 
 1. 読者が翻訳リクエストのボタンを押すと、WorkerがD1の順番待ちの列に記録します。同じページへのリクエストはまとめ、件数を数えます。
-2. 記録と同時に、WorkerがGitHub Actionsのワークフローを毎回起動します。ActionsはwranglerでD1を直接読み書きします。Workerに列を操作するAPIを置かないので、共有の秘密が要りません。実行中かどうかはWorkerでは判定しません。同時に走らせないことは、Actionsの`concurrency`で保証します。実行中のジョブがあれば、新しいジョブはその終了を待ってから始まり、列を最初から確かめ直します。実行中のジョブが列の確認を終えた直後に入ったリクエストも、待っているジョブが拾います。
+2. 記録と同時に、WorkerがGitHub Actionsのワークフローを毎回起動します。ActionsはCloudflareのREST APIでD1を直接読み書きします。Workerに列を操作するAPIを置かないので、共有の秘密が要りません。実行中かどうかはWorkerでは判定しません。同時に走らせないことは、Actionsの`concurrency`で保証します。実行中のジョブがあれば、新しいジョブはその終了を待ってから始まり、列を最初から確かめ直します。実行中のジョブが列の確認を終えた直後に入ったリクエストも、待っているジョブが拾います。
 3. Actionsは、リクエストの多い順、同数なら古い順に、1回の実行で最大5ページを訳します。訳したら公開し、列に残っていれば次の実行を起動します。障害や無料枠の上限で列に戻したページがあるときは、次の実行をすぐには起動せず、1時間ごとの起動に任せます。同じ理由で落ち続けるのを防ぐためです。無料枠の1分あたりの上限を守ります。各ページはGemini 3.5 Flash-Liteで訳し、構造検査に落ちたら1回だけ訳し直します。それでも落ちたら、Gemini 3.8 Flashを推論の量`low`で使って訳します。Flash-Liteがその日の上限に達したら、残りの列はPLaMo 3 Translate 8BでActionsのCPUを使って訳し続けます。こちらは遅いので、読者の待ち時間は長くなります。Flash-Liteの訳は、上限が戻った後に追加します。
 4. リクエストを契機にした起動とは別に、Actionsの`schedule`で1時間ごとにもワークフローを起動します。列が空なら、すぐに終わります。この起動が、上限が戻った後に、上限で後回しにしたFlash-Liteの訳と、追加の訳を進めます。
 5. 訳し終えたら構造検査を通し、訳文をコミットします。列の状態は「公開待ち」にします。公開(ビルドとデプロイ)は別のワークフローで行い、済んだら「公開済み」にします。デプロイだけが失敗しても、訳し直さずにデプロイだけをやり直せます。
@@ -223,7 +273,7 @@ Workerがその場でページを返します。
 - 日本語と英数字の間の空白は、指示しても多く入るので、訳した後に機械的に取り除きます。
 - 訳した後に、見出し、リスト、表、コードブロックの構造が原文と一致するかを、プログラムで検査します。
 - 同じ検査で、リンクと画像も確かめます。リンク先のURLと画像のパスが原文と一致すること、内部リンクのアンカーが訳文側に存在することを見ます。退避したリンクをモデルが落とすと、構造が一致していてもリンク切れになるためです。
-- 見出しのアンカーIDは、訳文でも原文の見出しから作ったIDのまま残します。見出しを訳すとIDが変わり、原文のIDを指す内部リンクが切れるためです。訳文の見出しには、原文のIDを明示的に付けます。
+- 見出しのアンカーIDは、訳文でも原文の見出しから作ったIDのまま残します。見出しを訳すとIDが変わり、原文のIDを指す内部リンクが切れるためです。訳文の見出しには、原文のIDを明示的に付けます。VS Codeの見出しのIDは、原文のサイトと同じく前に`_`を付け、続くハイフンを1つにまとめます(「Save / Auto Save」は`_save-auto-save`)。
 - 強調の記号(`**`や`_`)が日本語に隣接すると、CommonMarkの規則では強調になりません。表示するときに、日本語の文字の前後でも強調と判定するように直します。
 - リントは、この構造検査だけから始めます。文体や用語の規則は、実際の訳文で問題が出てから足します。
 - 文体と用語は、[訳し方の指針と用語集](translation-guidelines.md)の決定事項に従います。
@@ -248,7 +298,7 @@ Workerがその場でページを返します。
 - 表示中の訳文を作ったモデルの名前
 - GitHubおよびMicrosoftとは関係のない非公式の翻訳であること
 
-ロゴは使いません。帰属表示のひな形は[サイト構成案](site-structure.md)にあります。
+原文のサイトのヘッダーには、原文と同じくロゴを出します(利用者の判断)。VS Codeのロゴは原文のサイトの画像を読み込み、GitHubのマークはMITライセンスのOcticonsの図形を使います。最上位のヘッダーとフッターに、非公式の翻訳であることを出します。帰属表示のひな形は[サイト構成案](site-structure.md)にあります。
 
 ## 次の作業
 

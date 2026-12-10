@@ -10,7 +10,6 @@ import { githubOutputLayer } from "./job-output.ts"
 import { runCommand } from "./process.ts"
 import { gitPublisherLayer } from "./publisher.ts"
 import { translationStoreLayer } from "./translation-store.ts"
-import { inlineParams, sqlLiteral } from "./wrangler-d1.ts"
 
 let root = ""
 
@@ -99,43 +98,57 @@ describe("runCommand", () => {
       expect(failure).toStrictEqual({ command: "node -e", detail: "boom" })
     })
   )
+
+  it.effect("標準エラー出力が空なら、失敗の説明を付ける", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(runCommand("node", ["-e", "process.exit(3)"]))
+
+      expect(failure.command).toBe("node -e")
+      expect(failure.detail).toContain("Command failed")
+    })
+  )
+
+  it.effect("渡したディレクトリで実行する", () =>
+    Effect.gen(function* () {
+      expect(yield* runCommand("node", ["-e", "process.stdout.write(process.cwd())"], root)).toBe(root)
+    })
+  )
 })
 
 describe("gitPublisherLayer", () => {
   const git = (cwd: string, ...args: ReadonlyArray<string>): string =>
     execFileSync("git", [...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
-  let previous = ""
+  // テストのworkerはprocess.chdirを使えないので、作業ツリーは層に渡す。
+  const work = () => join(root, "work")
 
   // pushする先の空のリポジトリと、その複製を作り、複製の中で動かす。
   beforeEach(() => {
     const remote = join(root, "remote.git")
-    const work = join(root, "work")
+    const clone = work()
     git(root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
-    git(root, "clone", "--quiet", remote, work)
-    git(work, "config", "user.name", "test")
-    git(work, "config", "user.email", "test@example.com")
-    writeFileSync(join(work, "README.md"), "x\n")
-    git(work, "add", ".")
-    git(work, "commit", "--quiet", "-m", "first")
-    git(work, "push", "--quiet", "origin", "HEAD:main")
-    previous = process.cwd()
-    process.chdir(work)
+    git(root, "clone", "--quiet", remote, clone)
+    git(clone, "config", "user.name", "test")
+    git(clone, "config", "user.email", "test@example.com")
+    writeFileSync(join(clone, "README.md"), "x\n")
+    git(clone, "add", ".")
+    git(clone, "commit", "--quiet", "-m", "first")
+    git(clone, "push", "--quiet", "origin", "HEAD:main")
   })
 
-  afterEach(() => {
-    process.chdir(previous)
-  })
-
-  const layer = gitPublisherLayer({ directory: "content", branch: "main", message: "訳文を追加" })
-  const publish = Publisher.use((publisher) => publisher.publish).pipe(Effect.provide(layer))
+  const publish = Effect.suspend(() =>
+    Publisher.use((publisher) => publisher.publish).pipe(
+      Effect.provide(gitPublisherLayer({ directory: "content", branch: "main", message: "訳文を追加", repository: work() }))
+    )
+  )
+  const at = (...path: ReadonlyArray<string>) => join(work(), ...path)
 
   it.effect("訳文のディレクトリの変更だけをコミットして、pushする", () =>
     Effect.gen(function* () {
-      mkdirSync("content")
-      writeFileSync("content/a.md", "訳\n")
-      writeFileSync("other.txt", "not committed\n")
-      writeFileSync("staged.txt", "staged but not committed\n")
-      git(process.cwd(), "add", "staged.txt")
+      mkdirSync(at("content"))
+      writeFileSync(at("content/a.md"), "訳\n")
+      writeFileSync(at("other.txt"), "not committed\n")
+      writeFileSync(at("staged.txt"), "staged but not committed\n")
+      git(work(), "add", "staged.txt")
       yield* publish
 
       expect(git(join(root, "remote.git"), "log", "--format=%s", "main").trim().split("\n")).toStrictEqual(["訳文を追加", "first"])
@@ -145,7 +158,7 @@ describe("gitPublisherLayer", () => {
 
   it.effect("変更が無ければ、コミットもpushもしない", () =>
     Effect.gen(function* () {
-      mkdirSync("content")
+      mkdirSync(at("content"))
       yield* publish
 
       expect(git(join(root, "remote.git"), "log", "--format=%s", "main").trim()).toBe("first")
@@ -162,8 +175,8 @@ describe("gitPublisherLayer", () => {
       git(other, "add", ".")
       git(other, "commit", "--quiet", "-m", "other run")
       git(other, "push", "--quiet", "origin", "HEAD:main")
-      mkdirSync("content")
-      writeFileSync("content/a.md", "訳\n")
+      mkdirSync(at("content"))
+      writeFileSync(at("content/a.md"), "訳\n")
       yield* publish
 
       expect(git(join(root, "remote.git"), "log", "--format=%s", "main").trim().split("\n")).toStrictEqual([
@@ -176,26 +189,11 @@ describe("gitPublisherLayer", () => {
 
   it.effect("pushできなければPublishFailedで失敗する", () =>
     Effect.gen(function* () {
-      git(process.cwd(), "remote", "set-url", "origin", join(root, "missing.git"))
-      mkdirSync("content")
-      writeFileSync("content/a.md", "訳\n")
+      git(work(), "remote", "set-url", "origin", join(root, "missing.git"))
+      mkdirSync(at("content"))
+      writeFileSync(at("content/a.md"), "訳\n")
 
       expect(yield* Effect.flip(publish)).toBeInstanceOf(PublishFailed)
     })
   )
-})
-
-describe("wranglerで実行するSQL", () => {
-  it("値をSQLのリテラルにするとき、引用符をエスケープする", () => {
-    expect(sqlLiteral("a'b")).toBe("'a''b'")
-    expect(sqlLiteral(3)).toBe("3")
-    expect(sqlLiteral(null)).toBe("NULL")
-    expect(sqlLiteral(Number.NaN)).toBe("'NaN'")
-  })
-
-  it("番号の付いた場所に、値のリテラルを埋め込む", () => {
-    expect(inlineParams("UPDATE t SET a = ?2, b = ?2 WHERE page = ?1 AND c = ?3", ["x'; DROP TABLE t; --", 5])).toBe(
-      "UPDATE t SET a = 5, b = 5 WHERE page = 'x''; DROP TABLE t; --' AND c = NULL"
-    )
-  })
 })

@@ -7,6 +7,7 @@ import { build } from "esbuild"
 
 // Workerをまとめ、サイトのビルド(dist/)と合わせて、cfが読むBuild Output(.cloudflare/output/)を書く。
 // デプロイは `cf deploy --prebuilt` で、ここで書いたものをそのまま出す。
+// `--preview` を付けると、プレビューの設定(cloudflare.config.tsのisPreview)で書く。こちらは `cf previews deploy --prebuilt` で出す。
 //
 // cfのbuildはViteかフレームワークのアダプターに任せる作りだが、Workerに訳文やサイトの部品を入れないため
 // (docs/design.md)、Workerは自分でesbuildでまとめる。
@@ -23,7 +24,7 @@ const budgets: unknown = JSON.parse(readFileSync(join(ROOT, "budgets.json"), "ut
 const worker = isRecord(budgets) ? budgets["worker"] : undefined
 const limit = isRecord(worker) && typeof worker["gzipBytes"] === "number" ? worker["gzipBytes"] : 0
 
-const context = { isPreview: false, mode: "production" }
+const context = { isPreview: process.argv.includes("--preview"), mode: "production" }
 const { config } = await loadAndParseConfig(join(ROOT, "cloudflare.config.ts"), context)
 const entrypoint = config.worker?.entrypoint
 if (config.worker === undefined || typeof entrypoint !== "string") {

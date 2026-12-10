@@ -9,7 +9,7 @@ test.describe("翻訳をリクエストする画面", () => {
 
     await page.getByRole("button", { name: "翻訳をリクエストする" }).click()
 
-    await expect(page.getByRole("status")).toHaveText("順番待ちです(1番目)。このページを開いたまま待ってください。")
+    await expect(page.getByRole("status")).toHaveText("順番待ちです(1番目)。ページを閉じても翻訳は続きます。")
     // Workerの中から、TurnstileとGitHubへ実際にfetchできたこと。
     // workerdでは、fetchを`globalThis`以外の`this`で呼ぶと失敗し、bot判定が必ず断られていた。
     const verify = outbound.find((request) => request.url === "https://challenges.cloudflare.com/turnstile/v0/siteverify")

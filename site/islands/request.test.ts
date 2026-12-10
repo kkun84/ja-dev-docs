@@ -86,7 +86,7 @@ describe("RequestPanel", () => {
 
       yield* view.mounted(InitialStatus, { state: "queued", position: 3, published: false })
 
-      yield* view.expect(status).toHaveText("順番待ちです(3番目)。このページを開いたまま待ってください。")
+      yield* view.expect(status).toHaveText("順番待ちです(3番目)。ページを閉じても翻訳は続きます。")
       yield* view.expect(button).toHaveAttribute("disabled")
       expect(yield* log).toStrictEqual(["status:true"])
     }).pipe(Effect.scoped)
@@ -106,10 +106,10 @@ describe("RequestPanel", () => {
 
 describe("describeReply", () => {
   it("状況ごとの文を返す", () => {
-    expect(describeReply({ state: "translating" })).toBe("翻訳中です。このページを開いたまま待ってください。")
+    expect(describeReply({ state: "translating" })).toBe("翻訳中です。ページを閉じても翻訳は続きます。")
     expect(describeReply({ state: "translated" })).toBe("公開の準備をしています。")
     expect(describeReply({ state: "failed" })).toBe("翻訳に失敗しました。もう一度リクエストできます。")
-    expect(describeReply({ state: "queued" })).toBe("順番待ちです(1番目)。このページを開いたまま待ってください。")
+    expect(describeReply({ state: "queued" })).toBe("順番待ちです(1番目)。ページを閉じても翻訳は続きます。")
     expect(describeReply({})).toBe("")
   })
 })

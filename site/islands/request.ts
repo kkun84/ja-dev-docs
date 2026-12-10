@@ -98,7 +98,7 @@ export const TurnstileToken = Mount.makeStream("TurnstileToken", { args: { siteK
 const Phase = Schema.Literals(["idle", "sending", "waiting", "published"])
 
 const STATE_TEXT: Readonly<Record<Exclude<NonNullable<StatusReply["state"]>, "queued"> | "none", string>> = {
-  translating: "翻訳中です。このページを開いたまま待ってください。",
+  translating: "翻訳中です。ページを閉じても翻訳は続きます。",
   translated: "公開の準備をしています。",
   done: "公開の準備をしています。",
   failed: "翻訳に失敗しました。もう一度リクエストできます。",
@@ -114,7 +114,7 @@ export const describeReply = (reply: StatusReply): string => {
     return reply.error
   }
   return reply.state === "queued"
-    ? `順番待ちです(${reply.position ?? 1}番目)。このページを開いたまま待ってください。`
+    ? `順番待ちです(${reply.position ?? 1}番目)。ページを閉じても翻訳は続きます。`
     : STATE_TEXT[reply.state ?? "none"]
 }
 
@@ -157,7 +157,7 @@ const RequestPanelNoDeps = Html.component({
       .children(
         h.p.children(h.a.attr("href", `https://${h.props.page}`).children(`https://${h.props.page}`), " の日本語訳は、まだありません。"),
         h.p.children(
-          "翻訳をリクエストすると、順番に機械翻訳します。訳ができると、このページが自動で日本語訳に切り替わります。数分かかります。"
+          "翻訳をリクエストすると、順番に機械翻訳します。ふつうは数分、混んでいるときは数時間かかります。このページを開いていれば、訳ができたときに自動で日本語訳に切り替わります。閉じても翻訳は続くので、後で開き直せば日本語訳を読めます。"
         ),
         h.div
           .class("turnstile")

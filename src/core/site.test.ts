@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest"
 import {
-  alertsToAsides,
+  alertsToCallouts,
   bookmarklet,
   displayPage,
-  finishRendered,
-  fixHeadingIds,
   groupPages,
+  headingIds,
   hostLabel,
   hostOf,
   licenseOf,
   sectionOf,
-  sidebar,
   sourceFileUrl,
-  stashHeadingIds,
   type VariantLike
 } from "./site.ts"
 
@@ -43,27 +40,7 @@ describe("groupPages", () => {
   })
 })
 
-describe("サイドバー", () => {
-  const pages = [
-    { id: "code.visualstudio.com/docs/agents/overview", title: "概要" },
-    { id: "code.visualstudio.com/docs/agents/a", title: "A" },
-    { id: "code.visualstudio.com/docs/editing/x", title: "X" },
-    { id: "docs.github.com/en/copilot/y", title: "Y" }
-  ]
-
-  it("同じ節のページだけを、場所の順に並べる", () => {
-    expect(sidebar(pages, "code.visualstudio.com/docs/agents/overview")).toStrictEqual([
-      { label: "訳したページの一覧", link: "/list/" },
-      {
-        label: "VS Code: docs/agents",
-        items: [
-          { label: "A", link: "/code.visualstudio.com/docs/agents/a/" },
-          { label: "概要", link: "/code.visualstudio.com/docs/agents/overview/" }
-        ]
-      }
-    ])
-  })
-
+describe("節とホスト", () => {
   it("節とホストの名前", () => {
     expect(sectionOf("docs.github.com/en/copilot/how-tos/x")).toBe("docs.github.com/en/copilot")
     expect(hostOf("docs.github.com/en")).toBe("docs.github.com")
@@ -72,18 +49,18 @@ describe("サイドバー", () => {
   })
 })
 
-describe("alertsToAsides", () => {
-  it("アラートをStarlightの補足にし、中身はMarkdownのまま残す", () => {
-    expect(alertsToAsides("before\n> [!NOTE]\n> first **bold**\n>\n> second\n\nafter")).toBe(
+describe("alertsToCallouts", () => {
+  it("アラートを囲みにし、中身はMarkdownのまま残す", () => {
+    expect(alertsToCallouts("before\n> [!NOTE]\n> first **bold**\n>\n> second\n\nafter")).toBe(
       [
         "before",
-        '<aside aria-label="メモ" class="starlight-aside starlight-aside--note"><p class="starlight-aside__title" aria-hidden="true">メモ</p><div class="starlight-aside__content">',
+        '<div class="callout callout-note"><p class="callout-title">メモ</p>',
         "",
         "first **bold**",
         "",
         "second",
         "",
-        "</div></aside>",
+        "</div>",
         "",
         "after"
       ].join("\n")
@@ -91,19 +68,19 @@ describe("alertsToAsides", () => {
   })
 
   it("リストの中のアラートは、字下げを保つ", () => {
-    expect(alertsToAsides("1. step\n   > [!WARNING]\n   > careful\n2. next").split("\n")).toStrictEqual([
+    expect(alertsToCallouts("1. step\n   > [!WARNING]\n   > careful\n2. next").split("\n")).toStrictEqual([
       "1. step",
-      '   <aside aria-label="警告" class="starlight-aside starlight-aside--caution"><p class="starlight-aside__title" aria-hidden="true">警告</p><div class="starlight-aside__content">',
+      '   <div class="callout callout-warning"><p class="callout-title">警告</p>',
       "",
       "   careful",
       "",
-      "   </div></aside>",
+      "   </div>",
       "2. next"
     ])
   })
 
   it("ふつうの引用はそのまま", () => {
-    expect(alertsToAsides("> quoted\n> text")).toBe("> quoted\n> text")
+    expect(alertsToCallouts("> quoted\n> text")).toBe("> quoted\n> text")
   })
 })
 
@@ -135,21 +112,8 @@ describe("displayPage", () => {
 })
 
 describe("見出しのID", () => {
-  it("原文の見出しから作ったIDに書き換え、対応を返す", () => {
-    const { html, renamed } = fixHeadingIds('<h2 id="概要">概要</h2><h3 class="x" id="概要-1">概要</h3><h2 id="extra">x</h2>', [
-      "Overview",
-      "Overview"
-    ])
-
-    expect(html).toBe('<h2 id="overview">概要</h2><h3 class="x" id="overview-1">概要</h3><h2 id="extra">x</h2>')
-    expect([...renamed]).toStrictEqual([
-      ["概要", "overview"],
-      ["概要-1", "overview-1"]
-    ])
-  })
-
-  it("idをdata-idに退避する", () => {
-    expect(stashHeadingIds('<h2 id="a">A</h2><p id="b">B</p>')).toBe('<h2 data-id="a">A</h2><p id="b">B</p>')
+  it("原文の見出しから、重複には番号を付けて作る", () => {
+    expect(headingIds(["Overview", "Overview", "Set up `code`", ""])).toStrictEqual(["overview", "overview-1", "set-up-code", ""])
   })
 })
 
@@ -170,26 +134,5 @@ describe("帰属表示", () => {
     expect(bookmarklet("https://ja-dev-docs.keke.works")).toBe(
       String.raw`javascript:location.href='https://ja-dev-docs.keke.works/'+location.href.replace(/^https?:\/\//,'')`
     )
-  })
-})
-
-describe("finishRendered", () => {
-  it("リンクを書き換え、見出しと目次のIDを原文の見出しから作る", () => {
-    const rendered = {
-      html: '<h2 id="概要">概要</h2><a href="quickstart.md">次へ</a>',
-      headings: [
-        { depth: 2, slug: "概要", text: "概要" },
-        { depth: 3, slug: "その他", text: "その他" }
-      ]
-    }
-    const origin = { url: "https://code.visualstudio.com/docs/agents/overview", file: "docs/agents/overview.md" }
-
-    expect(finishRendered(rendered, origin, ["Overview"], new Set(["code.visualstudio.com/docs/agents/quickstart"]))).toStrictEqual({
-      html: '<h2 id="overview">概要</h2><a href="/code.visualstudio.com/docs/agents/quickstart">次へ</a>',
-      headings: [
-        { depth: 2, slug: "overview", text: "概要" },
-        { depth: 3, slug: "その他", text: "その他" }
-      ]
-    })
   })
 })

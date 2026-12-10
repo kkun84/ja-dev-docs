@@ -21,8 +21,10 @@ describe("untranslatedPage", () => {
 })
 
 describe("SECURITY_HEADERS", () => {
-  it("Turnstile以外の外部のスクリプトを許さない", () => {
-    expect(SECURITY_HEADERS["content-security-policy"]).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;")
+  it("Turnstile以外の外部のスクリプトを許さない。WebAssemblyは検索(Pagefind)のために許す", () => {
+    expect(SECURITY_HEADERS["content-security-policy"]).toContain(
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com;"
+    )
     expect(SECURITY_HEADERS["x-content-type-options"]).toBe("nosniff")
   })
 })

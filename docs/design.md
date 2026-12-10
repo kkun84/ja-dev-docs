@@ -43,20 +43,22 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 - 静的アセットにあるのは、日本語訳があるページだけです。それ以外のURLは、静的アセットに一致しないので、Workerが処理します。
 - 無料プランの静的アセットは、1バージョンあたり2万ファイルが上限です。モデルごとの訳文は1ページのHTMLにまとめて入れ、ファイル数を訳したページの数と同じに抑えます。
 - 翻訳リクエストと投票のAPIも、同じWorkerで動かします。データはD1に置きます。Workersの無料プランは、APIへのリクエストが1日10万回までです。
-- Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。AstroのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
-- サイトは、GitHub Actionsでビルドし、CloudflareのCLI(`cf`)でデプロイします。Workerは`scripts/build-worker.ts`がesbuildでまとめ、Build Output(`.cloudflare/output/`)に書き出して`cf deploy --prebuilt`で出します。AstroのCloudflareアダプターは、全ページの訳文がWorkerに入るので使いません。
+- Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。フレームワークのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
+- サイトは、GitHub Actionsでビルドし、CloudflareのCLI(`cf`)でデプロイします。Workerは`scripts/build-worker.ts`がesbuildでまとめ、Build Output(`.cloudflare/output/`)に書き出して`cf deploy --prebuilt`で出します。
 
 ## フレームワーク
 
-AstroのドキュメントテーマStarlightを使います。
+画面はEffectの`effect/ui`で書き、`scripts/build-site.ts`がサーバーで描画して静的なHTMLに書き出します。以前はAstroのテーマStarlightを使っていましたが、原文のサイトと同じ作りの画面にするには、テーマの部品を差し替えるより自分で組む方が近づけられるため、やめました。
 
+- 最上位のヘッダーは、どのページでも同じ、このサイトのものです。訳したページは、その下に原文のサイトと同じ作りで本文を出します。VS Codeは左のトピック、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左の製品のナビゲーション、題名と導入文、本文、右の「この記事の内容」です。
+- 左のナビゲーションは、原文のサイトのもの(VS Codeは`docs/toc.json`、GitHub Docsは製品ごとの`index.md`の`children`)を、翻訳のジョブが`content/_nav/`に取り込みます。訳があるページは訳の題名にします。
 - 日本語訳があるページは、ビルド時に静的に生成します。全モデルの訳文を、1ページのHTMLにまとめて入れます。
-- 日本語訳が無いページと、翻訳リクエストと投票のAPIは、Astroではなく、上の小さなWorkerで返します。日本語訳が無いページは、Starlightとは別の単独のHTMLです。
-- モデルの切り替えは、Starlightのページ部品を差し替えて実装します。既定以外の訳文は、検索の索引から外します。
-- 検索は、Starlightが既定で使うPagefindです。日本語の分割に対応しています。
+- 日本語訳が無いページと、翻訳リクエストと投票のAPIは、上の小さなWorkerで返します。
+- ブラウザで動く部分(モデルの切り替え、検索)は、`site/islands`の部品を島として埋め込み、描画の状態と一緒に渡して`site/client.ts`が引き継ぎます。既定以外の訳文は、検索の索引から外します。
+- 検索はPagefindです。日本語の分割に対応しています。
 - GitHub Docsの独自のLiquidタグは、ビルドの前に自前のスクリプトで展開します。
-- 各ページのURLは、訳文のフロントマターの`slug`で明示します。Astroは既定でファイル名を正規化し、`code.visualstudio.com`のような点を含むパスを書き換えてしまうためです。
-- ページ内のリンクの書き換えは、描画した後のHTMLの`a`、`img`、`video`、`source`の属性に対して行います。Markdownの文字列に対して行うと、コードブロックの中の文字まで書き換えてしまうためです。
+- 訳文はunifiedでhastにし、`site/hast.ts`が決めたタグと属性だけをeffect/uiの要素に組み直します。effect/uiには生のHTMLを差し込む口が無く、訳文は翻訳モデルの出力なので、通すものを絞ります。コードの色付けはshikiです。
+- ページ内のリンクの書き換えは、描画した後のhastの`a`、`img`、`video`、`audio`、`source`の属性に対して行います。Markdownの文字列に対して行うと、コードブロックの中の文字まで書き換えてしまうためです。
 - VS Codeの画像と動画は、原文のリポジトリではGit LFSに入っていて`raw.githubusercontent.com`からは取れません。原文のサイトの配信元(`code.visualstudio.com/assets/...`)から読みます。
 - サイドバーには、同じ節(VS Codeなら`docs/agents`、GitHub Docsなら`en/copilot`)の訳したページだけを並べます。全ページを並べると、1ページ足すたびに全ページのHTMLが変わり、サイトの大きさがページ数の2乗で増えるためです。全ページの一覧は`/list/`に置きます。
 - 差分ビルド(`experimental.incrementalBuild`)は、ページが増えてビルドが遅くなってから入れます。

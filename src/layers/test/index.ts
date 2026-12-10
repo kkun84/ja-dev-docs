@@ -53,6 +53,8 @@ export interface TestOptions {
   readonly glossary?: string
   /** 最初から保存してある訳文。 */
   readonly stored?: ReadonlyArray<StoredTranslation>
+  /** 最初から保存してあるナビゲーションのJSON。 */
+  readonly navs?: ReadonlyArray<string>
   readonly failWrites?: boolean
   readonly failPublish?: boolean
   /** bot判定の結果。`"not-configured"`なら、秘密鍵が登録されていない。 */
@@ -66,6 +68,8 @@ export interface TestOptions {
 interface TestRecord {
   /** 書いた訳文。キーは置き場所からの相対パス。 */
   readonly written: ReadonlyMap<string, { readonly markdown: string; readonly record: string }>
+  /** 書いたナビゲーション。キーは名前。 */
+  readonly navs: ReadonlyMap<string, string>
   /** 翻訳モデルを呼んだ指定と、渡した断片の番号。 */
   readonly calls: ReadonlyArray<{
     readonly spec: string
@@ -152,7 +156,12 @@ const storeLayers = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
           ? Effect.fail(new StoreFailed({ path, detail: "test" }))
           : Ref.update(record, (current) => ({ ...current, written: new Map(current.written).set(path, { markdown, record: json }) })),
       list: Effect.succeed(options.stored ?? []),
-      glossary: Effect.succeed(options.glossary ?? "code.visualstudio.com: {}\ndocs.github.com: {}\n")
+      glossary: Effect.succeed(options.glossary ?? "code.visualstudio.com: {}\ndocs.github.com: {}\n"),
+      writeNav: (name, json) =>
+        options.failWrites === true
+          ? Effect.fail(new StoreFailed({ path: name, detail: "test" }))
+          : Ref.update(record, (current) => ({ ...current, navs: new Map(current.navs).set(name, json) })),
+      navs: Effect.succeed(options.navs ?? [])
     }),
     Layer.succeed(Publisher, {
       publish:
@@ -183,7 +192,15 @@ const edgeLayers = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
 export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const record = yield* Ref.make<TestRecord>({ written: new Map(), calls: [], reads: [], publishes: 0, dispatches: 0, outputs: {} })
+      const record = yield* Ref.make<TestRecord>({
+        written: new Map(),
+        navs: new Map(),
+        calls: [],
+        reads: [],
+        publishes: 0,
+        dispatches: 0,
+        outputs: {}
+      })
       return Layer.mergeAll(
         sourceLayer(options, record),
         modelLayers(options, record),

@@ -4,7 +4,6 @@ __pycache__/
 .dev.vars
 .cloudflare/
 dist/
-.astro/
 coverage/
 .direnv/
 .fallow/

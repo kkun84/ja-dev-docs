@@ -14,7 +14,7 @@ on:
         public/**,
         content/**,
         migrations/**,
-        astro.config.ts,
+        scripts/build-site.ts,
         cloudflare.config.ts,
         budgets.json,
         package.json,

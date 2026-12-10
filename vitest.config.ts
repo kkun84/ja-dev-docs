@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "site/**/*.test.ts"],
     environment: "node",
     // includeがtypoなどで1件も拾えていないときに、黙って成功させない。
     passWithNoTests: false,

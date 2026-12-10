@@ -190,9 +190,6 @@
         "node:zlib",
         "undici",
         "miniflare",
-        "astro",
-        "astro:content",
-        "@astrojs/*",
         "cloudflare:workers"
       ],
       "message": "services describe the steps and know neither Node.js nor Cloudflare: keep the I/O in layers/ and talk through Context.Service.",
@@ -301,9 +298,6 @@
       "exclude": ["src/core/**/*.test.ts"],
       "specifiers": [
         "@effect/*",
-        "@astrojs/*",
-        "astro",
-        "astro:content",
         "cloudflare:workers",
         "undici",
         "miniflare",

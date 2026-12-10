@@ -20,7 +20,7 @@ VS CodeとGitHubの公式ドキュメントのページを、日本語で読め�
   - `src/services/` — 手順。1ページの翻訳、翻訳のジョブ、リクエストの受付
   - `src/layers/` — 外部とのやりとりの実装。GitHub、Gemini、D1、ファイル、git
   - `src/entrypoints/` — 入口。翻訳のCLIとジョブ(`node/`)、Cloudflare Worker(`worker/`)、サイトのビルド(`site/`)
-- `site/` — サイトのページと部品(AstroとStarlight)。静的に出力する
+- `site/` — サイトの画面と部品(effect/ui)。`scripts/build-site.ts`が静的なHTMLに書き出す
 - `content/` — 訳文。`<ホスト>/<パス>/<モデル>.md`が訳文、同じ名前の`.json`がその記録
 - `data/glossary.yml` — 製品名などの変数を、訳文でどう書くかの決まり
 - `migrations/` — D1の順番待ちの列と、翻訳モデルの呼び出し回数

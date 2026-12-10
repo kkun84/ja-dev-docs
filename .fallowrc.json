@@ -8,10 +8,10 @@
     "src/entrypoints/node/release-notes.ts",
     "src/entrypoints/worker/index.ts",
     "cloudflare.config.ts",
-    "astro.config.ts",
-    "site/content.config.ts",
-    "site/content/**/*.mdx",
-    "site/pages/**/*.astro"
+    "src/entrypoints/node/nav.ts",
+    "site/client.ts",
+    // scripts/build-site.tsがdist/に写す。
+    "site/style.css"
   ],
   // リポジトリの道具。ビルドやlintのスクリプトと、テスト。
   "supportEntry": [
@@ -21,9 +21,10 @@
     "playwright.config.ts",
     "e2e/**/*.spec.ts",
     "src/**/*.test.ts",
-    "scripts/**/*.test.ts"
+    "scripts/**/*.test.ts",
+    "site/**/*.test.ts"
   ],
-  "ignorePatterns": [".astro/**", ".cloudflare/**"],
+  "ignorePatterns": [".cloudflare/**"],
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   "ignoreDependencies": ["@effect/language-service", "@effect/tsgo"],
@@ -85,6 +86,7 @@
           "layers-node",
           "layers-test",
           "entrypoints-worker",
+          "entrypoints-site",
           "unit-tests"
         ]
       }

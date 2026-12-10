@@ -8,8 +8,8 @@ import { build } from "esbuild"
 // Workerをまとめ、サイトのビルド(dist/)と合わせて、cfが読むBuild Output(.cloudflare/output/)を書く。
 // デプロイは `cf deploy --prebuilt` で、ここで書いたものをそのまま出す。
 //
-// cfのbuildはViteかフレームワークのアダプターに任せる作りだが、AstroのアダプターでWorkerを作ると
-// 全ページの訳文がWorkerに入る(docs/design.md)。そのため、Workerは自分でesbuildでまとめる。
+// cfのbuildはViteかフレームワークのアダプターに任せる作りだが、Workerに訳文やサイトの部品を入れないため
+// (docs/design.md)、Workerは自分でesbuildでまとめる。
 //
 // まとめたWorkerの大きさがbudgets.jsonの上限に収まっていることも確かめる。importを1つ足しただけで
 // Markdownの解析がまるごと入ることがあるので、大きさで気づけるようにする。

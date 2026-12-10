@@ -1,7 +1,7 @@
 /**
  * 訳文の中のリンクを書き換える。
  *
- * 描画したHTMLのa、img、video、sourceの属性だけを書き換える。Markdownの文字列に正規表現をかけると、
+ * 描画した後の要素の属性(aのhref、img、video、sourceのsrcなど)だけを書き換える。Markdownの文字列に正規表現をかけると、
  * コードブロックの中の`handlers[name](event)`のような文字までリンクとして書き換えてしまうため。
  * リンク先に訳があれば、このサイトの訳のページへ。無ければ原文のサイトへ。画像は原文のサイトから読む。
  */
@@ -15,18 +15,6 @@ export interface LinkOrigin {
   /** 原文のリポジトリの中のファイル。相対リンクを解決する起点になる。 */
   readonly file: string
 }
-
-const TAG = /<(a|img|video|source|audio)\b[^>]*>/gi
-const ATTRIBUTE = /\b(href|src|poster)=(?:"([^"]*)"|'([^']*)')/gi
-
-const decodeEntities = (text: string): string =>
-  text
-    .replaceAll(/&#x([0-9a-f]+);/gi, (_all, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replaceAll(/&#(\d+);/g, (_all, decimal: string) => String.fromCodePoint(Number(decimal)))
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&")
-
-const encodeEntities = (text: string): string => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
 
 // パスの.と..を解決する。先頭より上へは出ない。
 const normalizePath = (path: string): string => {
@@ -120,12 +108,8 @@ const resolveHref = (rawHref: string, target: Target): string => {
   return host === "docs.github.com" ? resolveGithub(href, path, hash, target) : href
 }
 
-/** 描画したHTMLの、リンクと画像と動画の参照先を書き換える。 */
-export const rewriteHtmlLinks = (html: string, origin: LinkOrigin, translated: ReadonlySet<string>): string =>
-  html.replaceAll(TAG, (tag, name: string) =>
-    tag.replaceAll(ATTRIBUTE, (_all, attribute: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
-      const value = decodeEntities(doubleQuoted ?? singleQuoted ?? "")
-      const resolved = resolveHref(value, { origin, translated, media: name.toLowerCase() !== "a" })
-      return `${attribute}="${encodeEntities(resolved)}"`
-    })
-  )
+/**
+ * 描画した訳文のリンク先1つを書き換える。`media`は、画像や動画など、ページではないものの参照先のとき`true`にする。
+ */
+export const rewriteLink = (href: string, origin: LinkOrigin, translated: ReadonlySet<string>, media: boolean): string =>
+  resolveHref(href, { origin, translated, media })

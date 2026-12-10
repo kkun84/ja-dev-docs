@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { variableFile, variableFilePath, variablePaths, variableResolver } from "./variables.ts"
+import { variableFile, variableFilePath, variablePaths, variableResolver, replaceVariables } from "./variables.ts"
 
 describe("変数のパス", () => {
   it("原文に出てくる変数を、出てきた順に返す", () => {
@@ -39,5 +39,19 @@ describe("variableResolver", () => {
     expect(resolve("broken.a")).toBeUndefined()
     expect(resolve("missing.a")).toBeUndefined()
     expect(resolve("never-fetched.a")).toBeUndefined()
+  })
+})
+
+describe("replaceVariables", () => {
+  const resolve = (path: string) => (path === "product.github" ? "GitHub" : undefined)
+
+  it("変数を値にし、ほかのLiquidのタグは除いて、空白を詰める", () => {
+    expect(replaceVariables("About {% data variables.product.github %} {% ifversion ghes %}Server{% endif %}  plans", resolve)).toBe(
+      "About GitHub Server plans"
+    )
+  })
+
+  it("値が分からない変数は除く", () => {
+    expect(replaceVariables("{%- data variables.product.unknown -%} Copilot", resolve)).toBe("Copilot")
   })
 })

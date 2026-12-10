@@ -37,5 +37,5 @@
       }
     ]
   },
-  "include": ["src", "site/**/*.ts", "scripts", "e2e", "*.config.ts", ".astro/types.d.ts"]
+  "include": ["src", "site/**/*.ts", "scripts", "e2e", "*.config.ts"]
 }

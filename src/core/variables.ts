@@ -41,3 +41,14 @@ export const variableResolver = (files: ReadonlyMap<string, string | undefined>)
     return typeof node === "string" && !/\{%|\{\{/.test(node) ? node : undefined
   }
 }
+
+const VARIABLE_TAG = /\{%-?\s*data\s+variables\.([\w.-]+)\s*-?%\}/g
+const OTHER_TAG = /\{%-?[\s\S]*?-?%\}/g
+
+/** 短い文(題名など)の`{% data variables.… %}`を値にし、値が分からない変数とそのほかのLiquidのタグは除く。 */
+export const replaceVariables = (text: string, resolve: (path: string) => string | undefined): string =>
+  text
+    .replaceAll(VARIABLE_TAG, (_all, path: string) => resolve(path) ?? "")
+    .replaceAll(OTHER_TAG, "")
+    .replaceAll(/\s+/g, " ")
+    .trim()

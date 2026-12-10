@@ -1,9 +1,8 @@
 /**
- * サイトの表示のための純関数。訳文を表示用に整え、ページをまとめ、サイドバーと帰属表示を作る。
+ * サイトの表示のための純関数。訳文を表示用に整え、ページをまとめ、見出しのIDと帰属表示を作る。
  */
 import GithubSlugger from "github-slugger"
 import { displayInline } from "./inline.ts"
-import { rewriteHtmlLinks, type LinkOrigin } from "./links.ts"
 import { MODEL_ORDER } from "./model.ts"
 import { splitFrontMatter } from "./page.ts"
 import type { TranslationRecord } from "./record.ts"
@@ -54,74 +53,41 @@ export const groupPages = <V>(variants: ReadonlyArray<V>, describe: (variant: V)
     return primary === undefined ? [] : [{ id, variants: sorted, primary }]
   })
 
-/** サイドバーの1項目。 */
-export interface SidebarLink {
-  readonly label: string
-  readonly link: string
-}
-
-const MAX_SIDEBAR_ITEMS = 200
-
-/**
- * サイドバー。同じ節のページだけを並べる。
- *
- * 全ページを並べると、1ページ足すたびに全ページのHTMLが変わり、サイトの大きさがページ数の2乗で増えるため。
- * 全ページの一覧は`/list/`に置く。
- */
-export const sidebar = (
-  pages: ReadonlyArray<{ readonly id: string; readonly title: string }>,
-  current: string
-): readonly [SidebarLink, { readonly label: string; readonly items: ReadonlyArray<SidebarLink> }] => {
-  const section = sectionOf(current)
-  const items = pages
-    .filter((page) => sectionOf(page.id) === section)
-    .toSorted((left, right) => left.id.localeCompare(right.id))
-    .slice(0, MAX_SIDEBAR_ITEMS)
-    .map((page) => ({ label: page.title, link: `/${page.id}/` }))
-  return [
-    { label: "訳したページの一覧", link: "/list/" },
-    { label: `${hostLabel(hostOf(current))}: ${section.split("/").slice(1).join("/")}`, items }
-  ]
-}
-
-const ASIDES: ReadonlyMap<string, readonly [variant: string, title: string]> = new Map([
+const CALLOUTS: ReadonlyMap<string, readonly [kind: string, title: string]> = new Map([
   ["NOTE", ["note", "メモ"]],
   ["TIP", ["tip", "ヒント"]],
-  ["IMPORTANT", ["note", "重要"]],
-  ["WARNING", ["caution", "警告"]],
-  ["CAUTION", ["danger", "注意"]]
+  ["IMPORTANT", ["important", "重要"]],
+  ["WARNING", ["warning", "警告"]],
+  ["CAUTION", ["caution", "注意"]]
 ])
 
 const ALERT_LINE = /^([ \t]*)>[ \t]?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/
 
 /**
- * GitHubのアラート(`> [!NOTE]`)を、Starlightの補足と同じHTMLにする。リストの中の字下げにも対応する。
- * 中身はMarkdownのまま残すため、前後に空行を入れる。
+ * GitHubのアラート(`> [!NOTE]`)を、囲みのHTML(`<div class="callout callout-note">`)にする。リストの中の字下げにも対応する。
+ * 見た目は原文のサイトごとにCSSで決める。中身はMarkdownのまま残すため、前後に空行を入れる。
  */
-export const alertsToAsides = (markdown: string): string => {
+export const alertsToCallouts = (markdown: string): string => {
   const lines = markdown.split("\n")
   const out: string[] = []
   let index = 0
   while (index < lines.length) {
     const line = lines[index] ?? ""
     const match = ALERT_LINE.exec(line)
-    const aside = ASIDES.get(capture(match, 2))
+    const callout = CALLOUTS.get(capture(match, 2))
     index += 1
-    if (match === null || aside === undefined) {
+    if (match === null || callout === undefined) {
       out.push(line)
     } else {
       const indent = capture(match, 1)
-      const [variant, title] = aside
-      out.push(
-        `${indent}<aside aria-label="${title}" class="starlight-aside starlight-aside--${variant}"><p class="starlight-aside__title" aria-hidden="true">${title}</p><div class="starlight-aside__content">`,
-        ""
-      )
+      const [kind, title] = callout
+      out.push(`${indent}<div class="callout callout-${kind}"><p class="callout-title">${title}</p>`, "")
       // 引用が続く間の行を、>を除いて中身にする。
       while (lines[index]?.startsWith(`${indent}>`) === true) {
         out.push(indent + (lines[index] ?? "").slice(indent.length + 1).replace(/^[ \t]/, ""))
         index += 1
       }
-      out.push("", `${indent}</div></aside>`)
+      out.push("", `${indent}</div>`)
     }
   }
   return out.join("\n")
@@ -185,42 +151,20 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
   return {
     title: fields.get("title") ?? fields.get("PageTitle") ?? (h1 === null ? undefined : stripComments(capture(h1, 1)).trim()),
     description: fields.get("intro") ?? fields.get("MetaDescription"),
-    markdown: alertsToAsides(displayInline(markdown)),
+    markdown: alertsToCallouts(displayInline(markdown)),
     headings: h1 === null ? originalHeadings : originalHeadings.slice(1)
   }
 }
 
 /**
- * 見出しのIDを、訳した見出しではなく原文の見出しから作る。原文のIDを指すリンクが切れないように。
+ * 見出しのID。訳した見出しではなく原文の見出しから、原文のサイトと同じ規則で作る。原文のIDを指すリンクが切れないように。
  *
- * 書き換えたHTMLと、書き換える前のIDから後のIDへの対応を返す。目次のIDも、この対応で直す。
+ * 描画した見出しの順に対応する。原文の見出しが空なら、空文字列を返す。呼ぶ側は訳した見出しから作る。
  */
-export const fixHeadingIds = (
-  html: string,
-  originalHeadings: ReadonlyArray<string>
-): { readonly html: string; readonly renamed: ReadonlyMap<string, string> } => {
+export const headingIds = (originalHeadings: ReadonlyArray<string>): ReadonlyArray<string> => {
   const slugger = new GithubSlugger()
-  const ids = originalHeadings.map((heading) => slugger.slug(heading))
-  const renamed = new Map<string, string>()
-  let index = 0
-  const fixed = html.replaceAll(/<h([1-6])([^>]*?) id="([^"]*)"/g, (all, level: string, attributes: string, id: string) => {
-    const next = ids[index]
-    index += 1
-    if (next === undefined || next === "") {
-      return all
-    }
-    renamed.set(id, next)
-    return `<h${level}${attributes} id="${next}"`
-  })
-  return { html: fixed, renamed }
+  return originalHeadings.map((heading) => slugger.slug(heading))
 }
-
-/**
- * 見出しの`id`を`data-id`に退避する。
- *
- * 1ページのHTMLに全モデルの訳を入れるので、既定以外の訳の見出しのIDは重複する。切り替えたときにスクリプトで入れ替える。
- */
-export const stashHeadingIds = (html: string): string => html.replaceAll(/(<h[1-6][^>]*?) id="/g, '$1 data-id="')
 
 /** 帰属表示に出す、原文のライセンス。 */
 export interface License {
@@ -249,23 +193,3 @@ export const sourceFileUrl = (record: Pick<TranslationRecord, "repo" | "file" | 
 
 /** 開き方の説明に載せるブックマークレット。原文のページで押すと、このサイトの日本語訳を開く。 */
 export const bookmarklet = (site: string): string => `javascript:location.href='${site}/'+location.href.replace(/^https?:\\/\\//,'')`
-
-/** 描画したHTMLの目次の1項目。 */
-export interface RenderedHeading {
-  readonly depth: number
-  readonly slug: string
-  readonly text: string
-}
-
-/**
- * 描画した訳文のHTMLを仕上げる。リンクを書き換え、見出しのIDを原文の見出しから作ったIDにし、目次のIDも合わせる。
- */
-export const finishRendered = (
-  rendered: { readonly html: string; readonly headings: ReadonlyArray<RenderedHeading> },
-  origin: LinkOrigin,
-  originalHeadings: ReadonlyArray<string>,
-  translated: ReadonlySet<string>
-): { readonly html: string; readonly headings: ReadonlyArray<RenderedHeading> } => {
-  const { html, renamed } = fixHeadingIds(rewriteHtmlLinks(rendered.html, origin, translated), originalHeadings)
-  return { html, headings: rendered.headings.map((heading) => ({ ...heading, slug: renamed.get(heading.slug) ?? heading.slug })) }
-}

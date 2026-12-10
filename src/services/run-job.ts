@@ -2,6 +2,7 @@ import { Cause, Clock, Effect, Option } from "effect"
 import type { Outcome } from "../core/queue.ts"
 import { parsePageUrl } from "../core/source.ts"
 import { describeCause, type TranslatePageError } from "./errors.ts"
+import { refreshNavs } from "./nav.ts"
 import { JobOutput, Publisher, RequestQueue } from "./ports.ts"
 import { translatePage } from "./translate-page.ts"
 
@@ -84,7 +85,7 @@ const mustWait = (result: PageResult): boolean => result.outcome.kind === "reque
  * GitHub Actionsの翻訳ジョブの本体。
  *
  * 訳すページを決める。入力のURLがあればそれを、無ければ順番待ちの列から取り出す。
- * 訳して訳文を書き、コミットしてpushする。
+ * 訳して訳文を書き、訳したページが載る原文のナビゲーションを取り込み直し、コミットしてpushする。
  * 列に結果を書く。訳せたページは「公開待ち」にする。公開(デプロイ)は別のジョブで行う。
  * 障害や無料枠の上限で訳せなかったページは列に戻し、それ以外の失敗は「失敗」にする。
  * 最後に、公開が要るか、すぐに次の実行を起動するかを、後続のジョブに伝える。
@@ -96,6 +97,10 @@ export const runJob = Effect.fn("runJob")(function* (options: JobOptions) {
   const pages = manual ? options.urls : yield* queue.takeNext(BATCH)
 
   const translated = yield* translatePages(pages, options.chain)
+  // ナビゲーションは訳文を見せるための添え物なので、取り込めなくても訳文は公開する。前回のものが残る。
+  if (translated.some((result) => result.outcome.kind === "translated")) {
+    yield* refreshNavs().pipe(Effect.catch((error) => Effect.logWarning("could not refresh navigation", describeCause(Cause.fail(error)))))
+  }
   const publishing = yield* Effect.exit((yield* Publisher).publish)
   const results = afterPublish(translated, publishing._tag === "Success")
 

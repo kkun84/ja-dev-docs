@@ -86,6 +86,10 @@ export class TranslationStore extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<StoredTranslation>, StoreFailed>
     /** 用語集のYAML。 */
     readonly glossary: Effect.Effect<string, StoreFailed>
+    /** 原文のサイトのナビゲーションのJSONを書く。`name`は`code.visualstudio.com`や`docs.github.com/en/get-started`。 */
+    readonly writeNav: (name: string, json: string) => Effect.Effect<void, StoreFailed>
+    /** 書いてあるナビゲーションのJSONをすべて読む。 */
+    readonly navs: Effect.Effect<ReadonlyArray<string>, StoreFailed>
   }
 >()("ja-dev-docs/TranslationStore") {}
 

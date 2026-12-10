@@ -6,7 +6,7 @@ import { refreshNavs } from "./nav.ts"
 import { JobOutput, Publisher, RequestQueue } from "./ports.ts"
 import { translatePage } from "./translate-page.ts"
 
-export interface JobOptions {
+interface JobOptions {
   /** 列とは別に訳すページのURL。空なら列を処理する。 */
   readonly urls: ReadonlyArray<string>
   readonly chain: ReadonlyArray<string>

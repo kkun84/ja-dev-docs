@@ -17,7 +17,7 @@ export const SAMPLE_PATHS = {
 } as const
 
 /** 見本のページの、本文のほかの値。 */
-export interface SampleOptions {
+interface SampleOptions {
   readonly defaults?: Article["defaults"]
   /** 導入文と、「Who can use this feature?」の使える人と製品。Markdownで書く。 */
   readonly lead?: string

@@ -280,6 +280,37 @@ describe("translatePage: 訳し直し", () => {
     })
   )
 
+  it.effect("送る単位の1つでモデルを呼べなくても、ほかの単位の訳は採り、呼べなかった断片だけを次のモデルへ回す", () =>
+    Effect.gen(function* () {
+      const text = Array.from({ length: 250 }, (_, index) => `Sentence number ${index} here.\n`).join("\n")
+      const lastBatchDown = (spec: string, segments: ReadonlyArray<Segment>) =>
+        spec === "a" && segments.length === 10
+          ? Effect.fail(new ModelRequestFailed({ spec, status: 503, detail: "overloaded" }))
+          : Effect.succeed(fakeTranslation(segments))
+      const { exit, record } = yield* run(url, { files: { [`${VSCODE}:docs/a.md`]: text }, translate: lastBatchDown }, ["a", "b"])
+      const written = [...record.written.values()][0]
+
+      expect(Exit.isSuccess(exit) ? exit.value : undefined).toMatchObject({
+        segments: 250,
+        segmentsByModel: { a: 240, b: 10 },
+        untranslated: 0
+      })
+      expect(record.calls.map((call) => [call.spec, call.ids.length])).toStrictEqual([
+        ["a", 120],
+        ["a", 120],
+        ["a", 10],
+        ["b", 10]
+      ])
+      expect((yield* decodeRecord(written?.record ?? "")).steps?.[0]).toMatchObject({
+        spec: "a",
+        sent: 250,
+        failed: Array.from({ length: 10 }, (_, index) => ({ id: 241 + index, errors: ["request"] })),
+        finishReason: "STOP",
+        error: "request: HTTP 503"
+      })
+    })
+  )
+
   it.effect("未訳の断片が5%を超えたページは書かない。障害が原因なら、やり直せる失敗にする", () =>
     Effect.gen(function* () {
       const down = (spec: string) => Effect.fail(new ModelRequestFailed({ spec, status: 503, detail: "overloaded" }))

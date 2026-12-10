@@ -17,7 +17,7 @@ const TOKEN_SOURCE = "⟦([^⟧\\s]{1,12})⟧"
 /** 目印を探す正規表現を作る。`g`付きの正規表現は状態を持つので、使うたびに作る。 */
 const tokenPattern = (): RegExp => new RegExp(TOKEN_SOURCE, "g")
 
-export type TokenKind = "liquid" | "directive" | "variable" | "comment" | "code" | "url" | "bareurl" | "kbd" | "feature" | "break"
+type TokenKind = "liquid" | "directive" | "variable" | "comment" | "code" | "url" | "bareurl" | "kbd" | "feature" | "break"
 
 /** 目印1つが表すもの。 */
 export interface Masked {

@@ -4,7 +4,7 @@ import { Effect, Layer } from "effect"
 import { StoreFailed } from "../../services/errors.ts"
 import { TranslationStore, type StoredTranslation } from "../../services/ports.ts"
 
-export interface StoreOptions {
+interface StoreOptions {
   /**
    * 訳文を置くディレクトリ。`<ホスト>/<パス>/<モデル>.md`が訳文、同じ名前の`.json`がその記録。
    * `_nav/<名前>.json`は、原文のサイトのナビゲーション。

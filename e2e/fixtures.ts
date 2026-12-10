@@ -5,7 +5,7 @@ import type { Miniflare, Request as MiniflareRequest } from "miniflare"
 import { startLocalWorker } from "../scripts/local-worker.ts"
 
 /** Workerが外へ出したリクエスト。 */
-export interface Outbound {
+interface Outbound {
   readonly url: string
   readonly method: string
   readonly body: string

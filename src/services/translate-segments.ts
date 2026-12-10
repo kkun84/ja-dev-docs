@@ -69,21 +69,50 @@ interface StepOutcome {
   readonly log: Omit<StepLog, "seconds">
 }
 
-// 1つの指定のモデルで、まだ訳せていない断片を訳す。モデルを呼べなかったら、すべての断片が落ちたものとして続ける。
+interface BatchResult {
+  readonly segments: ReadonlyArray<Segment>
+  readonly outcome: ModelOutput | CallError
+}
+
+const isError = (outcome: ModelOutput | CallError): outcome is CallError => "_tag" in outcome
+
+// 送る単位ごとにモデルを呼ぶ。1つの単位で呼べなくても、ほかの単位の訳は捨てない。
+// 断片の多いページは呼ぶ回数が多く、1回の障害でページ全体を落とすと、混雑の間は訳し終えられないため。
+const callEachBatch = (plan: PagePlan, spec: string, pending: ReadonlyArray<Segment>) =>
+  Effect.forEach(chunks(pending, BATCH), (segments) =>
+    callInBatches(plan, spec, segments).pipe(
+      Effect.catch((error) => Effect.succeed(error)),
+      Effect.map((outcome): BatchResult => ({ segments, outcome }))
+    )
+  )
+
+const errorReason = (error: CallError): string => (error._tag === "QuotaExceeded" ? "quota" : "request")
+
+// 1つの指定のモデルで、まだ訳せていない断片を訳す。モデルを呼べなかった単位の断片は、落ちたものとして続ける。
 const runStep = (
   plan: PagePlan,
   spec: string,
   pending: ReadonlyArray<Segment>
 ): Effect.Effect<StepOutcome, never, CallBudget | Translator> =>
-  callInBatches(plan, spec, pending).pipe(
-    Effect.map((output): StepOutcome => {
-      const verdict = judge(plan, pending, output.translations)
-      return { accepted: verdict.accepted, log: { spec, sent: pending.length, failed: verdict.failed, finishReason: output.finishReason } }
-    }),
-    Effect.catch((error) => {
-      const reason = error._tag === "QuotaExceeded" ? "quota" : "request"
-      const failed = pending.map((segment) => ({ id: segment.id, errors: [reason] }))
-      return Effect.succeed<StepOutcome>({ accepted: new Map(), log: { spec, sent: pending.length, failed, error: describeError(error) } })
+  callEachBatch(plan, spec, pending).pipe(
+    Effect.map((batches): StepOutcome => {
+      const outputs = batches.flatMap(({ outcome }) => (isError(outcome) ? [] : [outcome]))
+      const answered = batches.flatMap(({ segments, outcome }) => (isError(outcome) ? [] : segments))
+      const uncalled = batches.flatMap(({ segments, outcome }) =>
+        isError(outcome) ? segments.map((segment) => ({ id: segment.id, errors: [errorReason(outcome)] })) : []
+      )
+      const firstError = batches.map(({ outcome }) => outcome).find((outcome) => isError(outcome))
+      const verdict = judge(plan, answered, merge(outputs).translations)
+      return {
+        accepted: verdict.accepted,
+        log: {
+          spec,
+          sent: pending.length,
+          failed: [...verdict.failed, ...uncalled],
+          ...(outputs.length === 0 ? {} : { finishReason: merge(outputs).finishReason }),
+          ...(firstError === undefined ? {} : { error: describeError(firstError) })
+        }
+      }
     })
   )
 

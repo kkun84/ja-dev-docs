@@ -91,7 +91,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
   "ja-dev-docs/TestRecorder"
 ) {}
 
-export type TestServices =
+type TestServices =
   | SourceRepository
   | SourceSite
   | Translator

@@ -45,6 +45,7 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 - 翻訳リクエストと投票のAPIも、同じWorkerで動かします。データはD1に置きます。Workersの無料プランは、APIへのリクエストが1日10万回までです。
 - Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。フレームワークのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
 - サイトは、GitHub Actionsでビルドし、CloudflareのCLI(`cf`)でデプロイします。Workerは`scripts/build-worker.ts`がesbuildでまとめ、Build Output(`.cloudflare/output/`)に書き出して`cf deploy --prebuilt`で出します。
+- main以外のブランチは、pushのたびにプレビューとして出します(`.github/workflows/preview.yml`)。CloudflareのWorker Previewsを使い、本番と同じWorkerの下に、ブランチごとのURL(`<プレビュー名>-ja-dev-docs.<サブドメイン>.workers.dev`)で出ます。PCでもスマホでも開けます。プレビューは本番の設定を引き継ぎません。データベースはプレビュー用の`ja-dev-docs-preview`を全ブランチで共有し、Turnstileはテスト用の鍵にし、ワークフローを起動するトークンは渡しません。プレビューから翻訳リクエストを送っても、本番の列にも翻訳のジョブにも届きません。無料プランでは1つのWorkerにプレビューを100個まで置け、超えると古いものから消えます。プレビューのURLには、Cloudflare Accessでログインを求めます。Accessのアプリケーション`ja-dev-docs previews`(行き先は`preview_worker`)をダッシュボードで設定していて、本番のURLには掛かりません。
 
 ## フレームワーク
 

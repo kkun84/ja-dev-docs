@@ -26,6 +26,7 @@ VS CodeとGitHubの公式ドキュメントのページを、日本語で読め�
 - `migrations/` — D1の順番待ちの列と、翻訳モデルの呼び出し回数
 - `.github/workflows/translate.yml` — 列から取り出して訳し、コミットする
 - `.github/workflows/deploy.yml` — ビルドしてデプロイし、公開待ちのページを公開済みにする
+- `.github/workflows/preview.yml` — main以外のブランチを、ブランチごとのURLで見られるプレビューとして出す。URLは実行結果の要約と、プルリクエストのコメントに出る
 - `.github/workflows/release-notes.yml` — 毎週木曜7時(日本時間)に、VS Codeの最新のリリースノートが未訳なら翻訳に回す
 
 ## 開発

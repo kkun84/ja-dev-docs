@@ -66,4 +66,6 @@ export const createWorker = (fetch: Fetch) => ({
     )
 })
 
-export default createWorker(fetch)
+// Workerの`fetch`は、`globalThis`以外を`this`にして呼ぶと「Illegal invocation」で失敗する。
+// 層は`options.fetch(...)`の形で呼ぶので、そのまま渡さず、`this`を持たない関数に包む。
+export default createWorker((url, init) => fetch(url, init))

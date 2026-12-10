@@ -28,6 +28,9 @@ export const turnstileLayer = (options: TurnstileOptions): Layer.Layer<BotCheck>
         })
         const body: unknown = await response.json()
         return Option.exists(decodeVerdict(body), (verdict) => verdict.success)
-      }).pipe(Effect.orElseSucceed(() => false))
+      }).pipe(
+        // 確かめられなかったときは通さない。読者には「確認に失敗」と見えるので、原因はログに残す。
+        Effect.catch((error) => Effect.logWarning("turnstile verification failed", error).pipe(Effect.as(false)))
+      )
     }
   })

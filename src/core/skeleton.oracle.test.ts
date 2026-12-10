@@ -47,11 +47,12 @@ interface Block {
 }
 
 // 2つ目の文書の作り方。fieldは1つのブロックの1つの番号を進める。textは文の文字だけを変える。
-// dropはブロックを1つ除き、copyは1つ重ね、swapは隣と入れ替え、unquoteは引用の中身を引用の後ろに出す。
+// dropはブロックを1つ除き、copyは1つ重ね、swapは隣と入れ替え、unquoteは引用の中身を引用の後ろに出し、
+// reorderは段落の中の2つのリンクの順序を入れ替える。
 type Edit =
   | { readonly kind: "field"; readonly block: number; readonly field: number; readonly step: number }
   | { readonly kind: "text"; readonly step: number }
-  | { readonly kind: "drop" | "copy" | "swap" | "unquote"; readonly block: number }
+  | { readonly kind: "drop" | "copy" | "swap" | "unquote" | "reorder"; readonly block: number }
 
 interface History {
   readonly blocks: ReadonlyArray<Block>
@@ -69,18 +70,21 @@ const field = (block: Block, position: number): number => block.fields[position]
 // 文の文字の番号。textの書き換えは、この番号だけを進める。
 const wordOf = (block: Block, shift: number): string => at(WORDS, field(block, 5) + shift)
 
-const inlineText = (block: Block, shift: number): string => {
+const inlineText = (block: Block, shift: number, reordered = false): string => {
   const word = wordOf(block, shift)
   const url = at(URLS, field(block, 1))
   const title = at(TITLES, field(block, 2))
   const label = at(LABELS, field(block, 3))
+  // 1つの段落に並ぶ2つのリンク。2つ目の行き先は、1つ目と同じこともある。
+  const pair = [`[${word}](${url}${title})`, `[${word}](${at(URLS, field(block, 4))})`]
   const pieces = [
     word,
     `[${word}](${url}${title})`,
     `![${word}](${url}${title})`,
     `[${word}][${label}]`,
     `![${word}][${label}]`,
-    `${word}[^${label}]`
+    `${word}[^${label}]`,
+    (reordered ? pair.toReversed() : pair).join(` ${word} `)
   ] as const
   return pieces[field(block, 0) % pieces.length] ?? word
 }
@@ -149,13 +153,21 @@ const editedText = (history: History): string => {
     copy: () => texts.toSpliced(index, 0, target),
     swap: () => texts.toSpliced(index, 2, ...texts.slice(index, index + 2).toReversed()),
     // 引用の中身を、空の引用の後ろに出す。
-    unquote: () => texts.toSpliced(index, 1, ...(target.startsWith("> ") ? [">", target.slice(2)] : [target]))
+    unquote: () => texts.toSpliced(index, 1, ...(target.startsWith("> ") ? [">", target.slice(2)] : [target])),
+    reorder: () => {
+      const chosen = blocks[index]
+      const kind = chosen === undefined ? undefined : at(KINDS, chosen.kind)
+      return chosen !== undefined && (kind === "paragraph" || kind === "quote")
+        ? texts.toSpliced(index, 1, BLOCK_TEXT[kind](chosen, 0).replace(inlineText(chosen, 0), inlineText(chosen, 0, true)))
+        : texts
+    }
   }
   return edited[edit.kind]().join("\n\n") + "\n"
 }
 
 // --- 文書構造 ---
 // 法則の文書構造。文の中身(テキスト、強調、行内コード、改行)は数えず、それ以外の節点を文書の順に並べる。
+// ただし段落の中のリンクは、段落の終わりに行き先の辞書順で並べる。
 
 const parser = unified().use(remarkParse).use(remarkGfm)
 
@@ -205,11 +217,24 @@ const structureMark = (node: Nodes): string | undefined => {
   return referenceMark(node) ?? containerMark(node)
 }
 
-const structureOf = (markdown: string): ReadonlyArray<string> =>
-  nodesOf(parser.parse(markdown)).flatMap((node) => {
+const marksOf = (nodes: ReadonlyArray<Nodes>): ReadonlyArray<string> =>
+  nodes.flatMap((node) => {
     const mark = structureMark(node)
     return mark === undefined ? [] : [mark]
   })
+
+// 段落ごとに、リンクでない節点を順に並べ、その後にリンクを辞書順に並べる。
+const structureOf = (markdown: string): ReadonlyArray<string> => {
+  const walk = (node: Nodes): ReadonlyArray<string> => {
+    if (node.type !== "paragraph") {
+      return [...marksOf([node]), ...childrenOf(node).flatMap((child) => walk(child))]
+    }
+    const inside = childrenOf(node).flatMap((child) => nodesOf(child))
+    const links = marksOf(inside.filter((child) => child.type === "link")).toSorted()
+    return [...marksOf([node]), ...marksOf(inside.filter((child) => child.type !== "link")), ...links]
+  }
+  return walk(parser.parse(markdown))
+}
 
 const sameStructure = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
   left.length === right.length && left.every((mark, position) => mark === right[position])
@@ -223,7 +248,7 @@ const model = (history: History): Expected => ({
 const FIELDS = 6
 const block: fc.Arbitrary<Block> = fc.record({
   kind: fc.integer({ min: 0, max: KINDS.length - 1 }),
-  fields: fc.array(fc.integer({ min: 0, max: 5 }), { minLength: FIELDS, maxLength: FIELDS })
+  fields: fc.array(fc.integer({ min: 0, max: 6 }), { minLength: FIELDS, maxLength: FIELDS })
 })
 
 const edit: fc.Arbitrary<Edit> = fc.oneof(
@@ -239,7 +264,10 @@ const edit: fc.Arbitrary<Edit> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("text" as const), step: fc.integer({ min: 1, max: 3 }) }) },
   {
     weight: 2,
-    arbitrary: fc.record({ kind: fc.constantFrom("drop" as const, "copy" as const, "swap" as const, "unquote" as const), block: fc.nat(5) })
+    arbitrary: fc.record({
+      kind: fc.constantFrom("drop" as const, "copy" as const, "swap" as const, "unquote" as const, "reorder" as const),
+      block: fc.nat(5)
+    })
   }
 )
 
@@ -261,10 +289,11 @@ oracleProperty({
       "For every two Markdown documents, sameSkeleton(skeletonOf(a), skeletonOf(b)) is true exactly when the two have the same document structure, " +
       "in the same order: code blocks (language, meta and content), link and image targets with their titles, definitions and references, HTML tags, " +
       "heading depths, lists (ordered, start and number of items), list items (checked), tables (alignment) and their rows (number of cells), " +
-      "quotes, paragraphs and thematic breaks.",
+      "quotes, paragraphs and thematic breaks. Inside one paragraph, the links count as a set of targets with their titles, in any order.",
     authority:
       "The user approved on 2026-12-10 rewriting the oracle of the law 訳しても文書構造は変わらない to make it stricter; " +
-      "this oracle checks the fingerprint that law relies on, with the document structure of src/core/page.oracle.test.ts",
+      "this oracle checks the fingerprint that law relies on, with the document structure of src/core/page.oracle.test.ts. " +
+      "The user approved on 2026-12-10 ignoring the order of links inside one paragraph, because Japanese word order can put them the other way.",
     limits:
       "The second document is the first with one change to its structure or to the characters of its prose, so the pairs are near each other. " +
       "Nested lists and nested quotes are not generated."
@@ -283,6 +312,8 @@ oracleProperty({
       { name: "a link to another target", history: one("paragraph", [1, 0, 0], bump(1)) },
       { name: "a link with another title", history: one("paragraph", [1, 0, 1], bump(2)) },
       { name: "a link that becomes an image", history: one("paragraph", [1, 0, 0], bump(0)) },
+      { name: "two links in a paragraph swapped", history: one("paragraph", [6, 0, 0, 0, 1], { kind: "reorder", block: 0 }) },
+      { name: "the second link in a paragraph to another target", history: one("paragraph", [6, 0, 0, 0, 1], bump(4)) },
       {
         name: "a reference to another label, with its definitions",
         history: {
@@ -361,6 +392,12 @@ oracleProperty({
       name: "fingerprints that see the words of a heading",
       law: "the fingerprints are the same exactly when the document structure is",
       history: { fixed: "a heading with other words" },
+      corrupt: (trace) => trace.map((observation) => (observation.checkpoint === "same" ? { ...observation, value: false } : observation))
+    },
+    {
+      name: "fingerprints that see the order of links in a paragraph",
+      law: "the fingerprints are the same exactly when the document structure is",
+      history: { fixed: "two links in a paragraph swapped" },
       corrupt: (trace) => trace.map((observation) => (observation.checkpoint === "same" ? { ...observation, value: false } : observation))
     }
   ]

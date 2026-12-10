@@ -24,7 +24,8 @@
     "scripts/**/*.test.ts",
     "site/**/*.test.ts"
   ],
-  "ignorePatterns": [".cloudflare/**"],
+  // prototypes/は、画面の案を比べるための使い捨ての試作。
+  "ignorePatterns": [".cloudflare/**", "prototypes/**"],
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   "ignoreDependencies": ["@effect/language-service", "@effect/tsgo"],

@@ -34,7 +34,6 @@ blockExoticSubdeps: true
 
 # 5.インストールスクリプトは、ここで許したパッケージだけが動かせる。
 allowBuilds:
-  lefthook: true
   # 実行ファイルはプラットフォーム別のパッケージから入るので、installスクリプトは動かさない。
   esbuild: false
   workerd: false

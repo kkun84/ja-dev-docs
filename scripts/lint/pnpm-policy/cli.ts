@@ -17,7 +17,7 @@ const findings = [
   ...checkWorkspace(read("pnpm-workspace.yaml") ?? "", new Date().toISOString().slice(0, "YYYY-MM-DD".length)),
   ...checkPackageJson(read("package.json") ?? "{}"),
   ...checkNpmrc(read(".npmrc") ?? ""),
-  ...["package.json", "lefthook.yml", ...workflows].flatMap((file) => checkCommands(file, read(file) ?? ""))
+  ...["package.json", "hk.pkl", ...workflows].flatMap((file) => checkCommands(file, read(file) ?? ""))
 ]
 
 if (findings.length > 0) {

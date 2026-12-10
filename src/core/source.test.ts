@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { githubContentPath, latestReleaseNotes, pageId, pageUrl, parsePageUrl, parseSitePath, rawUrl, sourceOf } from "./source.ts"
+import {
+  githubContentPath,
+  latestReleaseNotes,
+  lookupOf,
+  pageId,
+  pageUrl,
+  parsePageUrl,
+  parseSitePath,
+  rawUrl,
+  sourceOf
+} from "./source.ts"
 
 describe("parsePageUrl", () => {
   it.each([
@@ -35,6 +45,37 @@ describe("parsePageUrl", () => {
   ])("%sは受け付けない", (_name, input) => {
     expect(parsePageUrl(input)).toBeUndefined()
   })
+})
+
+describe("lookupOf", () => {
+  it.each([
+    ["https://code.visualstudio.com/docs/agents/overview", "code.visualstudio.com/docs/agents/overview"],
+    ["  docs.github.com/copilot/  ", "docs.github.com/en/copilot"],
+    ["https%3A%2F%2Fcode.visualstudio.com%2Fupdates%2Fv1_147", "code.visualstudio.com/updates/v1_147"],
+    ["docs.github.com", "docs.github.com/en"],
+    ["https://code.visualstudio.com/docs/editing/codebasics#_hot-exit", "code.visualstudio.com/docs/editing/codebasics"]
+  ])("対象のサイトのURL %s は、開くページにする", (input, page) => {
+    expect(lookupOf(input)).toStrictEqual({ kind: "page", page })
+  })
+
+  it("対象外のサイトのURLは、ホスト名と一緒にそう伝える", () => {
+    expect(lookupOf("https://example.com/docs")).toStrictEqual({ kind: "unsupported-site", host: "example.com" })
+    expect(lookupOf("react.dev/learn")).toStrictEqual({ kind: "unsupported-site", host: "react.dev" })
+  })
+
+  it("対象のサイトでも受け付けないURLは、そう伝える", () => {
+    expect(lookupOf("docs.github.com/en/enterprise-server@9.9/copilot")).toStrictEqual({
+      kind: "unsupported-page",
+      host: "docs.github.com"
+    })
+  })
+
+  it.each(["アクセス権限", "multi cursor", "", "  ", "v1.147", "settings.json", "https://", "https://exa mple.com"])(
+    "URLの形でない「%s」は、探す言葉にする",
+    (input) => {
+      expect(lookupOf(input)).toStrictEqual({ kind: "words" })
+    }
+  )
 })
 
 describe("parseSitePath", () => {

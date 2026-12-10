@@ -11,7 +11,7 @@
     "src/entrypoints/node/nav.ts",
     "site/client.ts",
     // scripts/build-site.tsがdist/に写す。
-    "site/style.css"
+    "site/styles/*.css"
   ],
   // リポジトリの道具。ビルドやlintのスクリプトと、テスト。
   "supportEntry": [

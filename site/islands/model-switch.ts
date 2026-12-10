@@ -57,7 +57,7 @@ const ModelSwitchNoDeps = Html.component({
   },
   view: (h, model) =>
     h.label.class("model-switch").children(
-      "翻訳したモデル: ",
+      h.span.children("読む訳を選ぶ"),
       h.select
         .value(model.selected)
         .on("change", ({ value }) => ModelSwitchMessage.ChangedModel({ model: value }))

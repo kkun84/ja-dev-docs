@@ -7,7 +7,7 @@
 //
 // 訳文やサイトの部品、Markdownの解析は読み込まない。Workerを小さく保ち、ページが増えてもデプロイの上限に届かないようにする。
 import { Effect, Option, Schema } from "effect"
-import { fillRequestPage, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
+import { fillRequestPage, NOT_FOUND_PAGE_DIRECTORY, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
 import type { Env } from "../../layers/cloudflare/bindings.ts"
 import type { Fetch } from "../../layers/http/fetch.ts"
 import { describeCause } from "../../services/errors.ts"
@@ -51,12 +51,24 @@ const untranslatedPage = Effect.fn("untranslatedPage")(function* (url: URL, page
   return requestPage(html)
 })
 
-const handlePage = (url: URL, env: Env) => {
+// 開けないURLの画面も、サイトのビルドが作った静的ファイル。読めなければ、文字だけで答える。
+const notFoundPage = Effect.fn("notFoundPage")(function* (url: URL, env: Env) {
+  const response = yield* Effect.promise(() => env.ASSETS.fetch(new URL(`/${NOT_FOUND_PAGE_DIRECTORY}/`, url).toString()))
+  return notFound(response.ok ? yield* Effect.promise(() => response.text()) : undefined)
+})
+
+// 画面として開かれたか。画像やスクリプトとして読まれた、無いファイルには、画面を返さない。
+const wantsHtml = (request: Request): boolean => (request.headers.get("accept") ?? "").includes("text/html")
+
+const handlePage = (request: Request, url: URL, env: Env) => {
   const reply = resolvePage(url.pathname)
   if (reply.kind === "redirect") {
     return Effect.succeed(redirect(reply.location))
   }
-  return reply.kind === "untranslated" ? untranslatedPage(url, reply.page, env) : Effect.succeed(notFound())
+  if (reply.kind === "untranslated") {
+    return untranslatedPage(url, reply.page, env)
+  }
+  return wantsHtml(request) ? notFoundPage(url, env) : Effect.succeed(notFound())
 }
 
 const route = Effect.fn("route")(function* (request: Request, env: Env) {
@@ -67,7 +79,7 @@ const route = Effect.fn("route")(function* (request: Request, env: Env) {
   if (url.pathname === "/api/status" && request.method === "GET") {
     return yield* handleStatus(url)
   }
-  return url.pathname.startsWith("/api/") ? apiNotFound() : yield* handlePage(url, env)
+  return url.pathname.startsWith("/api/") ? apiNotFound() : yield* handlePage(request, url, env)
 })
 
 /** Workerを作る。`fetch`は、原文のリポジトリ、bot判定、ワークフローの起動に使う。 */

@@ -18,8 +18,17 @@ export const unexpected = (): Response => json({ error: UNEXPECTED_MESSAGE }, IN
 
 export const apiNotFound = (): Response => json({ error: "not found" }, NOT_FOUND)
 
-export const notFound = (): Response =>
-  new Response("Not found", { status: NOT_FOUND, headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } })
+/** 開けないURL。`html`は開けないURLの画面で、無ければ文字だけで答える。 */
+export const notFound = (html?: string): Response =>
+  new Response(html ?? "Not found", {
+    status: NOT_FOUND,
+    headers: {
+      "content-type": `${html === undefined ? "text/plain" : "text/html"}; charset=utf-8`,
+      "x-robots-tag": "noindex",
+      "cache-control": "no-store",
+      ...SECURITY_HEADERS
+    }
+  })
 
 export const redirect = (location: string): Response => new Response(null, { status: MOVED_PERMANENTLY, headers: { location } })
 

@@ -10,6 +10,9 @@ const escapeAttribute = (text: string): string => text.replaceAll(/[&<>"'\r]/g, 
 /** 訳がまだ無いページの画面を置く場所。サイトのビルドが`/_request/index.html`に書き、Workerが読む。 */
 export const REQUEST_PAGE_DIRECTORY = "_request"
 
+/** 開けないURLの画面を置く場所。サイトのビルドが`/_notfound/index.html`に書き、Workerが読む。 */
+export const NOT_FOUND_PAGE_DIRECTORY = "_notfound"
+
 const REQUEST_SLOT = 'data-island="request"'
 
 /**

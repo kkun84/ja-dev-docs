@@ -1,7 +1,9 @@
-// サイト内の検索。ビルドのときにPagefindが作った索引を、ブラウザだけで引く。
-import { Context, Effect, Schema } from "effect"
+// 原文のURLから訳を開き、訳したページを言葉で探す入力欄。
+// URLの形の入力は、開くページとして解釈する。それ以外は、ビルドのときにPagefindが作った索引を、ブラウザだけで引く。
+import { Context, Effect, Layer, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { display, type LookupResult } from "../../src/entrypoints/site/display.ts"
 
 const SearchHitSchema = Schema.Struct({ url: Schema.String, title: Schema.String, excerpt: Schema.String })
 export type SearchHit = typeof SearchHitSchema.Type
@@ -17,10 +19,17 @@ export class SiteIndex extends Context.Service<
   { readonly search: (query: string) => Effect.Effect<ReadonlyArray<SearchHit>, SearchFailed> }
 >()("ja-dev-docs/SiteIndex") {}
 
+/** ページを開く。 */
+export class PageOpener extends Context.Service<PageOpener, { readonly open: (url: string) => Effect.Effect<void> }>()(
+  "ja-dev-docs/PageOpener"
+) {}
+
 const SearchMessage = UiSchema.TaggedEnum({
   UpdatedQuery: { query: Schema.String },
   SucceededSearch: { query: Schema.String, hits: Schema.Array(SearchHitSchema) },
-  FailedSearch: { query: Schema.String }
+  FailedSearch: { query: Schema.String },
+  SubmittedQuery: {},
+  OpenedPage: {}
 })
 
 class RunSearch extends Command.Service<RunSearch>()("site/RunSearch", {
@@ -41,37 +50,88 @@ class RunSearch extends Command.Service<RunSearch>()("site/RunSearch", {
   )
 }
 
+class OpenPage extends Command.Service<OpenPage>()("site/OpenPage", { args: { url: Schema.String }, success: SearchMessage }) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const opener = yield* PageOpener
+      return ({ url }) => opener.open(url).pipe(Effect.as(SearchMessage.OpenedPage()))
+    })
+  )
+}
+
 const Status = Schema.Literals(["idle", "searching", "done", "failed"])
+
+/** 対象外のURLを入れたときに伝える文。 */
+const describeUnsupported = (lookup: Extract<LookupResult, { readonly host: string }>): string =>
+  lookup.kind === "unsupported-site"
+    ? `${lookup.host}には、まだ対応していません。`
+    : `${lookup.host}のこのURLは開けません。Enterpriseの版のページには、まだ対応していません。`
 
 const SearchNoDeps = Html.component({
   name: "Search",
+  props: Schema.Struct({
+    /** 検索の窓の中に置くときは、窓を開いたときに入力欄へフォーカスを移す。 */
+    autofocus: Schema.Boolean
+  }),
   model: Schema.Struct({ query: Schema.String, hits: Schema.Array(SearchHitSchema), status: Status }),
   message: SearchMessage
 }).make({
   init: () => ({ query: "", hits: [], status: "idle" as const }),
   update: {
+    // URLの形なら探さない。開くページか、対象外の旨を、入力からそのまま見せる。
     UpdatedQuery: ($, { query }) =>
-      query.trim() === ""
+      query.trim() === "" || display.lookupOf(query).kind !== "words"
         ? $.evolve({ query, hits: [], status: "idle" })
         : $.evolve({ query, status: "searching" }).run(RunSearch.make({ query: query.trim() })),
     // 打ち進める間に古い検索の結果が後から届くことがある。今の入力の結果だけを使う。
     SucceededSearch: ($, { query, hits }) => (query === $.model.query.trim() ? $.evolve({ hits, status: "done" }) : $.model),
-    FailedSearch: ($, { query }) => (query === $.model.query.trim() ? $.evolve({ hits: [], status: "failed" }) : $.model)
+    FailedSearch: ($, { query }) => (query === $.model.query.trim() ? $.evolve({ hits: [], status: "failed" }) : $.model),
+    // Enterキーか「開く」で、URLならそのページを、言葉なら先頭の結果を開く。
+    SubmittedQuery: ($) => {
+      const lookup = display.lookupOf($.model.query)
+      const url = lookup.kind === "page" ? `/${lookup.page}/` : $.model.hits[0]?.url
+      return url === undefined ? $.model : $.run(OpenPage.make({ url }))
+    },
+    OpenedPage: ($) => $.model
   },
-  view: (h, model) =>
-    h.search.class("site-search").children(
-      h.input
-        .attr("type", "search")
-        .attr("aria-label", "サイト内を検索")
-        .attr("placeholder", "訳したページを検索")
-        .value(model.query)
-        .on("input", ({ value }) => SearchMessage.UpdatedQuery({ query: value })),
-      model.status === "idle"
+  view: (h, model) => {
+    const lookup = model.query.trim() === "" ? undefined : display.lookupOf(model.query)
+    const page = lookup?.kind === "page" ? lookup.page : undefined
+    const unsupported = lookup !== undefined && "host" in lookup ? describeUnsupported(lookup) : undefined
+    return h.search.class("lookup").children(
+      h.form
+        .class("lookup-form")
+        .on("submit", SearchMessage.SubmittedQuery())
+        .children(
+          h.label.class("lookup-field").children(
+            h.span.class("lookup-label").children("原文のURL、または探す言葉"),
+            h.input
+              .attr("type", "text")
+              .attr("inputmode", "url")
+              .attr("enterkeyhint", "go")
+              .attr("autocomplete", "off")
+              .attr("autocapitalize", "off")
+              .attr("spellcheck", "false")
+              .attr("autofocus", h.props.autofocus ? "" : undefined)
+              .attr("placeholder", "https://code.visualstudio.com/docs/…")
+              .value(model.query)
+              .on("input", ({ value }) => SearchMessage.UpdatedQuery({ query: value }))
+          ),
+          h.button.class("lookup-go").attr("type", "submit").children("開く")
+        ),
+      lookup === undefined
         ? null
         : h.div
-            .class("search-results")
+            .class("lookup-results")
             .attr("role", "status")
             .children(
+              page === undefined
+                ? null
+                : h.a
+                    .class("lookup-open")
+                    .attr("href", `/${page}/`)
+                    .children(h.span.class("search-title").children("日本語訳を開く"), h.span.children(page)),
+              unsupported === undefined ? null : h.p.children(unsupported),
               model.status === "failed" ? h.p.children("検索できませんでした。") : null,
               model.status === "done" && model.hits.length === 0 ? h.p.children("見つかりませんでした。") : null,
               h.ul.children(
@@ -85,6 +145,7 @@ const SearchNoDeps = Html.component({
               )
             )
     )
+  }
 })
 
-export const Search = SearchNoDeps.pipe(Component.provide(RunSearch.layer))
+export const Search = SearchNoDeps.pipe(Component.provide(Layer.mergeAll(RunSearch.layer, OpenPage.layer)))

@@ -7,11 +7,16 @@ import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
 import {
   bookmarklet,
+  catalogOf,
   groupPages,
   hostLabel,
   hostOf,
   licenseOf,
+  recentOf,
+  SOURCE_SITES,
   sourceFileUrl,
+  type CatalogEntry,
+  type CatalogHost,
   type License,
   type Page,
   type Release
@@ -20,7 +25,7 @@ import { loadTranslations } from "../../services/site.ts"
 import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
 
-export { REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
+export { NOT_FOUND_PAGE_DIRECTORY, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
 import { renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */
@@ -116,19 +121,23 @@ const readSite = Effect.gen(function* () {
 /** 保存してある訳文とナビゲーションを読み、訳文を描画して、ページごとにまとめる。 */
 export const loadSite = readSite.pipe(Effect.provide(storeLayer))
 
-/** 場所の順に並べた、原文のサイトごとのページの一覧。 */
-export const pagesByHost = (
-  pages: ReadonlyArray<SitePage>
-): ReadonlyArray<{ readonly label: string; readonly pages: ReadonlyArray<SitePage> }> =>
-  [
-    ...Map.groupBy(
-      pages.toSorted((left, right) => left.id.localeCompare(right.id)),
-      (page) => hostOf(page.id)
-    )
-  ].map(([host, grouped]) => ({
-    label: hostLabel(host),
-    pages: grouped
-  }))
+const entriesOf = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogEntry> =>
+  pages.map((page) => ({ id: page.id, title: page.primary.data.title, translatedAt: page.primary.data.record.translatedAt }))
+
+/** 原文のサイトごと、節ごとにまとめた、訳したページの一覧。 */
+export const catalogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogHost> => catalogOf(entriesOf(pages))
+
+/** 最近訳したページ。新しい順に`limit`件。 */
+export const recentFor = (pages: ReadonlyArray<SitePage>, limit: number): ReadonlyArray<CatalogEntry> => recentOf(entriesOf(pages), limit)
+
+/** 対象の原文のサイト。 */
+export const SITES = SOURCE_SITES
+
+/** 一覧の1ページ。 */
+export type SiteCatalogEntry = CatalogEntry
+
+/** 一覧の、原文のサイト1つ分。 */
+export type SiteCatalogHost = CatalogHost
 
 /**
  * ページの左側のナビゲーション。VS Codeのリリースノートは、原文のサイトと同じく版の一覧にする。
@@ -182,6 +191,8 @@ export type { Flavor }
 export interface Article {
   readonly id: string
   readonly flavor: Flavor
+  /** 原文のサイトの名前。 */
+  readonly source: string
   readonly title: string
   /** パンくずリストの最後に出す、短い題名。 */
   readonly shortTitle: string | undefined
@@ -216,6 +227,7 @@ export const articleOf = (site: Site, page: SitePage): Article => {
   return {
     id: page.id,
     flavor: hostOf(page.id) === "docs.github.com" ? "github" : "vscode",
+    source: hostLabel(hostOf(page.id)),
     title: data.title,
     shortTitle: data.shortTitle,
     description: data.description,

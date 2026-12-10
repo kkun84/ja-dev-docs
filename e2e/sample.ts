@@ -8,7 +8,6 @@ import { parsePageUrl } from "../src/core/source.ts"
 import { renderMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
-import { renderSearch } from "../site/islands/server.ts"
 import { CODICONS, documentOf } from "../scripts/document.ts"
 
 /** 見本のページの場所。ビルドしたサイトに無い場所にする。 */
@@ -55,6 +54,7 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
       const article: Article = {
         id: SAMPLE_PATHS[flavor].slice(1, -1),
         flavor,
+        source: "見本",
         title: "部品の見本",
         shortTitle: undefined,
         description: undefined,
@@ -75,7 +75,6 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
         ]
       }
       const page = yield* HtmlServer.renderToHtml(articlePage(article), {}, { static: true })
-      const search = yield* renderSearch
-      return yield* documentOf(page, new Map([["search", search]]), flavor === "vscode" ? [CODICONS] : [])
+      return yield* documentOf(page, new Map(), flavor === "vscode" ? [CODICONS] : [])
     })
   )

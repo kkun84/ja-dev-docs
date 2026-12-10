@@ -25,6 +25,52 @@ export const hostOf = (id: string): string => id.split("/")[0] ?? ""
 /** ページが属する節。VS Codeはdocs/agentsのように2階層、GitHub Docsはen/copilotのように2階層までで区切る。 */
 export const sectionOf = (id: string): string => id.split("/").slice(0, 3).join("/")
 
+const HOST_HOMES: ReadonlyMap<string, string> = new Map([
+  ["code.visualstudio.com", "https://code.visualstudio.com/docs"],
+  ["docs.github.com", "https://docs.github.com/en"]
+])
+
+/** 対象の原文のサイト。読者に見せる名前と、文書の入口のURL。 */
+export const SOURCE_SITES: ReadonlyArray<{ readonly host: string; readonly label: string; readonly home: string }> = [...HOST_HOMES].map(
+  ([host, home]) => ({ host, label: hostLabel(host), home })
+)
+
+/** 一覧に出す1ページ。 */
+export interface CatalogEntry {
+  readonly id: string
+  readonly title: string
+  /** 既定の訳を作った日時(ISO 8601)。 */
+  readonly translatedAt: string
+}
+
+/** 原文のサイト1つ分の一覧。節(`docs/editing`など)ごとにまとめ、節もページも場所の順に並べる。 */
+export interface CatalogHost {
+  readonly host: string
+  readonly label: string
+  readonly count: number
+  readonly sections: ReadonlyArray<{ readonly name: string; readonly pages: ReadonlyArray<CatalogEntry> }>
+}
+
+/** 訳したページを、原文のサイトごと、節ごとにまとめる。対象のサイトは、訳したページが無くても載せる。 */
+export const catalogOf = (entries: ReadonlyArray<CatalogEntry>): ReadonlyArray<CatalogHost> => {
+  const sorted = entries.toSorted((left, right) => left.id.localeCompare(right.id))
+  const hosts = new Set([...SOURCE_SITES.map((site) => site.host), ...sorted.map((entry) => hostOf(entry.id))])
+  return [...hosts].map((host) => {
+    const pages = sorted.filter((entry) => hostOf(entry.id) === host)
+    const sections = Map.groupBy(pages, (entry) => sectionOf(entry.id).slice(host.length + 1))
+    return {
+      host,
+      label: hostLabel(host),
+      count: pages.length,
+      sections: [...sections].map(([name, grouped]) => ({ name, pages: grouped }))
+    }
+  })
+}
+
+/** 訳した日時の新しい順に、先頭の`limit`件。同じ日時なら場所の順。 */
+export const recentOf = (entries: ReadonlyArray<CatalogEntry>, limit: number): ReadonlyArray<CatalogEntry> =>
+  entries.toSorted((left, right) => right.translatedAt.localeCompare(left.translatedAt) || left.id.localeCompare(right.id)).slice(0, limit)
+
 /** 1ページの、モデルごとの訳の1つ。 */
 export interface VariantLike {
   /** ページの場所。 */

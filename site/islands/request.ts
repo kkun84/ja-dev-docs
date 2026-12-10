@@ -118,16 +118,30 @@ export const describeReply = (reply: StatusReply): string => {
     : STATE_TEXT[reply.state ?? "none"]
 }
 
+/** 翻訳の進み具合の段。画面に、順番待ち、翻訳、公開の3つの段として並べる。 */
+const STAGES = ["順番待ち", "翻訳", "公開"] as const
+
+/** 状況ごとの段。失敗したときと、まだ列に入っていないときは、どの段にもいない。 */
+const STAGE_OF: Record<NonNullable<StatusReply["state"]>, number> = { queued: 0, translating: 1, translated: 2, done: 2, failed: -1 }
+
+/** 状況の答えが、何番目の段にいるか。まだ列に入っていなければ-1、公開が済んでいれば段の数。 */
+const stageOf = (reply: StatusReply): number => {
+  if (reply.published === true) {
+    return STAGES.length
+  }
+  return reply.state === undefined ? -1 : STAGE_OF[reply.state]
+}
+
 // 前にリクエストしていないか、失敗したページを開いたときは、何も見せずにボタンを押せるままにする。
 const resumable = (reply: StatusReply): boolean => reply.published === true || (reply.state !== undefined && reply.state !== "failed")
 
 const RequestPanelNoDeps = Html.component({
   name: "RequestPanel",
   props: Schema.Struct({ page: Schema.String, siteKey: Schema.String }),
-  model: Schema.Struct({ token: Schema.String, phase: Phase, message: Schema.String }),
+  model: Schema.Struct({ token: Schema.String, phase: Phase, message: Schema.String, stage: Schema.Finite }),
   message: RequestMessage
 }).make({
-  init: () => ({ token: "", phase: "idle" as const, message: "" }),
+  init: () => ({ token: "", phase: "idle" as const, message: "", stage: -1 }),
   update: {
     GotToken: ($, { token }) => $.evolve({ token }),
     ClickedRequest: ($) =>
@@ -137,39 +151,59 @@ const RequestPanelNoDeps = Html.component({
     // 訳ができたら読み込み直し、失敗や断られたときは止める。それ以外は、少し待って確かめ続ける。
     Replied: ($, { ok, reply }) => {
       const message = describeReply(reply)
+      const stage = stageOf(reply)
       if (reply.published === true) {
-        return $.evolve({ phase: "published", message }).run(ReloadPage.make({}))
+        return $.evolve({ phase: "published", message, stage }).run(ReloadPage.make({}))
       }
       return !ok || reply.state === "failed" || reply.error !== undefined
-        ? $.evolve({ phase: "idle", message })
-        : $.evolve({ phase: "waiting", message }).run(CheckStatus.make({ page: $.props.page, wait: true }))
+        ? $.evolve({ phase: "idle", message, stage: -1 })
+        : $.evolve({ phase: "waiting", message, stage }).run(CheckStatus.make({ page: $.props.page, wait: true }))
     },
     Done: ($) => $.model
   },
-  view: (h, model) =>
-    h.div
-      .class("request-panel")
+  view: (h, model) => {
+    const requested = model.phase === "waiting" || model.phase === "published"
+    return h.div
+      .class("request-panel card")
+      .attr("data-phase", model.phase)
       .onMount(
         InitialStatus({ page: h.props.page }).pipe(
           Mount.map((reply) => (resumable(reply) ? RequestMessage.Replied({ ok: true, reply }) : RequestMessage.Done()))
         )
       )
       .children(
-        h.p.children(h.a.attr("href", `https://${h.props.page}`).children(`https://${h.props.page}`), " の日本語訳は、まだありません。"),
+        h.p
+          .class("request-source")
+          .children(h.a.attr("href", `https://${h.props.page}`).children(`https://${h.props.page}`), " の日本語訳は、まだありません。"),
         h.p.children(
           "翻訳をリクエストすると、順番に機械翻訳します。ふつうは数分、混んでいるときは数時間かかります。このページを開いていれば、訳ができたときに自動で日本語訳に切り替わります。閉じても翻訳は続くので、後で開き直せば日本語訳を読めます。"
+        ),
+        h.ol.class("stages").children(
+          STAGES.map((name, index) =>
+            h.li
+              .key(name)
+              .class(model.stage > index ? "stage stage-done" : model.stage === index ? "stage stage-current" : "stage")
+              .attr("aria-current", model.stage === index ? "step" : undefined)
+              .children(h.span.class("stage-lamp").attr("aria-hidden", "true"), name)
+          )
         ),
         h.div
           .class("turnstile")
           .onMount(TurnstileToken({ siteKey: h.props.siteKey }).pipe(Mount.map((token) => RequestMessage.GotToken({ token })))),
-        h.button
-          .attr("type", "button")
-          .attr("disabled", model.token === "" || model.phase !== "idle" ? "" : undefined)
-          .on("click", RequestMessage.ClickedRequest())
-          .children("翻訳をリクエストする"),
-        h.p.attr("role", "status").attr("aria-live", "polite").children(model.message),
-        h.p.children(h.a.attr("href", `https://${h.props.page}`).children("原文(英語)を読む"))
+        h.div.class("request-actions").children(
+          requested
+            ? null
+            : h.button
+                .class("button button-primary")
+                .attr("type", "button")
+                .attr("disabled", model.token === "" || model.phase !== "idle" ? "" : undefined)
+                .on("click", RequestMessage.ClickedRequest())
+                .children("翻訳をリクエストする"),
+          h.a.class("button").attr("href", `https://${h.props.page}`).children("原文(英語)を読む")
+        ),
+        h.p.class("request-status").attr("role", "status").attr("aria-live", "polite").children(model.message)
       )
+  }
 })
 
 /** 翻訳をリクエストする部分。 */

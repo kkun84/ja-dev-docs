@@ -15,10 +15,15 @@ interface World {
   readonly secret?: string
   /** サイトのビルドが、訳がまだ無いページの画面を作ったか。 */
   readonly requestPage?: boolean
+  /** サイトのビルドが、開けないURLの画面を作ったか。 */
+  readonly notFoundPage?: boolean
 }
 
 // サイトのビルドが作る、訳がまだ無いページの画面。
 const REQUEST_TEMPLATE = '<main><h1>まだ日本語訳がありません</h1><div class="island" data-island="request"></div></main>'
+
+// サイトのビルドが作る、開けないURLの画面。
+const NOT_FOUND_TEMPLATE = "<main><h1>このURLは開けません</h1></main>"
 
 // Workerの外の世界。原文のリポジトリにはdocs/a.mdだけがある。外へ送った要求のURLを覚えておく。
 const setup = (world: World = {}) => {
@@ -41,7 +46,9 @@ const setup = (world: World = {}) => {
         Promise.resolve(
           url === `${ORIGIN}/_request/`
             ? new Response(REQUEST_TEMPLATE, { status: world.requestPage === false ? 404 : 200 })
-            : new Response("", { status: world.published?.some((page) => url === `${ORIGIN}/${page}/`) === true ? 200 : 404 })
+            : url === `${ORIGIN}/_notfound/`
+              ? new Response(NOT_FOUND_TEMPLATE, { status: world.notFoundPage === false ? 404 : 200 })
+              : new Response("", { status: world.published?.some((page) => url === `${ORIGIN}/${page}/`) === true ? 200 : 404 })
         )
     },
     TURNSTILE_SITE_KEY: "site-key",
@@ -52,7 +59,8 @@ const setup = (world: World = {}) => {
     GITHUB_DISPATCH_TOKEN: "token"
   }
   const worker = createWorker(fetch)
-  const get = (path: string) => worker.fetch(new Request(`${ORIGIN}${path}`), env)
+  const get = (path: string, accept?: string) =>
+    worker.fetch(new Request(`${ORIGIN}${path}`, accept === undefined ? {} : { headers: { accept } }), env)
   const post = (path: string, body: string) =>
     worker.fetch(new Request(`${ORIGIN}${path}`, { method: "POST", headers: { "cf-connecting-ip": "203.0.113.1" }, body }), env)
   return { calls, get, post, request: (page: string) => post("/api/request", JSON.stringify({ page, token: "token" })) }
@@ -88,6 +96,23 @@ describe("訳が無いページ", () => {
     const response = await setup().get("/favicon.ico")
 
     expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
+  })
+
+  it("対象外のURLを画面として開いたときは、開けないURLの画面を404で返す", async () => {
+    const response = await setup().get("/example.com/docs/a", "text/html,application/xhtml+xml,*/*;q=0.8")
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
+    expect(response.headers.get("x-robots-tag")).toBe("noindex")
+    expect(await response.text()).toBe(NOT_FOUND_TEMPLATE)
+  })
+
+  it("開けないURLの画面がサイトのビルドに無ければ、文字だけの404で答える", async () => {
+    const response = await setup({ notFoundPage: false }).get("/example.com/docs/a", "text/html")
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
   })
 })
 

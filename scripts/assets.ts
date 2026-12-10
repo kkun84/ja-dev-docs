@@ -1,10 +1,13 @@
 // サイトのHTMLの外に置くもの。ブラウザのJS、CSS、Codiconsのフォント、Pagefindの検索の索引。
-import { cp, mkdir } from "node:fs/promises"
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { build } from "esbuild"
 import * as pagefind from "pagefind"
 import { ASSETS, CODICONS } from "./document.ts"
+
+// 土台、このサイト独自の面、穴の奥の原文のサイトの作り、の順。
+const STYLES = ["base.css", "own.css", "origin.css"] as const
 
 /** `out`に書き出したHTMLの横に、ブラウザで読むものと検索の索引を書く。`root`はリポジトリの場所。 */
 export const writeAssets = async (root: string, out: string): Promise<void> => {
@@ -18,7 +21,9 @@ export const writeAssets = async (root: string, out: string): Promise<void> => {
     minify: true,
     logLevel: "warning"
   })
-  await cp(join(root, "site/style.css"), join(out, ASSETS, "style.css"))
+  // CSSは役割ごとのファイルに分けて書き、決めた順に1つにつなげて配る。
+  const styles = await Promise.all(STYLES.map((name) => readFile(join(root, "site/styles", name), "utf8")))
+  await writeFile(join(out, ASSETS, "style.css"), styles.join("\n"))
   // VS Codeのアイコンのフォント(CC-BY-4.0)。CSSとフォントと使用許諾を、そのまま同じサイトから配る。
   const codicons = dirname(createRequire(import.meta.url).resolve("@vscode/codicons/package.json"))
   await mkdir(join(out, dirname(CODICONS)), { recursive: true })

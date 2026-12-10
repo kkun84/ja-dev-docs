@@ -1,0 +1,187 @@
+/*
+ * サイトの見た目の土台。
+ *
+ * このサイトの見た目は2つに分かれる。
+ * - このサイト独自の面(own.css、frame.css): 柔らかい凹凸のある、1枚の面。トップや一覧と、訳したページを囲む枠。
+ * - 原文のサイトの作り(origin.css): 枠に開いた穴の奥(.well)に置く、訳したページの本文。
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* 面。光は左上から当たる。出っ張りは左上が明るく右下に影、へこみはその逆。 */
+  --surface: light-dark(oklch(0.915 0.011 78), oklch(0.275 0.008 75));
+  --surface-up: light-dark(oklch(0.94 0.01 78), oklch(0.31 0.008 75));
+  --surface-down: light-dark(oklch(0.89 0.012 78), oklch(0.235 0.008 75));
+  --hi: light-dark(oklch(1 0 0 / 0.95), oklch(0.5 0.01 75 / 0.35));
+  --lo: light-dark(oklch(0.55 0.03 70 / 0.45), oklch(0.05 0.01 75 / 0.7));
+  /* 入力欄など、境目が分からないと使えない部品の細い縁。面に対して3:1以上。 */
+  --edge: oklch(0.6 0.02 75);
+  --ink: light-dark(oklch(0.25 0.012 70), oklch(0.93 0.008 80));
+  --ink-soft: light-dark(oklch(0.42 0.012 70), oklch(0.77 0.008 80));
+  /* 朱。判と、主な操作にだけ使う。 */
+  --seal: oklch(0.55 0.19 32);
+  --seal-ink: light-dark(oklch(0.47 0.17 32), oklch(0.78 0.13 40));
+  --on-seal: #fff;
+
+  --raise: -5px -5px 12px var(--hi), 5px 5px 12px var(--lo);
+  --raise-small: -2px -2px 5px var(--hi), 2px 2px 5px var(--lo);
+  --raise-high: -8px -8px 20px var(--hi), 10px 10px 24px var(--lo);
+  --sink: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi);
+  --sink-small: inset 1.5px 1.5px 3px var(--lo), inset -1.5px -1.5px 3px var(--hi);
+
+  /* 枠。上の辺だけ少し太い。 */
+  --bar: 2.75rem;
+  --bezel: 0.625rem;
+  --hole-radius: 1.25rem;
+
+  --font: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --quick: 140ms;
+  --settle: 320ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* 押した面が戻るときの、わずかな弾み。 */
+  --spring: linear(0, 0.36 9%, 0.72 20%, 0.94 31%, 1.04 42%, 1.06 52%, 1.03 66%, 1 82%, 1);
+}
+
+@media (max-width: 50rem) {
+  :root {
+    --bezel: 0.375rem;
+    --hole-radius: 1rem;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* 見出しへ飛んだときに、上の帯の下に隠れないようにする。 */
+  scroll-padding-top: calc(var(--bar) + 1rem);
+  background: var(--surface);
+  scrollbar-color: var(--edge) var(--surface);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  line-break: strict;
+  /* 訳文には日本語と英数字の間に空白を入れない。見た目のアキは、ブラウザに足させる。 */
+  text-autospace: normal;
+}
+
+code,
+kbd,
+pre,
+input {
+  text-autospace: no-autospace;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--mono);
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* 支援技術にだけ読ませる文字(脚注の見出しなど)。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 押し込みの量。0で出っ張り、1でへこむ。影の出っ張りとへこみは直接には補間できないので、この値で両方の影を動かす。 */
+@property --press {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* ページの移動。枠と上の帯は動かさず、穴の中身だけを短く入れ替える。 */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-group(frame),
+::view-transition-group(bar),
+::view-transition-new(frame) {
+  animation: none;
+}
+
+::view-transition-old(frame) {
+  display: none;
+}
+
+::view-transition-old(bar),
+::view-transition-new(bar) {
+  animation-duration: 120ms;
+}
+
+::view-transition-old(root) {
+  animation: 90ms ease-out both page-out;
+}
+
+::view-transition-new(root) {
+  animation: 210ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both page-in;
+}
+
+/* このサイトの面から訳したページへ移るときは、面に穴が開く。 */
+::view-transition-new(frame):only-child {
+  animation: 320ms cubic-bezier(0.23, 1, 0.32, 1) both hole-open;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes hole-open {
+  from {
+    opacity: 0;
+    scale: 1.02;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

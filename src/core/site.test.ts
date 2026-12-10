@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest"
 import {
   alertsToCallouts,
   bookmarklet,
+  catalogOf,
   displayPage,
   groupPages,
   headingIds,
   hostLabel,
   hostOf,
   licenseOf,
+  recentOf,
   releaseDate,
   sectionOf,
   sourceFileUrl,
@@ -47,6 +49,39 @@ describe("節とホスト", () => {
     expect(hostOf("docs.github.com/en")).toBe("docs.github.com")
     expect(hostLabel("docs.github.com")).toBe("GitHub Docs")
     expect(hostLabel("example.com")).toBe("example.com")
+  })
+})
+
+describe("一覧", () => {
+  const entries = [
+    { id: "docs.github.com/en/copilot/b", title: "B", translatedAt: "2026-12-02T00:00:00Z" },
+    { id: "code.visualstudio.com/docs/editing/a", title: "A", translatedAt: "2026-12-01T00:00:00Z" },
+    { id: "docs.github.com/en/copilot/a", title: "A2", translatedAt: "2026-12-02T00:00:00Z" },
+    { id: "docs.github.com/en/get-started/c", title: "C", translatedAt: "2026-12-03T00:00:00Z" }
+  ]
+
+  it("原文のサイトごと、節ごとにまとめ、場所の順に並べる", () => {
+    const [vscode, github] = catalogOf(entries)
+
+    expect([vscode?.label, vscode?.count, github?.label, github?.count]).toStrictEqual(["VS Code", 1, "GitHub Docs", 3])
+    expect(github?.sections.map((section) => [section.name, section.pages.map((page) => page.title)])).toStrictEqual([
+      ["en/copilot", ["A2", "B"]],
+      ["en/get-started", ["C"]]
+    ])
+  })
+
+  it("訳したページが無い対象のサイトも載せ、対象に無いサイトのページは後ろに載せる", () => {
+    const catalog = catalogOf([{ id: "example.com/docs/x", title: "X", translatedAt: "" }])
+
+    expect(catalog.map((host) => [host.host, host.count])).toStrictEqual([
+      ["code.visualstudio.com", 0],
+      ["docs.github.com", 0],
+      ["example.com", 1]
+    ])
+  })
+
+  it("最近訳したページは、新しい順に、同じ日時なら場所の順に選ぶ", () => {
+    expect(recentOf(entries, 3).map((entry) => entry.title)).toStrictEqual(["C", "A2", "B"])
   })
 })
 

@@ -26,6 +26,11 @@ type Translate = (segments: ReadonlyArray<Segment>) => ReadonlyMap<number, strin
 const fake: Translate = (segments) => new Map(segments.map((segment) => [segment.id, segment.text.replace(/^((?:<[^>]+>)*)/, "$1訳")]))
 const nothing: Translate = () => new Map()
 const echo: Translate = (segments) => new Map(segments.map((segment) => [segment.id, segment.text]))
+// 断片の原文(目印入り)から訳を作る。
+const rewrite =
+  (translate: (text: string) => string): Translate =>
+  (segments) =>
+    new Map(segments.map((segment) => [segment.id, translate(segment.text)]))
 const constant =
   (text: string): Translate =>
   (segments) =>
@@ -286,5 +291,59 @@ describe("unresolvedLiquid", () => {
       "ifversion",
       "endif"
     ])
+  })
+})
+
+describe("ページ全体の文書構造", () => {
+  const structureFailed = (result: ReturnType<typeof run>): ReadonlyArray<ReadonlyArray<string>> =>
+    result.verdict.failed.map((failure) => failure.errors)
+
+  it("硬い改行の直後に-を置いて箇条書きにした訳は採らず、原文のまま残す", () => {
+    const text = "First line here\\\nand the second line.\n"
+    const result = run(
+      text,
+      rewrite((source) => source.replaceAll(/(⟦\w+⟧)|[A-Za-z ]+/g, (_all, mark?: string) => (mark === undefined ? "訳" : `${mark}- Step `)))
+    )
+
+    expect(structureFailed(result)).toStrictEqual([["page structure"]])
+    expect(result.markdown).toBe(text)
+  })
+
+  it("裸のURLの直後に記号を置いてURLを伸ばした訳は採らない", () => {
+    const text = "Visit https://example.com/docs for more.\n"
+    const result = run(
+      text,
+      rewrite((source) => `${/⟦\w+⟧/.exec(source)?.[0] ?? ""}!を参照してください。`)
+    )
+
+    expect(structureFailed(result)).toStrictEqual([["page structure"]])
+    expect(result.markdown).toBe(text)
+  })
+
+  it("リンクを画像に変えた訳は採らない", () => {
+    const text = "See [the docs](https://example.com/a) here.\n"
+    const result = run(
+      text,
+      rewrite((source) =>
+        source
+          .replace("[the docs]", "![資料]")
+          .replace(/^See /, "")
+          .replace(/ here\.$/, "を参照してください。")
+      )
+    )
+
+    expect(structureFailed(result)).toStrictEqual([["page structure"]])
+  })
+
+  it("構造を変えない訳と、変える訳が同じページにあれば、変える訳だけを外す", () => {
+    const text = "First paragraph with words.\n\nSee [the docs](https://example.com/a) here.\n"
+    const result = run(
+      text,
+      rewrite((source) => (source.includes("[") ? source.replace("[the docs]", "![資料]") : "最初の段落です。"))
+    )
+
+    expect(result.verdict.accepted.size).toBe(1)
+    expect(structureFailed(result)).toStrictEqual([["page structure"]])
+    expect(result.markdown).toBe("最初の段落です。\n\nSee [the docs](https://example.com/a) here.\n")
   })
 })

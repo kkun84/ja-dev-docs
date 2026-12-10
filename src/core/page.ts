@@ -18,6 +18,7 @@ import {
   type Segment,
   type SegmentKind
 } from "./segment.ts"
+import { sameSkeleton, skeletonOf } from "./skeleton.ts"
 import { capture } from "./text.ts"
 
 // フロントマターのうち、訳すキー。
@@ -114,21 +115,50 @@ export interface Verdict {
 const bareUrls = (plan: PagePlan, text: string): ReadonlySet<string> =>
   new Set(tokenIds(text).filter((id) => plan.masker.get(id)?.kind === "bareurl"))
 
+// 本文に訳を差し込み、目印を原文に戻したMarkdown。フロントマターの断片は本文に無いので影響しない。
+const bodyWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): string =>
+  plan.masker.unmask(assemble(plan.body, translations))
+
+/**
+ * 断片ごとの検査を通った訳のうち、本文に差し込むと文書構造を原文から変えるものを見つける。
+ * 断片だけを見ても分からないもの(行頭に来た記号が見出しになる、URLの直後の記号がURLに入る、など)を、
+ * ページ全体を構文解析して確かめる。全部を差し込んで変わらなければ、それで済ませる。
+ * 変わるときは、1つずつ足していき、足すと変わる訳を外す。
+ */
+const structureBreakers = (plan: PagePlan, candidates: ReadonlyMap<number, string>): ReadonlySet<number> => {
+  const original = skeletonOf(bodyWith(plan, new Map()))
+  if (sameSkeleton(original, skeletonOf(bodyWith(plan, candidates)))) {
+    return new Set()
+  }
+  const kept = new Map<number, string>()
+  const breakers = new Set<number>()
+  for (const [id, text] of candidates) {
+    kept.set(id, text)
+    if (!sameSkeleton(original, skeletonOf(bodyWith(plan, kept)))) {
+      kept.delete(id)
+      breakers.add(id)
+    }
+  }
+  return breakers
+}
+
 /** モデルが返した訳を、目印の書き間違いと空白を直してから検査し、採るものと採らないものに分ける。 */
 export const judge = (plan: PagePlan, sent: ReadonlyArray<Segment>, output: ReadonlyMap<number, string>): Verdict => {
-  const accepted = new Map<number, string>()
+  const candidates = new Map<number, string>()
   const failed: FailedSegment[] = []
   for (const segment of sent) {
     const raw = output.get(segment.id)
     const text = raw === undefined ? undefined : tidy(plan.masker.repair(raw), bareUrls(plan, segment.text))
     const errors = segmentErrors(segment.text, text, plan.kinds.get(segment.id))
     if (text !== undefined && errors.length === 0) {
-      accepted.set(segment.id, text)
+      candidates.set(segment.id, text)
     } else {
       failed.push({ id: segment.id, errors })
     }
   }
-  return { accepted, failed }
+  const breakers = structureBreakers(plan, candidates)
+  const accepted = new Map([...candidates].filter(([id]) => !breakers.has(id)))
+  return { accepted, failed: [...failed, ...[...breakers].map((id) => ({ id, errors: ["page structure" as const] }))] }
 }
 
 export interface RenderOptions {

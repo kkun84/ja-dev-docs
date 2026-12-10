@@ -18,6 +18,7 @@ export type SegmentError =
   | "table pipe"
   | "new link"
   | "untranslated"
+  | "page structure"
 
 // 閉じていないタグも数えるため、<の直後の文字で数える。
 const TAG_START = /<[A-Za-z/!?]/g
@@ -66,9 +67,22 @@ const isUntranslated = (source: string, output: string): boolean => {
   return count(prose, /\b[a-z][a-z]+\b/g) >= 3 && !JAPANESE.test(output)
 }
 
+// 原文では目印に置き換えてあるもの。訳にこれが現れたら、隠していた中身を書いたことになる。
+// 行内コード、HTMLコメント、Liquidのタグ、キーボードショートカット、URL。
+const HIDDEN_CONTENT: ReadonlyArray<RegExp> = [/`[^`]+`/g, /<!--/g, /\{[{%]/g, /\bkb\([\w.-]+\)/g, /https?:\/\//gi, /<(?:https?|mailto):/gi]
+
+// HTMLの属性に書いたURLは目印にしないので、タグの外だけを数える。タグの中のURLは別の検査(new link)が見る。
+const outsideTags = (text: string): string => text.replaceAll(HTML_TAG, "")
+
+const writesHidden = (source: string, output: string): boolean =>
+  HIDDEN_CONTENT.some((pattern) => count(outsideTags(output), pattern) > count(outsideTags(source), pattern))
+
 /** 目印の検査で見つかった誤り。 */
 interface MarkerFailures {
-  /** 目印のIDの集まりが、重複も含めて原文と違う。目印を消した、増やした、別の目印に変えた、中身をそのまま書いた、のどれか。 */
+  /**
+   * 目印のIDの集まりが、重複も含めて原文と違うか、隠していた中身を書いた。
+   * 目印を消した、増やした、別の目印に変えた、中身をそのまま書いた、のどれか。目印を書き足して元の所に中身を書くと、集まりは変わらない。
+   */
   readonly changed: boolean
   /** 目印の形をしていない⟦か⟧が残っている。目印を壊した。 */
   readonly broken: boolean
@@ -82,7 +96,7 @@ interface MarkerFailures {
  * `allowed`は原文にある行き先の全部で、HTMLの属性に書かれたURLも含む。原文のHTMLにあるURLへのリンクは足してよいため。
  */
 const markerFailures = (source: string, output: string, outputTree: Nodes, allowed: ReadonlySet<string>): MarkerFailures => ({
-  changed: !same(sortedTokenIds(source), sortedTokenIds(output)),
+  changed: !same(sortedTokenIds(source), sortedTokenIds(output)) || writesHidden(source, output),
   broken: /[⟦⟧]/.test(output.replaceAll(/⟦[^⟧\s]{1,12}⟧/g, "")),
   newTarget: markdownTargets(outputTree).some((url) => !allowed.has(url))
 })

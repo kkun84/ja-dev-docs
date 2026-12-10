@@ -726,16 +726,30 @@ const structureMark = (node: Nodes): string | undefined => {
 const sameStructure = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
   left.length === right.length && left.every((mark, position) => mark === right[position])
 
+const marksOf = (nodes: ReadonlyArray<Nodes>): ReadonlyArray<string> =>
+  nodes.flatMap((node) => {
+    const mark = structureMark(node)
+    return mark === undefined ? [] : [mark]
+  })
+
+// 段落ごとに、リンクでない節点を順に並べ、その後にリンクを辞書順に並べる。段落の中のリンクの順序は問わないため。
+const markdownStructure = (node: Nodes): ReadonlyArray<string> => {
+  if (node.type !== "paragraph") {
+    return [...marksOf([node]), ...childrenOf(node).flatMap((child) => markdownStructure(child))]
+  }
+  const inside = childrenOf(node).flatMap((child) => nodesOf(child))
+  return [
+    ...marksOf([node]),
+    ...marksOf(inside.filter((child) => child.type !== "link")),
+    ...marksOf(inside.filter((child) => child.type === "link")).toSorted()
+  ]
+}
+
 /** ページの文書構造。本文と、フロントマターのMarkdownの値を、文書ごとに並べる。 */
 const structureOf = (page: string): ReadonlyArray<string> => {
   const { front, body } = splitPage(page)
   return [body, ...frontMarkdown(front)].flatMap((markdown, document) =>
-    [`document ${document}`].concat(
-      nodesOf(parser.parse(markdown)).flatMap((node) => {
-        const mark = structureMark(node)
-        return mark === undefined ? [] : [mark]
-      })
-    )
+    [`document ${document}`].concat(markdownStructure(parser.parse(markdown)))
   )
 }
 
@@ -996,7 +1010,7 @@ oracleProperty({
       "the page that renderPage assembles from the translations judge accepts has the same document structure as the source, in the same order: " +
       "code blocks (language, meta and content), link and image targets with their titles, definitions and references, HTML tags, " +
       "heading depths, lists (ordered, start and number of items), list items (checked), tables (alignment) and their rows (number of cells), " +
-      "quotes, paragraphs and thematic breaks; " +
+      "quotes, paragraphs and thematic breaks, where the links inside one paragraph count as a set of targets with their titles, in any order; " +
       "judge accepts each translation that, in the shape judge gives it, passes the segment check and, added to the translations judge accepts, " +
       "leaves that document structure unchanged; " +
       "judge does not accept a translation that the segment check, for the kind of its segment " +
@@ -1007,6 +1021,7 @@ oracleProperty({
       "Approved by the user (訳しても文書構造は変わらない); the scope widened to the whole document structure and the clause that judge accepts " +
       "translations that keep it, approved by the user on 2026-12-10; " +
       "the user approved on 2026-12-10 rewriting this oracle to make it stricter, under which the clause on the kinds of segments was added; " +
+      "the user approved on 2026-12-10 ignoring the order of links inside one paragraph, because Japanese word order can put them the other way; " +
       "src/core/segment.ts (the program keeps the Markdown structure and gives only the prose to the model as segments)",
     limits:
       "Translations that break placeholder tokens are not generated, and the segment check's own law belongs to another oracle: " +

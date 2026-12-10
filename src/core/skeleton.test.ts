@@ -24,6 +24,20 @@ describe("skeletonOf", () => {
     }
   })
 
+  it("段落の中のリンクは順序を問わず、行き先の組と段落の境は見分ける", () => {
+    const source = skeletonOf("Go to [Updates](https://a.example/updates) on [site](https://a.example).\n")
+
+    expect(sameSkeleton(source, skeletonOf("[site](https://a.example)の[Updates](https://a.example/updates)へ。\n"))).toBe(true)
+    expect(sameSkeleton(source, skeletonOf("[site](https://a.example)の[Updates](https://b.example/updates)へ。\n"))).toBe(false)
+    expect(sameSkeleton(source, skeletonOf("[site](https://a.example)の\n\n[Updates](https://a.example/updates)へ。\n"))).toBe(false)
+    expect(
+      sameSkeleton(
+        skeletonOf("[a](https://a.example)\n\n[b](https://b.example)\n"),
+        skeletonOf("[b](https://b.example)\n\n[a](https://a.example)\n")
+      )
+    ).toBe(false)
+  })
+
   it("HTMLはタグだけを見て、タグの間の文は見ない", () => {
     expect(sameSkeleton(skeletonOf("<div>\nHello\n</div>\n"), skeletonOf("<div>\nこんにちは\n</div>\n"))).toBe(true)
     expect(sameSkeleton(skeletonOf("<div>\nHello\n</div>\n"), skeletonOf("<section>\nHello\n</section>\n"))).toBe(false)

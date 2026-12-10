@@ -2,6 +2,7 @@
  * ページの文書構造の指紋。訳しても変わってはいけない部分だけを、文書の順に並べる。
  *
  * 見出しの深さ、コードブロック、リンクと画像の行き先、リンク定義、HTML、リスト、表、引用、段落の並びを数える。
+ * ただし段落の中のリンクは、行き先の組だけを数え、順序は問わない。
  * 文の中身(テキスト、強調、画像の代替テキスト、HTMLのタグの間の文)は訳で変わるので数えない。
  */
 import type { Nodes } from "mdast"
@@ -55,7 +56,13 @@ const markOf = (node: Nodes): string | undefined => {
 
 const marks = (node: Nodes): ReadonlyArray<string> => {
   const mark = markOf(node)
-  return [...(mark === undefined ? [] : [mark]), ...childrenOf(node).flatMap((child) => marks(child))]
+  const inner = childrenOf(node).flatMap((child) => marks(child))
+  // 段落の中のリンクは、順序を問わずに数える。日本語の語順で、1つの文の中のリンクの前後が原文と入れ替わることがあるため。
+  const children =
+    node.type === "paragraph"
+      ? [...inner.filter((child) => !child.startsWith("link ")), ...inner.filter((child) => child.startsWith("link ")).toSorted()]
+      : inner
+  return [...(mark === undefined ? [] : [mark]), ...children]
 }
 
 /** Markdownの文書構造の指紋。 */

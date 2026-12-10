@@ -72,7 +72,7 @@ const applyMigrations = async (miniflare: Miniflare): Promise<void> => {
     const statements = readFileSync(join(MIGRATIONS_DIRECTORY, file), "utf8")
       .split(";")
       .map((statement) => statement.trim())
-      .filter((statement) => statement.length > 0 && !/^(?:--[^\n]*\n?\s*)+$/u.test(`${statement}\n`))
+      .filter((statement) => statement.split("\n").some((line) => line.trim() !== "" && !line.trim().startsWith("--")))
     await database.batch(statements.map((statement) => database.prepare(statement)))
   }
 }

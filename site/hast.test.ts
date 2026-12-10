@@ -90,9 +90,12 @@ describe("hastView", () => {
       const outside = yield* render('<p style="color:red">赤</p>\n')
       const code = yield* render('<pre><code><span style="color:#24292e;--shiki-dark:#e1e4e8">x</span></code></pre>\n')
       const unsafe = yield* render('<pre><code><span style="background:url(https://example.com/x)">x</span></code></pre>\n')
+      // 照合がすぐ終わる。以前の入れ子の繰り返しの正規表現では、繰り返し18回で15秒かかった。
+      const long = yield* render(`<pre><code><span style="${"-:\t\t".repeat(30)}!">x</span></code></pre>\n`)
 
       expect(outside).toContain("<p>赤</p>")
       expect(code).toContain('style="color:#24292e;--shiki-dark:#e1e4e8"')
+      expect(long).not.toContain("style=")
       expect(unsafe).not.toContain("url(")
     })
   )

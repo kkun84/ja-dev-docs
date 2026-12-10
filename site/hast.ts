@@ -213,7 +213,19 @@ const VALUES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 ])
 
 // 色付けしたコードの色は、shikiがstyle属性で付ける。コードブロックの中の、色の指定だけを通す。
-const SAFE_STYLE = /^(?:\s*-?-?[a-z-]+\s*:\s*[#\w(),.%\s-]+;?)*$/i
+// 宣言を;で区切り、名前と値を別々に確かめる。1つの正規表現で繰り返しを入れ子にすると、長い値で照合が指数時間になるため。
+const STYLE_NAME = /^[a-z-]+$/i
+const STYLE_VALUE = /^[#\w(),.%\s-]+$/
+
+const safeDeclaration = (declaration: string): boolean => {
+  const colon = declaration.indexOf(":")
+  return (
+    declaration.trim() === "" ||
+    (colon !== -1 && STYLE_NAME.test(declaration.slice(0, colon).trim()) && STYLE_VALUE.test(declaration.slice(colon + 1).trim()))
+  )
+}
+
+const safeStyle = (style: string): boolean => style.split(";").every((declaration) => safeDeclaration(declaration))
 
 const attributeValue = (value: Properties[string]): string | undefined => {
   if (value === true) {
@@ -254,7 +266,7 @@ const nextId = (context: Context, kind: string): string => {
 // 訳文の属性の、HTMLの属性名。通さない属性なら`undefined`。
 const attributeName = (property: string, value: string, context: Context): string | undefined => {
   if (property === "style") {
-    return context.inCode && SAFE_STYLE.test(value) ? "style" : undefined
+    return context.inCode && safeStyle(value) ? "style" : undefined
   }
   const allowed = VALUES.get(property)
   if (allowed !== undefined) {

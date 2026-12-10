@@ -1,6 +1,7 @@
 // サイトの画面(site/)から使う、訳文の読み方。画面には表示だけを書き、計算はここを通してsrc/coreに任せる。
 import { Effect, Schema } from "effect"
 import { fallbackNav, localizeNav, navFor, NavTreeSchema, pathTo, type NavItem, type NavTree } from "../../core/nav.ts"
+import { releaseMinor, releaseNotesNav } from "../../core/presentation.ts"
 
 import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
@@ -20,6 +21,8 @@ import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
 
 export { REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
+import type { Flavor } from "./enhance.ts"
+import { textOf } from "./hast.ts"
 import { renderMarkdown, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */
@@ -35,13 +38,26 @@ export interface VariantData {
   readonly description: string | undefined
   readonly release: Release | undefined
   readonly approved: string | undefined
+  readonly shortTitle: string | undefined
+  readonly defaultPlatform: string | undefined
+  readonly defaultTool: string | undefined
   readonly record: TranslationRecord
+}
+
+/** 本文の周りに出す、Markdownで書かれた短い文。 */
+export interface Snippets {
+  /** 題名の下の導入文。 */
+  readonly lead: RenderedMarkdown | undefined
+  /** GitHub Docsの「Who can use this feature?」の、使える人と製品。 */
+  readonly permissions: RenderedMarkdown | undefined
+  readonly product: RenderedMarkdown | undefined
 }
 
 /** 1ページの、モデルごとの訳の1つ。 */
 export interface Variant {
   readonly data: VariantData
   readonly rendered: RenderedMarkdown
+  readonly snippets: Snippets
 }
 
 export type SitePage = Page<Variant>
@@ -56,23 +72,36 @@ export interface Site {
 const readSite = Effect.gen(function* () {
   const translations = yield* loadTranslations()
   const translated = new Set(translations.map((translation) => translation.page))
-  const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) =>
-    Effect.promise(() =>
-      renderMarkdown(display.markdown, { origin: { page: origin, file: record.file }, originalHeadings: display.headings, translated })
+  const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) => {
+    const render = (markdown: string, originalHeadings: ReadonlyArray<string>) =>
+      renderMarkdown(markdown, { origin: { page: origin, file: record.file }, originalHeadings, translated })
+    const snippet = (markdown: string | undefined) => (markdown === undefined ? Promise.resolve(undefined) : render(markdown, []))
+    return Effect.promise(() =>
+      Promise.all([
+        render(display.markdown, display.headings),
+        snippet(display.description),
+        snippet(display.permissions),
+        snippet(display.product)
+      ])
     ).pipe(
-      Effect.map((rendered): Variant => ({
+      Effect.map(([rendered, lead, permissions, product]): Variant => ({
         data: {
           page,
           title: display.title ?? page,
-          description: display.description,
+          // 検索結果やmetaに出す説明は、Markdownの記号を除いた文字にする。
+          description: lead === undefined ? undefined : textOf(lead.tree).trim(),
           release: display.release,
           approved: display.approved,
+          shortTitle: display.shortTitle,
+          defaultPlatform: display.defaultPlatform,
+          defaultTool: display.defaultTool,
           record
         },
-        rendered
+        rendered,
+        snippets: { lead, permissions, product }
       }))
     )
-  )
+  })
   const pages = groupPages(variants, (variant) => variant.data)
   const titles = new Map(pages.map((page) => [page.id, page.primary.data.title]))
   const navs = yield* Effect.forEach(yield* (yield* TranslationStore).navs, (json) =>
@@ -99,8 +128,12 @@ export const pagesByHost = (
     pages: grouped
   }))
 
-/** ページの左側のナビゲーション。原文のナビゲーションに載っていなければ、同じ節の訳したページを並べる。 */
+/**
+ * ページの左側のナビゲーション。VS Codeのリリースノートは、原文のサイトと同じく版の一覧にする。
+ * 原文のナビゲーションに載っていなければ、同じ節の訳したページを並べる。
+ */
 const navOf = (site: Site, page: string): NavTree =>
+  (releaseMinor(page) === undefined ? undefined : releaseNotesNav(site.pages.map((each) => each.id))) ??
   navFor(site.navs, page) ??
   fallbackNav(
     site.pages.map((each) => ({ id: each.id, title: each.primary.data.title })),
@@ -141,14 +174,21 @@ export const usageOf = (origin: string): { readonly site: string; readonly host:
 }
 
 /** 原文のサイトの種類。画面の作りを原文のサイトに合わせて変える。 */
-export type Flavor = "vscode" | "github"
+export type { Flavor }
 
 /** 1ページの画面に要るもの。 */
 export interface Article {
   readonly id: string
   readonly flavor: Flavor
   readonly title: string
+  /** パンくずリストの最後に出す、短い題名。 */
+  readonly shortTitle: string | undefined
+  /** metaに出す説明。Markdownの記号を除いた文字。 */
   readonly description: string | undefined
+  /** 題名の下の導入文と、GitHub Docsの「Who can use this feature?」。既定の訳のもの。 */
+  readonly snippets: Snippets
+  /** GitHub Docsのプラットフォームとツールの切り替えの既定。 */
+  readonly defaults: { readonly platform: string | undefined; readonly tool: string | undefined }
   /** VS Codeのリリースノートの版の情報。 */
   readonly release: Release | undefined
   /** VS Codeの文書の、本文の最後に出す日付。 */
@@ -175,7 +215,10 @@ export const articleOf = (site: Site, page: SitePage): Article => {
     id: page.id,
     flavor: hostOf(page.id) === "docs.github.com" ? "github" : "vscode",
     title: data.title,
+    shortTitle: data.shortTitle,
     description: data.description,
+    snippets: page.primary.snippets,
+    defaults: { platform: data.defaultPlatform, tool: data.defaultTool },
     release: data.release,
     approved: data.approved,
     url: data.record.url,

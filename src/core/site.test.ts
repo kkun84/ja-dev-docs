@@ -107,6 +107,11 @@ describe("displayPage", () => {
       description: "It's here",
       release: undefined,
       approved: undefined,
+      shortTitle: undefined,
+      defaultPlatform: undefined,
+      defaultTool: undefined,
+      permissions: undefined,
+      product: undefined,
       markdown: "## 節\n\n本文\n",
       headings: ["Section"]
     })
@@ -120,6 +125,11 @@ describe("displayPage", () => {
       description: "説明",
       release: undefined,
       approved: undefined,
+      shortTitle: undefined,
+      defaultPlatform: undefined,
+      defaultTool: undefined,
+      permissions: undefined,
+      product: undefined,
       markdown: "\n## 節\n",
       headings: ["Section"]
     })
@@ -133,6 +143,21 @@ describe("displayPage", () => {
 
     expect(page.release).toStrictEqual({ date: "November 11, 2026", edition: "Stable", version: "1.146.0" })
     expect(page.approved).toBe("11/11/2026")
+  })
+
+  it("GitHub Docsの短い題名、切り替えの既定、使える人と製品を読む", () => {
+    const page = displayPage(
+      "---\nshortTitle: 短い題名\ndefaultPlatform: linux\ndefaultTool: cli\npermissions: 書き込みできる人\nproduct: '{% data reusables.x %}'\n---\n本文\n",
+      []
+    )
+
+    expect(page).toMatchObject({
+      shortTitle: "短い題名",
+      defaultPlatform: "linux",
+      defaultTool: "cli",
+      permissions: "書き込みできる人",
+      product: "{% data reusables.x %}"
+    })
   })
 
   it("題名にする見出しから、入れ子や閉じていないHTMLコメントも除く", () => {

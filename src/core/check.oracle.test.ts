@@ -95,6 +95,9 @@ const LITERAL: Readonly<Record<MarkKind | "url", readonly [string, string]>> = {
   url: ["https://code.visualstudio.com/docs", "/docs"]
 }
 
+// 文の中に書かれても、訳した語や空白と区別できない中身。
+const WORD_LIKE: ReadonlySet<string> = new Set([...LITERAL.variable, LITERAL.kbd[1], ...LITERAL.break])
+
 const malformed = (id: string, form: Malformed): string => {
   if (form === "unclosed") {
     return `⟦${id} `
@@ -290,9 +293,12 @@ const model = (history: History): { readonly rejected: boolean } => {
     .toSorted()
   const changed = sourceIds.length !== outputIds.length || sourceIds.some((id, index) => id !== outputIds[index])
   const broken = output.some((part) => part.t === "bad" || (part.t === "link" && part.target.t === "bad"))
+  // 隠していた中身をそのまま書いた部品。同じ目印を別の所に書き足してあれば目印の集まりは変わらないが、中身を書いたことに変わりはない。
+  // ただし変数の値、書き換えたショートカット(Ctrl+S)、硬い改行は、訳した語や空白と見分けられないので、目印の集まりでしか判定しない。
+  const leaked = output.some((part) => part.t === "literal" && !WORD_LIKE.has(part.text))
   const links = isDefinition(history, output) ? output.slice(0, 1) : output
   const moved = links.some((part) => part.t === "link" && part.target.t === "mark" && !linkTargets.has(part.target.id))
-  return { rejected: changed || broken || moved }
+  return { rejected: changed || broken || moved || leaked }
 }
 
 // 生成。原文は英語の語句で始まり、目印、リンク、タグ、語句を1から8個持つ。訳への操作は0から3個で、0個(目印を保った訳)を多めにする。
@@ -397,7 +403,9 @@ oracleProperty({
       "So the other rules (newline, html tag, block structure, table pipe, untranslated, URLs in HTML attributes) are only checked not to reject them; " +
       "translations that break those rules alone are not generated, and the oracle owns only markerFailures, not those rules. " +
       "A missing translation (undefined) is not generated. judge's repair of one-character typos and tidy are not run. " +
-      "Swapping the targets of two links, or moving a link target out of its link and leaving the link empty, is accepted, since every marker is kept."
+      "Swapping the targets of two links, or moving a link target out of its link and leaving the link empty, is accepted, since every marker is kept. " +
+      "When a marker is written again elsewhere and its hidden content is written in its place, a variable's value, a rewritten keyboard shortcut (Ctrl+S) or a hard break " +
+      "cannot be told from translated words or spaces, so for those three only the markers are judged (approved by the user on 2026-12-10)."
   },
   histories: {
     arbitrary: history,
@@ -409,6 +417,59 @@ oracleProperty({
       { name: "inline code written in place of its marker fails", history: fixed([{ op: "inline", slot: 0, changed: false }]) },
       { name: "rewritten inline code fails", history: fixed([{ op: "inline", slot: 0, changed: true }]) },
       { name: "a marker written twice fails", history: fixed([{ op: "repeat", slot: 2, at: 3 }]) },
+      {
+        name: "inline code written in place of its marker, with the marker written elsewhere, fails",
+        history: fixed([
+          { op: "repeat", slot: 0, at: 1 },
+          { op: "inline", slot: 0, changed: false }
+        ])
+      },
+      ...(["liquid", "comment", "kbd"] as const).map((kind) => ({
+        name: `a ${kind} marker's content written in place of it, with the marker written elsewhere, fails`,
+        history: {
+          kind: "paragraph" as const,
+          lead: "open the",
+          source: [{ t: "mark" as const, kind, id: "AAAA" }],
+          order: [0],
+          japanese: ["設定を開き"],
+          ops: [
+            { op: "repeat" as const, slot: 0, at: 0 },
+            { op: "inline" as const, slot: 0, changed: false }
+          ],
+          flourish: "none" as const
+        }
+      })),
+      {
+        name: "a variable's value written in place of its marker, with the marker written elsewhere, passes (indistinguishable from words)",
+        history: {
+          kind: "paragraph",
+          lead: "open the",
+          source: [{ t: "mark", kind: "variable", id: "AAAA" }],
+          order: [0],
+          japanese: ["設定を開き"],
+          ops: [
+            { op: "repeat", slot: 0, at: 0 },
+            { op: "inline", slot: 0, changed: false }
+          ],
+          flourish: "none"
+        }
+      },
+      {
+        // 目印を書き足し、元の目印の所には隠していた中身を書いた訳。目印の集まりは原文と同じになる。
+        name: "a bare URL written in place of its marker, with the marker written elsewhere, fails",
+        history: {
+          kind: "paragraph",
+          lead: "open the",
+          source: [{ t: "mark", kind: "bareurl", id: "AAAA" }],
+          order: [0],
+          japanese: ["設定を開き"],
+          ops: [
+            { op: "repeat", slot: 0, at: 0 },
+            { op: "inline", slot: 0, changed: false }
+          ],
+          flourish: "none"
+        }
+      },
       { name: "a link target turned into the code marker fails", history: fixed([{ op: "retarget", slot: 1, to: 0 }]) },
       {
         name: "two plain markers swapped pass",

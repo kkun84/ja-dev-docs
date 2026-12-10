@@ -1,4 +1,4 @@
-import { SECURITY_HEADERS } from "../../core/request-page.ts"
+import { SECURITY_HEADERS } from "../../core/security-headers.ts"
 import { REJECTIONS, UNEXPECTED_MESSAGE, type Rejection } from "../../core/reply.ts"
 
 const OK = 200

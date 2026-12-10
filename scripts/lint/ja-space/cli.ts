@@ -2,12 +2,10 @@
 // 使い方: node scripts/lint/ja-space/cli.ts [--fix] [paths...]
 // パスを渡さなければリポジトリ全体を検査する。判定はrule.ts、経緯はREADME.mdにある。
 import { readFileSync, writeFileSync } from "node:fs"
-import { relative, resolve } from "node:path"
-import { report, runAsCli } from "../shared/files.ts"
+import { relative } from "node:path"
+import { type CliResult, REPO_ROOT, report, runAsCli } from "../shared/files.ts"
 import { findFiles, type FoundFile } from "./files.ts"
 import { detectJaSpace, fixJaSpace } from "./rule.ts"
-
-const REPO_ROOT = resolve(import.meta.dirname, "../../..")
 
 const check = (file: FoundFile): ReadonlyArray<string> => {
   const display = relative(REPO_ROOT, file.path) || file.path
@@ -24,7 +22,7 @@ const fix = (file: FoundFile): number => {
   return violations.length
 }
 
-export const run = (args: ReadonlyArray<string>): { readonly output: string; readonly exitCode: number } => {
+export const run = (args: ReadonlyArray<string>): CliResult => {
   const files = findFiles(
     args.filter((arg) => !arg.startsWith("--")),
     REPO_ROOT

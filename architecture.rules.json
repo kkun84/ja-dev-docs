@@ -313,6 +313,47 @@
       ],
       "message": "core may depend only on `effect` and the pure parsers (unified, remark-parse, remark-gfm, mdast-util-to-string, github-slugger, yaml): move code that needs another package to services/ or layers/.",
       "severity": "error"
+    },
+    {
+      "id": "ARCH-EFFECT-001",
+      "kind": "banned-effect",
+      "files": ["src/core/**", "src/services/**"],
+      "exclude": ["src/**/*.test.ts"],
+      "effects": ["network", "storage", "process", "shell", "database", "dom", "randomness"],
+      "message": "機能核と手順は外とやりとりしない。外とのやりとりはsrc/services/ports.tsのサービスを通して殻に任せる。",
+      "severity": "error"
+    },
+    {
+      "id": "ARCH-EFFECT-002",
+      "kind": "banned-effect",
+      "files": ["site/**"],
+      "exclude": ["site/**/*.test.ts", "site/client.ts", "site/request-browser.ts"],
+      "effects": ["network", "storage", "process", "shell", "database"],
+      "message": "画面の部品は表示だけを書く。ブラウザでの通信と保存は、島が使うサービスの実装(site/request-browser.ts)と、島を動かす入口(site/client.ts)に限る。",
+      "severity": "error"
+    },
+    {
+      "id": "ARCH-CALL-001",
+      "kind": "banned-call",
+      "files": ["src/core/**", "src/services/**"],
+      "exclude": ["src/**/*.test.ts"],
+      "callees": [
+        "globalThis.*",
+        "window.*",
+        "document.*",
+        "navigator.*",
+        "localStorage.*",
+        "sessionStorage.*",
+        "indexedDB.*",
+        "caches.*",
+        "crypto.*",
+        "performance.*",
+        "process.*",
+        "Deno.*",
+        "Bun.*"
+      ],
+      "message": "機能核と手順は、実行環境の大域オブジェクトを呼ばない。必要なものはsrc/services/ports.tsのサービスか引数で受け取る。",
+      "severity": "error"
     }
   ]
 }

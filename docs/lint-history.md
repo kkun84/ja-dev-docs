@@ -56,6 +56,14 @@ vscode-ext-templateでは、`core`が使える外部パッケージは`effect`�
 
 `src/core`のテストは、原文の写しを読むのに`node:fs`を、実行にvitestを使うので、テストファイルは除外しました。
 
+`ARCH-EFFECT-001`と`ARCH-CALL-001`は、`src/core`と`src/services`から外とのやりとりを禁じます。前者はfallowの分類で通信、保存、時間待ち、シェル、データベース、DOM、乱数に当たる呼び出しを、後者は`globalThis`、`document`、`localStorage`、`crypto`、`process`などの大域オブジェクトの呼び出しを見つけます。前者だけでは`localStorage`や`crypto.randomUUID`を見逃したので、後者を足しました。外とのやりとりは`src/services/ports.ts`のサービスを通して殻に任せます。
+
+`ARCH-EFFECT-002`は、画面の部品(`site`)から通信と保存を禁じます。ブラウザで通信するのは、島が使うサービスの実装(`site/request-browser.ts`)と、島を動かす入口(`site/client.ts`)だけなので、この2つは除外しました。
+
+## 層ごとの外部パッケージの許可リスト（[scripts/lint/layer-imports](../scripts/lint/layer-imports/README.md)）
+
+fallowのrule packは禁止リストしか書けず、`ARCH-EXTERNAL-001`は知っているパッケージを並べるだけでした。新しいパッケージを足すと、どの層からでも読み込めてしまいます。そこで、`src/core`、`src/services`、Workerの中で動く層、`site`について、読み込んでよい外部パッケージを許可リストで検査する自作lintを足しました。
+
 ## 型検査
 
 型検査は`tsc`ではなく`@effect/tsgo`で行います。`tsc`はEffectの診断（エラー型にbrandが無い、など）を出さないので、`tsc`が通っても`pnpm typecheck`で落ちることがあります。

@@ -19,7 +19,7 @@ VS CodeとGitHubの公式ドキュメントを日本語で読めるようにす�
 - `site`: effect/uiの画面と部品。表示だけを書き、計算は`src/entrypoints/site`を通して`src/core`に任せる。`scripts/build-site.ts`がサーバーで描画して静的なHTMLにし、ブラウザでは島(`site/islands`)だけを`site/client.ts`が動かす
 - `src/layers`: サービスの実装。`http`はfetchで書いた実装、`d1`は順番待ちの列のSQL、`cloudflare`はWorkerのバインディング、`node`はNode.jsの組み込みモジュールを使う実装、`shared`は実行環境によらない実装、`test`はテスト用
 
-境界はfallowが検査します。Node.jsの組み込みモジュールは`src/layers/node`と`src/entrypoints/node`の中でだけ使えます。`http`、`d1`、`cloudflare`、`shared`と`src/entrypoints/worker`は、Cloudflare Workerの中で動きます。
+境界はfallowが検査します。層の間の向きは`.fallowrc.json`の`boundaries`、外とのやりとりの禁止は`architecture.rules.json`、層ごとに読み込んでよい外部パッケージは`scripts/lint/layer-imports`が検査します。Node.jsの組み込みモジュールは`src/layers/node`と`src/entrypoints/node`の中でだけ使えます。`http`、`d1`、`cloudflare`、`shared`と`src/entrypoints/worker`は、Cloudflare Workerの中で動きます。
 
 Workerは小さく保ちます。訳文やMarkdownの解析(`src/core`の`page.ts`、`segment.ts`、`check.ts`など)をWorkerから読み込んではいけません。バンドルの大きさの上限は`budgets.json`にあります。
 

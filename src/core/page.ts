@@ -136,13 +136,13 @@ export const legendFor = (plan: PagePlan, segments: ReadonlyArray<Segment>): Rea
   Object.fromEntries(segments.flatMap((segment) => tokenIds(segment.text)).map((id) => [id, plan.masker.get(id)?.meaning ?? ""]))
 
 /** 断片の訳を採らなかった理由。 */
-export interface FailedSegment {
+interface FailedSegment {
   readonly id: number
   readonly errors: ReadonlyArray<SegmentError>
 }
 
 /** モデルの出力のうち、採った訳と、採らなかった断片。 */
-export interface Verdict {
+interface Verdict {
   readonly accepted: ReadonlyMap<number, string>
   readonly failed: ReadonlyArray<FailedSegment>
 }

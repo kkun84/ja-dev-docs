@@ -181,7 +181,7 @@ const GithubFrontMatterSchema = Schema.Struct({
 })
 
 /** GitHub Docsの原文の、ナビゲーションに使うフロントマター。 */
-export interface GithubNavEntry {
+interface GithubNavEntry {
   /** 題名。`shortTitle`があればそれ。Liquidは展開していない。 */
   readonly title: string | undefined
   /** 下に並ぶページの、このページからの相対パス(`/learning-about-github`など)。 */

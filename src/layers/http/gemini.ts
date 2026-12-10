@@ -11,7 +11,7 @@ const MAX_ATTEMPTS = 4
 const BACKOFF_SECONDS = 30
 const MAX_DETAIL_LENGTH = 1000
 
-export interface GeminiOptions {
+interface GeminiOptions {
   readonly apiKey: string
   readonly fetch: Fetch
 }

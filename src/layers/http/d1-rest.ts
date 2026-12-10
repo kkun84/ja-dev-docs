@@ -24,7 +24,7 @@ const unavailable = (detail: string) => new QueueUnavailable({ detail })
 const failed = (path: string, errors: ReadonlyArray<{ readonly message: string }>) =>
   unavailable(`D1 ${path}: ${errors.map((error) => error.message).join("; ") || "unsuccessful"}`)
 
-export interface D1RestOptions {
+interface D1RestOptions {
   readonly fetch: Fetch
   readonly accountId: string
   /** D1の読み書きの権限を持つAPIトークン。 */

@@ -75,7 +75,7 @@ export const homePage = (usage: ReturnType<typeof usageOf>) =>
   })
 
 /** 一覧の1項目。 */
-export interface ListedPage {
+interface ListedPage {
   readonly id: string
   readonly title: string
 }

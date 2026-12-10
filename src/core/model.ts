@@ -26,7 +26,7 @@ const MODEL_LABELS: ReadonlyMap<string, string> = new Map([
 /** 読者に見せるモデルの名前。知らないモデルはIDのまま。 */
 export const modelLabel = (model: string): string => MODEL_LABELS.get(model) ?? model
 
-export interface ModelSpec {
+interface ModelSpec {
   readonly model: string
   /** 推論の量。指定が無ければモデルの既定。 */
   readonly level: string | undefined

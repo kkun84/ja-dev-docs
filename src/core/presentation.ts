@@ -129,7 +129,7 @@ export const promptAgent = (language: string): string | undefined => {
 }
 
 /** VS Codeの版。安定版とInsiders。 */
-export type Edition = "stable" | "insiders"
+type Edition = "stable" | "insiders"
 
 const SCHEMES: Readonly<Record<Edition, string>> = { stable: "vscode", insiders: "vscode-insiders" }
 

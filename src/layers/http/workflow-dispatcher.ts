@@ -4,7 +4,7 @@ import type { Fetch } from "./fetch.ts"
 
 const MAX_BODY = 300
 
-export interface WorkflowOptions {
+interface WorkflowOptions {
   readonly fetch: Fetch
   /** `owner/name`。 */
   readonly repo: string

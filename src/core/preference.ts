@@ -49,7 +49,7 @@ export const ALL_TOOLS: ReadonlyArray<Choice> = [
 export type Scope = "platform" | "tool"
 
 /** 本文の要素が、どの切り替えのどの値のときに見えるか。 */
-export interface Toggle {
+interface Toggle {
   readonly scope: Scope
   readonly value: string
 }
@@ -110,7 +110,7 @@ export const osOfUserAgent = (userAgent: string): string => {
 }
 
 /** 読者の側から読んだ値。無いものは`undefined`。 */
-export interface Signals {
+interface Signals {
   /** URLのクエリの値。 */
   readonly query: string | undefined
   /** cookieの値。 */
@@ -190,7 +190,7 @@ export const keyOsOfUserAgent = (userAgent: string): KeyOs | undefined => {
 }
 
 /** 1つのコマンドの、OSごとのキー。割り当てが無いOSは空文字列。 */
-export interface Keys {
+interface Keys {
   readonly command: string
   readonly osx: string
   readonly win: string

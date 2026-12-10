@@ -71,12 +71,12 @@ export const test = base.extend<{ outbound: Array<Outbound> }, { secrets: Readon
     worker.outbound.length = 0
     await use(worker.outbound)
   },
-  // 本物のTurnstileの代わりに、読み込まれたらすぐトークンを渡す小さなスクリプトを返す。
+  // 本物のTurnstileの代わりに、描画するとすぐトークンを渡す小さなスクリプトを返す。
   page: async ({ page }, use) => {
-    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js", (route) =>
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", (route) =>
       route.fulfill({
         contentType: "text/javascript",
-        body: `window.turnstile = { reset() {} }; window.onTurnstile?.(${JSON.stringify(BROWSER_TOKEN)});`
+        body: `window.turnstile = { render(node, options) { options.callback(${JSON.stringify(BROWSER_TOKEN)}) }, reset() {} };`
       })
     )
     await use(page)

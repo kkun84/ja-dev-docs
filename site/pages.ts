@@ -3,7 +3,7 @@ import { Schema } from "effect"
 import { Head, type View } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
 import type { usageOf } from "../src/entrypoints/site/pages.ts"
-import { SITE_NAME, SiteFooter, SiteHeader } from "./chrome.ts"
+import { islandSlot, SITE_NAME, SiteFooter, SiteHeader } from "./chrome.ts"
 
 const simplePage = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
   h.div.class("page page-simple").children(SiteHeader(h), h.main.class("simple").attr("id", "main").children(children), SiteFooter(h))
@@ -94,4 +94,19 @@ export const listPage = (hosts: ReadonlyArray<{ readonly label: string; readonly
           h.ul.children(host.pages.map((page) => h.li.children(h.a.attr("href", `/${page.id}/`).children(page.title))))
         ])
       ])
+  })
+
+/**
+ * 訳がまだ無いページの画面。どのページでも同じものを1つだけ作り、Workerが返す。
+ * どのページかとTurnstileのサイトキーは、Workerが島の場所に属性で埋め、ブラウザの島が読む。
+ */
+export const requestPage = () =>
+  SitePage.make({
+    init: () => ({}),
+    update: ($) => $.model,
+    head: () => [
+      ...headOf(`まだ日本語訳がありません | ${SITE_NAME}(非公式)`, "このページの日本語訳は、まだありません。"),
+      HtmlHead.meta({ name: "robots", content: "noindex" })
+    ],
+    view: (h) => simplePage(h, [h.h1.children("まだ日本語訳がありません"), islandSlot(h, "request")])
   })

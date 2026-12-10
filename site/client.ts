@@ -1,9 +1,11 @@
 // ブラウザの入口。サーバーで描画した島(モデルの切り替え、検索)を、そのまま引き継いで動かす。
 // 本文は静的なHTMLのままにし、島だけにJavaScriptを使う。
 import { Effect, Layer, Option, Schema } from "effect"
-import { HtmlHydrate } from "effect/ui/html"
+import { BrowserHost, HtmlHydrate } from "effect/ui/html"
 import { ModelPreference, ModelSwitch } from "./islands/model-switch.ts"
+import { RequestPanel } from "./islands/request.ts"
 import { Search, SearchFailed, SiteIndex, type SearchHit } from "./islands/search.ts"
+import { browserRequestApi, browserTurnstile } from "./request-browser.ts"
 
 const MODEL_KEY = "model"
 
@@ -108,6 +110,14 @@ const browserSiteIndex = Layer.effect(
   })
 )
 
+const requestIsland = (slot: HTMLElement) => {
+  const page = slot.dataset["page"]
+  const siteKey = slot.dataset["siteKey"]
+  return page === undefined || siteKey === undefined
+    ? Layer.empty
+    : BrowserHost.mount(RequestPanel, { page, siteKey }, slot).pipe(Layer.provide(Layer.mergeAll(browserRequestApi, browserTurnstile)))
+}
+
 // サーバーが島の後ろに置いた、描画の状態。
 const RenderState = Schema.StructWithRest(
   Schema.Struct({
@@ -134,6 +144,9 @@ const hydrateIsland = (slot: HTMLElement) =>
         )
       case "search":
         return HtmlHydrate.hydrate(Search, {}, slot, state).pipe(Layer.provide(browserSiteIndex))
+      // 翻訳のリクエストは、どのページかをWorkerが埋めるので、サーバーでは描画せずブラウザで作る。
+      case "request":
+        return requestIsland(slot)
       default:
         return Layer.empty
     }

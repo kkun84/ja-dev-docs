@@ -4,10 +4,10 @@ import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { build } from "esbuild"
 import * as pagefind from "pagefind"
-import { articleOf, loadSite, pagesByHost, usageOf } from "../src/entrypoints/site/pages.ts"
+import { articleOf, loadSite, pagesByHost, REQUEST_PAGE_DIRECTORY, usageOf } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
 import { renderModelSwitch, renderSearch, type Island } from "../site/islands/server.ts"
-import { homePage, listPage } from "../site/pages.ts"
+import { homePage, listPage, requestPage } from "../site/pages.ts"
 
 // サイトを静的なHTMLに書き出す。画面はeffect/uiの部品をサーバーで描画し、
 // ブラウザで動かす島(モデルの切り替え、検索)だけを、描画の状態と一緒に埋め込んで引き継がせる。
@@ -75,6 +75,9 @@ const program = Effect.gen(function* () {
   }))
   const list = yield* HtmlServer.renderToHtml(listPage(hosts), {}, { static: true })
   yield* Effect.promise(() => write("list", documentOf(list, common)))
+  // 訳がまだ無いページの画面。Workerが読んで返す(src/core/request-page.ts)。
+  const request = yield* HtmlServer.renderToHtml(requestPage(), {}, { static: true })
+  yield* Effect.promise(() => write(REQUEST_PAGE_DIRECTORY, documentOf(request, common)))
   return site.pages.length
 })
 

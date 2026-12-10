@@ -8,6 +8,8 @@ import { bookmarklet, groupPages, hostLabel, hostOf, licenseOf, sourceFileUrl, t
 import { loadTranslations } from "../../services/site.ts"
 import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
+
+export { REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
 import { renderMarkdown, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */

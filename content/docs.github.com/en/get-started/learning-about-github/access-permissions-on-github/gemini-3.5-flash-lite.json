@@ -2,8 +2,8 @@
   "url": "https://docs.github.com/en/get-started/learning-about-github/access-permissions-on-github",
   "repo": "github/docs",
   "file": "content/get-started/learning-about-github/access-permissions-on-github.md",
-  "commit": "84bdf4c88dcbd2402b0a2b3ab537c5a104e23a6a",
-  "translatedAt": "2026-11-16T18:03:02.716Z",
+  "commit": "bc97e848657f7607d5870cdf0d99064c80452a01",
+  "translatedAt": "2026-12-10T15:37:31.317Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -29,7 +29,7 @@
       "sent": 18,
       "failed": [],
       "finishReason": "STOP",
-      "seconds": 37.69
+      "seconds": 3.558
     }
   ]
 }

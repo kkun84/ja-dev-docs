@@ -2,6 +2,7 @@
 //
 // hkはflake.nixの開発環境から入る。URLの版をnixpkgsのhkの版と揃えると、hkが自分に同梱した
 // パッケージを使うので、ネットワークに出ない。nixpkgsを更新してhkの版が変わったら、ここも直す。
+// 食い違いはpnpm check-envが検出する。
 amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
 
 // content/は翻訳のジョブが書く訳文、test/fixtures/は原文の写しなので、整えない。

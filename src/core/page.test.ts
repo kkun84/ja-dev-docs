@@ -109,7 +109,8 @@ describe.each(fixtures)("%s", (name) => {
 
     expect(result.untranslated).toStrictEqual([])
     expect(shape(result.markdown)).toStrictEqual(shape(expected))
-  })
+    // 大きな原文を2度組み立てるので、カバレッジを取りながら並べて動かすと既定の5秒を超えることがある。
+  }, 30_000)
 })
 
 describe("モデルの出力を信用しない", () => {

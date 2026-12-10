@@ -1,8 +1,6 @@
 import { Effect, Option } from "effect"
-import { keybindingFile, keybindingTable } from "../core/keybinding.ts"
 import { expandLiquid, featureEnabled, frontMatterTitle, isSatisfied, type LiquidData, type LiquidNeeds } from "../core/liquid.ts"
 import { splitFrontMatter } from "../core/page.ts"
-import type { Keybinding } from "../core/segment.ts"
 import { pageId, type PageRef, type Source } from "../core/source.ts"
 import { variableFile, variableFilePath, variablePaths, variableResolver } from "../core/variables.ts"
 import { SourceNotFound } from "./errors.ts"
@@ -85,12 +83,4 @@ export const loadVariables = Effect.fn("loadVariables")(function* (text: string,
     files.set(file, Option.getOrUndefined(yield* repository.read(source.repo, revision, variableFilePath(file))))
   }
   return variableResolver(files)
-})
-
-/** VS Codeの`kb(コマンド)`を、既定のキー割り当てに変える関数を作る。 */
-export const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: Source, revision: string) {
-  const repository = yield* SourceRepository
-  const read = (os: "win" | "osx") => repository.read(source.repo, revision, keybindingFile(os)).pipe(Effect.map(Option.getOrUndefined))
-  const table: (command: string) => Keybinding | undefined = keybindingTable(yield* read("win"), yield* read("osx"))
-  return table
 })

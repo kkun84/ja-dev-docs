@@ -144,18 +144,31 @@ const bodyWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): st
  */
 const structureBreakers = (plan: PagePlan, candidates: ReadonlyMap<number, string>): ReadonlySet<number> => {
   const original = skeletonOf(bodyWith(plan, new Map()))
-  if (sameSkeleton(original, skeletonOf(bodyWith(plan, candidates)))) {
-    return new Set()
-  }
   const kept = new Map<number, string>()
   const breakers = new Set<number>()
-  for (const [id, text] of candidates) {
-    kept.set(id, text)
-    if (!sameSkeleton(original, skeletonOf(bodyWith(plan, kept)))) {
-      kept.delete(id)
-      breakers.add(id)
+  const keeps = (entries: ReadonlyArray<readonly [number, string]>): boolean =>
+    sameSkeleton(original, skeletonOf(bodyWith(plan, new Map([...kept, ...entries]))))
+  // 構造を保つまとまりは丸ごと採り、崩すまとまりは半分に分けて調べる。1つずつ調べると、大きなページで解析の回数が訳の数だけ増えるため。
+  const settle = (entries: ReadonlyArray<readonly [number, string]>): void => {
+    if (entries.length === 0) {
+      return
     }
+    if (keeps(entries)) {
+      for (const [id, text] of entries) {
+        kept.set(id, text)
+      }
+      return
+    }
+    const [single] = entries
+    if (entries.length === 1 && single !== undefined) {
+      breakers.add(single[0])
+      return
+    }
+    const middle = Math.ceil(entries.length / 2)
+    settle(entries.slice(0, middle))
+    settle(entries.slice(middle))
   }
+  settle([...candidates])
   return breakers
 }
 

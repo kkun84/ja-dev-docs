@@ -8,6 +8,7 @@ import type { Heading, Html, Nodes, TableCell } from "mdast"
 import { toString } from "mdast-util-to-string"
 import { HTML_TAG, parseMarkdown } from "./markdown.ts"
 import type { Masker } from "./mask.ts"
+import { maskFixedTerms } from "./terms.ts"
 import { capture, mapLinesOutsideFences } from "./text.ts"
 
 export type SegmentKind = "paragraph" | "heading" | "cell" | "html" | "front"
@@ -16,6 +17,8 @@ export type SegmentKind = "paragraph" | "heading" | "cell" | "html" | "front"
 export interface Segment {
   readonly id: number
   readonly text: string
+  /** 前に訳したときに見つかった問題。訳し直すときにモデルに伝える */
+  readonly issues?: ReadonlyArray<string>
 }
 
 interface Range {
@@ -103,8 +106,7 @@ export const maskBlocks = (body: string, masker: Masker, options: MaskOptions): 
   return options.keybinding === undefined ? withoutFeatures : maskKeybindings(withoutFeatures, masker, options.keybinding)
 }
 
-/** 断片の中で、モデルに書き換えさせたくない行内の部分を目印にする。行内コード、リンク先、URL。 */
-export const maskInline = (text: string, masker: Masker): string =>
+const maskUrlsAndCode = (text: string, masker: Masker): string =>
   text
     .replaceAll(/(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)/g, (code) => masker.put("code", code))
     .replaceAll(
@@ -113,6 +115,10 @@ export const maskInline = (text: string, masker: Masker): string =>
     )
     .replaceAll(/<(?:https?|mailto):[^>\s]+>/g, (autolink) => masker.put("url", autolink))
     .replaceAll(/(?<![\w(⟦/"'=])https?:\/\/[^\s<>()\]`]+[^\s<>()\]`.,;:!?'"]/g, (url) => masker.put("bareurl", url))
+
+/** 断片の中で、モデルに書き換えさせたくない行内の部分を目印にする。行内コード、リンク先、URL、英語のまま残す名前。 */
+export const maskInline = (text: string, masker: Masker): string =>
+  maskFixedTerms(maskUrlsAndCode(text, masker), (term) => masker.put("term", term))
 
 /** 訳す文字(英字)があるか。目印とHTMLタグだけの文は訳さない。 */
 export const hasText = (text: string): boolean => /[A-Za-z]/.test(text.replaceAll(/⟦[^⟧]*⟧/g, "").replace(HTML_TAG, ""))

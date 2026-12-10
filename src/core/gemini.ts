@@ -6,24 +6,34 @@
  */
 import { Option, Schema } from "effect"
 import { parseSpec } from "./model.ts"
+import type { Guide } from "./guide.ts"
 import type { Segment } from "./segment.ts"
 
 export const INSTRUCTIONS = `\
-You translate English software documentation into Japanese.
+You translate English software documentation into Japanese for developers.
 
 The input is a JSON object with "segments", an ordered list of text fragments from one Markdown page. Read them all as one document for context, and translate each fragment.
 
 Return a JSON object with "translations": one entry per input segment, in the same order, with the same "id".
 
+The input may also have:
+- "document": which documentation page the segments come from.
+- "glossary": terms that appear in these segments, with the Japanese form to use ("ja") and notes. Use the glossary form every time the term appears. When "ja" is the English term itself, keep it in English.
+- "placeholders": maps each placeholder ID to the content it stands for. Use it only to understand the sentence, for example to choose the right Japanese particle. Never copy those values into the output; write the placeholder instead.
+- "issues" on a segment: problems found in an earlier translation of that segment. Avoid them this time. "placeholder" means a placeholder was dropped, repeated, changed, or replaced by its content. "number:N" means the number N is missing. "style" means a sentence used the plain form (だ・である) or addressed the reader as あなた. "length" means part of the content was dropped or added. "untranslated" means the text was left in English. "html tag", "block structure", "table pipe", "new link", "newline", and "page structure" mean the Markdown or HTML syntax was changed.
+
 Each fragment may contain:
 - Placeholders of the form ⟦K7QM⟧. They stand for code, URLs, product names, and template tags. Copy each one exactly, as many times as it appears in that fragment. The four characters are an arbitrary ID with no meaning.
-- When the input has "placeholders", it maps each placeholder ID to the content it stands for. Use it only to understand the sentence, for example to choose the right Japanese particle. Never copy those values into the output; write the placeholder instead.
-- Markdown inline syntax: **bold**, _italic_, [link text](⟦K7QM⟧), and inline HTML tags. Keep the syntax and translate the text inside it, including link text that is the title of another page. Keep the HTML tags unchanged. Keep links, bold, italic, and HTML tags in the same order as in the source, even when Japanese word order would put them the other way; rephrase the sentence instead.
+- Markdown inline syntax: **bold**, _italic_, [link text](⟦K7QM⟧), and inline HTML tags. Keep the syntax and translate the text inside it, including link text that is the title of another page. Keep the HTML tags unchanged. Keep links, bold, italic, and HTML tags in the same order as in the source, even when Japanese word order would put them the other way; rephrase the sentence instead. Do not add bold, italics, brackets, or quotes that the source does not have.
 
 Style:
-- Use polite form (です・ます調). For steps, end sentences with 〜します. Use 〜してください only for warnings or required actions.
-- Keep product names, feature names, and UI labels in English as they appear in the source.
-- Keep the words "pull request" and "issue" in English.
+- Use polite form (です・ます調) for every sentence. For steps, end sentences with 〜します. Use 〜してください only for warnings or required actions. Headings and table cells may end with a noun.
+- Do not address the reader as あなた; omit the subject instead. Write 〜できます, not 〜することができます.
+- Keep product names, feature names, and UI labels (window, view, menu, button, and command names) in English as they appear in the source. Do not add a Japanese gloss next to them.
+- Keep acronyms (API, CLI, MCP, PAT) in English. When the source expands an acronym, expand it at the same place.
+- Do not put spaces between Japanese and English words or numbers. Write numbers with half-width digits, and keep every number from the source.
+- Write katakana words with the final long vowel (サーバー, ユーザー, フォルダー, エディター), and without spaces inside katakana compounds.
+- Translate the whole meaning of each fragment. Do not summarize, omit, or add content.
 - A fragment that is only a name or a code-like term may stay as it is.
 `
 
@@ -53,10 +63,31 @@ interface GeminiRequest {
   readonly body: string
 }
 
+const NO_GUIDE: Guide = { document: "", terms: [] }
+
+/** モデルに渡すJSON。空の項目は入れない */
+export const modelInput = (
+  segments: ReadonlyArray<Segment>,
+  legend: Readonly<Record<string, string>>,
+  guide: Guide = NO_GUIDE
+): unknown => ({
+  ...(guide.document === "" ? {} : { document: guide.document }),
+  ...(guide.terms.length === 0
+    ? {}
+    : { glossary: guide.terms.map(({ en, ja, note }) => (note === undefined ? { en, ja } : { en, ja, note })) }),
+  ...(Object.keys(legend).length === 0 ? {} : { placeholders: legend }),
+  segments: segments.map(({ id, text, issues }) => (issues === undefined || issues.length === 0 ? { id, text } : { id, text, issues }))
+})
+
 /** 断片と対応表から、Geminiへの要求を組み立てる。 */
-export const geminiRequest = (spec: string, segments: ReadonlyArray<Segment>, legend: Readonly<Record<string, string>>): GeminiRequest => {
+export const geminiRequest = (
+  spec: string,
+  segments: ReadonlyArray<Segment>,
+  legend: Readonly<Record<string, string>>,
+  guide: Guide = NO_GUIDE
+): GeminiRequest => {
   const { model, level } = parseSpec(spec)
-  const input = Object.keys(legend).length === 0 ? { segments } : { placeholders: legend, segments }
+  const input = modelInput(segments, legend, guide)
   return {
     url: `${ENDPOINT}/${model}:generateContent`,
     body: JSON.stringify({

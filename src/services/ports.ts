@@ -1,6 +1,7 @@
 import { Context } from "effect"
 import type { Effect, Option } from "effect"
 import type { ModelOutput } from "../core/gemini.ts"
+import type { Guide } from "../core/guide.ts"
 import type { Outcome, RequestStatus } from "../core/queue.ts"
 import type { Segment } from "../core/segment.ts"
 import type {
@@ -35,14 +36,15 @@ export class SourceSite extends Context.Service<
   }
 >()("ja-dev-docs/SourceSite") {}
 
-/** 翻訳モデル。断片と、目印の対応表を渡して、断片ごとの訳を受け取る。 */
+/** 翻訳モデル。断片と、目印の対応表と、訳し方の手がかりを渡して、断片ごとの訳を受け取る。 */
 export class Translator extends Context.Service<
   Translator,
   {
     readonly translate: (
       spec: string,
       segments: ReadonlyArray<Segment>,
-      legend: Readonly<Record<string, string>>
+      legend: Readonly<Record<string, string>>,
+      guide: Guide
     ) => Effect.Effect<ModelOutput, QuotaExceeded | ModelRequestFailed>
   }
 >()("ja-dev-docs/Translator") {}

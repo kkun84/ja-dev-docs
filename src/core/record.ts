@@ -10,6 +10,8 @@ const StepLogSchema = Schema.Struct({
   spec: Schema.String,
   sent: Schema.Finite,
   failed: Schema.Array(Schema.Struct({ id: Schema.Finite, errors: Schema.Array(Schema.String) })),
+  /** 構造の検査は通ったが、中身の検査(用語、数値、文体、長さ)に問題があった断片とその問題 */
+  flagged: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.Finite, errors: Schema.Array(Schema.String) }))),
   finishReason: Schema.optional(Schema.String),
   seconds: Schema.Finite,
   /** モデルを呼べなかった理由。`quota`か、`request: HTTP 500`の形。 */
@@ -35,6 +37,8 @@ const TranslationRecordSchema = Schema.Struct({
   segmentsByModel: Schema.Record(Schema.String, Schema.Finite),
   /** 訳せずに原文のまま残した断片の番号。 */
   untranslated: Schema.Array(Schema.Finite),
+  /** 中身の検査の問題が最後まで直らないまま採った断片とその問題 */
+  flagged: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.Finite, errors: Schema.Array(Schema.String) }))),
   /** 原文の見出し。訳文の見出しのIDを、原文と同じにするために使う。 */
   headings: Schema.Array(Schema.String),
   unresolvedLiquid: Schema.optional(Schema.Array(Schema.String)),
@@ -60,6 +64,7 @@ export const encodeRecord = (record: TranslationRecord): string => {
     segments,
     segmentsByModel,
     untranslated,
+    flagged,
     headings,
     unresolvedLiquid,
     steps
@@ -75,6 +80,7 @@ export const encodeRecord = (record: TranslationRecord): string => {
     segments,
     segmentsByModel,
     untranslated,
+    flagged,
     headings,
     unresolvedLiquid,
     steps

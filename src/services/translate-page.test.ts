@@ -364,3 +364,88 @@ describe("translatePage: 訳し直し", () => {
     })
   )
 })
+
+describe("translatePage: 訳の品質", () => {
+  const url = "code.visualstudio.com/docs/a"
+  const path = "code.visualstudio.com/docs/a"
+
+  it.effect("同じ文の断片は1つだけモデルに渡し、その訳を残りの断片に写す", () =>
+    Effect.gen(function* () {
+      const files = { [`${VSCODE}:docs/a.md`]: "# Title\n\nRun `a` now.\n\n- Run `a` now.\n- Other text.\n" }
+      const { record } = yield* run(url, { files }, ["a"])
+
+      expect(record.calls.map((call) => call.ids)).toStrictEqual([[1, 2, 4]])
+      expect(record.written.get(`${path}/a`)?.markdown).toBe("# 訳Title\n\n訳Run `a` now.\n\n- 訳Run `a` now.\n- 訳Other text.\n")
+    })
+  )
+
+  it.effect("ページの題名と、渡す断片に出てくる用語をモデルに渡す", () =>
+    Effect.gen(function* () {
+      const files = { [`${VSCODE}:docs/a.md`]: "---\nTitle: x\n---\n# Basic editing\n\nOpen the workspace.\n" }
+      const { record } = yield* run(url, { files }, ["a"])
+
+      expect(record.calls[0]?.guide.document).toBe("Visual Studio Code documentation: Basic editing")
+      expect(record.calls[0]?.guide.terms.map((term) => term.en)).toStrictEqual(["workspace"])
+    })
+  )
+
+  it.effect("訳の決まった誤りを直してから検査する", () =>
+    Effect.gen(function* () {
+      const files = { [`${VSCODE}:docs/a.md`]: "Open the repository on the server.\n" }
+      const { record } = yield* run(url, { files, translate: constant("サーバでレポジトリを開くことができます。") }, ["a"])
+
+      expect(record.written.get(`${path}/a`)?.markdown).toBe("サーバーでリポジトリを開くことができます。\n")
+    })
+  )
+
+  it.effect("英語のまま残す名前は目印にしてモデルに渡し、原文の字面で戻す", () =>
+    Effect.gen(function* () {
+      const files = { [`${VSCODE}:docs/a.md`]: "Open the Command Palette.\n" }
+      const translate = (_spec: string, segments: ReadonlyArray<Segment>): Effect.Effect<ModelOutput> =>
+        Effect.succeed({
+          translations: new Map(segments.map((segment) => [segment.id, segment.text.replace(/^Open the (⟦\w+⟧)\.$/, "$1を開きます。")])),
+          finishReason: "STOP"
+        })
+      const { record } = yield* run(url, { files, translate }, ["a"])
+
+      expect(Object.values(record.calls[0]?.legend ?? {})).toStrictEqual(["Command Palette"])
+      expect(record.written.get(`${path}/a`)?.markdown).toBe("Command Paletteを開きます。\n")
+    })
+  )
+
+  it.effect("中身の問題がある訳は、問題を伝えて次のモデルで訳し直し、最後まで直らなければ問題の少ない訳を採って記録に残す", () =>
+    Effect.gen(function* () {
+      const files = { [`${VSCODE}:docs/a.md`]: "Wait 30 seconds and 5 minutes.\n\nSave the file.\n" }
+      const replies: Readonly<Record<string, ReadonlyArray<string>>> = {
+        a: ["待ちます。", "保存します。"],
+        b: ["5分待ちます。"],
+        c: ["これは待つものである。"]
+      }
+      const translate = (spec: string, segments: ReadonlyArray<Segment>): Effect.Effect<ModelOutput> =>
+        Effect.succeed({
+          translations: new Map(segments.map((segment, index) => [segment.id, replies[spec]?.[index] ?? ""])),
+          finishReason: "STOP"
+        })
+      const { exit, record } = yield* run(url, { files, translate }, ["a", "b", "c"])
+      const written = record.written.get(`${path}/a`)
+
+      expect(Exit.isSuccess(exit)).toBe(true)
+      expect(record.calls.map((call) => [call.spec, call.ids, call.issues])).toStrictEqual([
+        ["a", [1, 2], {}],
+        ["b", [1], { 1: ["number:30", "number:5"] }],
+        ["c", [1], { 1: ["number:30"] }]
+      ])
+      expect(written?.markdown).toBe("5分待ちます。\n\n保存します。\n")
+      expect(yield* decodeRecord(written?.record ?? "")).toMatchObject({
+        segmentsByModel: { a: 1, b: 1 },
+        untranslated: [],
+        flagged: [{ id: 1, errors: ["number:30"] }],
+        steps: [
+          { spec: "a", flagged: [{ id: 1, errors: ["number:30", "number:5"] }] },
+          { spec: "b", flagged: [{ id: 1, errors: ["number:30"] }] },
+          { spec: "c", flagged: [{ id: 1, errors: ["number:30", "number:5", "style"] }] }
+        ]
+      })
+    })
+  )
+})

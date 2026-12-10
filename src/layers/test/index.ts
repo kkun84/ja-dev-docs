@@ -1,5 +1,6 @@
 import { Context, Effect, Layer, Option, Ref } from "effect"
 import type { ModelOutput } from "../../core/gemini.ts"
+import type { Guide } from "../../core/guide.ts"
 import type { Segment } from "../../core/segment.ts"
 import {
   BotCheckNotConfigured,
@@ -30,7 +31,8 @@ import { memoryD1Client } from "./sqlite.ts"
 type Translate = (
   spec: string,
   segments: ReadonlyArray<Segment>,
-  legend: Readonly<Record<string, string>>
+  legend: Readonly<Record<string, string>>,
+  guide: Guide
 ) => Effect.Effect<ModelOutput, QuotaExceeded | ModelRequestFailed>
 
 /** 断片の文頭に「訳」を付けるだけの偽の翻訳。目印やHTMLタグは保つ。HTMLの行では、先頭のタグの後ろに付ける。 */
@@ -78,6 +80,9 @@ interface TestRecord {
     readonly spec: string
     readonly ids: ReadonlyArray<number>
     readonly legend: Readonly<Record<string, string>>
+    readonly guide: Guide
+    /** 断片ごとの、前の訳で見つかった問題。問題が無い断片は入れない */
+    readonly issues: Readonly<Record<number, ReadonlyArray<string>>>
   }>
   /** 原文のリポジトリから読もうとしたファイル。 */
   readonly reads: ReadonlyArray<string>
@@ -131,11 +136,22 @@ const sourceLayer = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
 const modelLayers = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
   Layer.mergeAll(
     Layer.succeed(Translator, {
-      translate: (spec, segments, legend) =>
+      translate: (spec, segments, legend, guide) =>
         Ref.update(record, (current) => ({
           ...current,
-          calls: [...current.calls, { spec, ids: segments.map((segment) => segment.id), legend }]
-        })).pipe(Effect.andThen(options.translate?.(spec, segments, legend) ?? Effect.succeed(fakeTranslation(segments))))
+          calls: [
+            ...current.calls,
+            {
+              spec,
+              ids: segments.map((segment) => segment.id),
+              legend,
+              guide,
+              issues: Object.fromEntries(
+                segments.flatMap((segment) => (segment.issues === undefined ? [] : [[segment.id, segment.issues]]))
+              )
+            }
+          ]
+        })).pipe(Effect.andThen(options.translate?.(spec, segments, legend, guide) ?? Effect.succeed(fakeTranslation(segments))))
     }),
     Layer.unwrap(
       Ref.make<Readonly<Record<string, number>>>(options.budget ?? {}).pipe(

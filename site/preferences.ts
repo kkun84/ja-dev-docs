@@ -113,10 +113,35 @@ const filter = (input: HTMLInputElement): void => {
       details.open = true
     }
   }
+  report(target, words.length > 0, shown)
+}
+
+/** 絞り込んだ結果を伝える。合うものが無ければ見える文で、件数は読み上げの欄で。絞っていないときは何も言わない。 */
+const report = (target: string, filtering: boolean, shown: number): void => {
   const empty = document.querySelector<HTMLElement>(`[data-filter-empty="${CSS.escape(target)}"]`)
   if (empty !== null) {
     empty.hidden = shown > 0
   }
+  const status = document.querySelector(`[data-filter-status="${CSS.escape(target)}"]`)
+  if (status !== null) {
+    status.textContent = filtering ? (shown === 0 ? "合うものはありません。" : `${shown}件あります。`) : ""
+  }
+}
+
+/**
+ * 窓を開いたら、フォーカスを窓の中へ移す。選んでいる見た目があればそれに、無ければ最初の押せる物に。
+ * 探す窓は、入力欄のautofocusで移る。閉じると、ブラウザが開いたボタンへフォーカスを戻す。
+ */
+const focusInto = (event: Event): void => {
+  const pop = event.target
+  if (!(event instanceof ToggleEvent) || event.newState !== "open" || !(pop instanceof HTMLElement) || !pop.classList.contains("pop")) {
+    return
+  }
+  if (pop.contains(document.activeElement)) {
+    return
+  }
+  const first = pop.querySelector<HTMLElement>('[autofocus], [aria-pressed="true"], a[href], button, input, select')
+  first?.focus()
 }
 
 /** 帯の設定と、一覧の絞り込みを動かす。 */
@@ -139,6 +164,8 @@ export const startPreferences = (): void => {
       filter(event.target)
     }
   })
+  // toggleは泡立たないので、捕獲で受ける。
+  document.addEventListener("toggle", focusInto, true)
   reducedMotion.addEventListener("change", sync)
   darkScheme.addEventListener("change", sync)
 }

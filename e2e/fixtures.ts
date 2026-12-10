@@ -86,7 +86,13 @@ export const test = base.extend<{ outbound: Array<Outbound> }, { secrets: Readon
 
 export { expect } from "@playwright/test"
 
-/** ページにあるWCAG 2.1 AAの違反。違反の種類と、違反した要素。 */
+// 違反の種類と、違反した要素の場所。
+const describe = (id: string, nodes: ReadonlyArray<{ readonly target: ReadonlyArray<unknown> }>) => ({
+  id,
+  targets: nodes.map((node) => node.target.join(" "))
+})
+
+/** ページにあるWCAG 2.2 AAの違反。違反の種類と、違反した要素。 */
 export const axeViolations = async (page: Page) => {
   // 現れる途中の要素は薄く、色の対比を測れない。回り続けるもの以外の動きが終わるのを待つ。
   await page.evaluate(() =>
@@ -97,6 +103,23 @@ export const axeViolations = async (page: Page) => {
         .map((animation) => animation.finished.catch(() => null))
     )
   )
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
-  return violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(" ")) }))
+  const wcag = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()
+  // このサイト独自の部分(穴の外)には、ベストプラクティスも求める。穴の中は、原文のサイトの作りを写したもの。
+  const own = await new AxeBuilder({ page }).exclude(".well").withTags(["best-practice"]).analyze()
+  // 独自の部分で色の対比を測れなかった文字は、違反と同じに扱う。測れない地の上に文字を置かない。
+  const unmeasured = (await new AxeBuilder({ page }).exclude(".well").withRules(["color-contrast"]).analyze()).incomplete
+  return [
+    ...[...wcag.violations, ...own.violations].map((result) => describe(result.id, result.nodes)),
+    ...unmeasured.map((result) => describe(`${result.id}(判定できない)`, result.nodes))
+  ]
 }
+
+/** 見た目と配色を、ページを開く前に端末の設定として書いておく。 */
+export const useSkin = (page: Page, skin: string, theme: "light" | "dark") =>
+  page.addInitScript(
+    ([s, t]) => {
+      localStorage.setItem("skin", s)
+      localStorage.setItem("theme", t)
+    },
+    [skin, theme] as const
+  )

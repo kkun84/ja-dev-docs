@@ -66,6 +66,25 @@
   overflow: clip;
 }
 
+/* 本文へ飛ぶリンク。キーボードでフォーカスしたときだけ、帯の上に出る。 */
+.skip {
+  position: fixed;
+  z-index: 50;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--r);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  text-decoration: none;
+  translate: 0 -200%;
+}
+
+.skip:focus-visible {
+  translate: 0 0;
+}
+
 /* ---- 帯 ---- */
 
 .bar {
@@ -117,7 +136,7 @@
 }
 
 :root[data-skin="mat"] .seal {
-  background: none;
+  background: var(--fill);
   color: var(--accent);
   border: 2px solid var(--accent);
   rotate: -4deg;
@@ -139,7 +158,15 @@
   border: 2.5px solid var(--ink);
 }
 
+/* 帯の文字は、どれも不透明な板の上に置く。地の模様の上では、文字と地の色の差が場所ごとに変わるため。 */
 .bar-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.125rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--fill);
   color: var(--ink);
   font-weight: 700;
   font-size: 0.875rem;
@@ -155,11 +182,11 @@
   align-items: center;
   gap: 0.625rem;
   min-width: 0;
-  height: 2.125rem;
+  min-height: 2.125rem;
   padding: 0 0.625rem;
-  border: 0;
-  border-radius: min(var(--r), 0.625rem);
-  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--fill);
   text-align: start;
   transition: background-color 0.15s;
 }
@@ -219,7 +246,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  height: 2.125rem;
+  min-height: 2.125rem;
   min-width: 2.125rem;
   padding: 0 0.5625rem;
   border: 1px solid var(--line);
@@ -242,16 +269,6 @@
 .tool:active {
   scale: 0.94;
   transition-duration: calc(var(--k) * 0.08s);
-}
-
-.tool kbd {
-  padding: 0 0.3125rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  color: var(--soft);
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
 }
 
 .icon {
@@ -291,7 +308,8 @@
   height: calc(100% - 4px);
   border-radius: calc(min(var(--r), 0.875rem) - 2px);
   background: var(--knob);
-  box-shadow: 0 0 0 1px var(--line);
+  /* つまみの地は溝の地に近い見た目がある。縁を濃くして、どちらの側にあるかを3:1以上の差で見せる(WCAG 1.4.11)。 */
+  box-shadow: 0 0 0 1.5px var(--edge);
   transition: translate calc(var(--k) * 0.5s) var(--spring);
 }
 
@@ -334,6 +352,16 @@
 
   .bar {
     gap: 0.375rem;
+  }
+
+  /* サイトの名前は省かずに、入らなければ語の間(<wbr>)で2行に折る。 */
+  .bar-name {
+    padding: 0.125rem 0.625rem;
+    white-space: normal;
+    word-break: keep-all;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    text-overflow: clip;
   }
 
   .label {
@@ -398,6 +426,8 @@
 /* 帯から開く窓。HTMLのpopoverで開き、開くときは帯から少し下りてくる。 */
 .pop {
   position: fixed;
+  /* 窓は最前面(top layer)に描かれ、z-indexは見た目に効かない。重なりをz-indexで読む検査のために、帯より上と書いておく。 */
+  z-index: 40;
   inset: calc(var(--bar) - 0.125rem) calc(var(--bezel) + 0.25rem) auto auto;
   width: min(22rem, calc(100vw - 2 * var(--bezel) - 0.5rem));
   max-height: calc(100dvh - var(--bar) - 2rem);
@@ -409,7 +439,6 @@
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow);
-  backdrop-filter: var(--blur);
   font-size: 0.8125rem;
   line-height: 1.7;
   opacity: 0;
@@ -458,6 +487,12 @@
   inset: calc(var(--bar) - 0.125rem) auto auto calc(var(--bezel) + 0.25rem);
   width: min(26rem, calc(100vw - 2 * var(--bezel) - 0.5rem));
   transform-origin: 0 0;
+}
+
+.about-url {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 /* 探す窓は、画面の上の中ほどに開く。 */
@@ -509,7 +544,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  height: 2.25rem;
+  justify-content: center;
+  min-height: 2.25rem;
   padding: 0 0.875rem;
   border: 1px solid var(--line);
   border-radius: min(var(--r), 0.625rem);
@@ -643,6 +679,11 @@
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
+.settings-list {
+  width: 100%;
+  margin-top: 0.875rem;
+}
+
 .settings-rows {
   display: grid;
   gap: 0.625rem;
@@ -670,12 +711,12 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  height: 3.5rem;
+  min-height: 3.5rem;
   padding: 0 0.5rem 0 1.125rem;
   border-radius: min(var(--r), 1rem);
   background: var(--field);
   color: var(--field-ink);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--field-edge);
   transition: box-shadow 0.2s;
 }
 
@@ -707,8 +748,10 @@
   white-space: nowrap;
 }
 
+/* 幅は、残りの幅(flex)で決める。入力欄の生まれつきの幅のままだと、狭い画面で欄が画面からはみ出す。 */
 .lookup input {
   flex: 1;
+  width: 0;
   min-width: 0;
   height: 100%;
   border: 0;
@@ -718,8 +761,9 @@
   outline: 0;
 }
 
+/* 入力の例も文字なので、地との対比を4.5:1より上に保つ。 */
 .lookup input::placeholder {
-  color: color-mix(in oklch, var(--field-ink) 50%, transparent);
+  color: color-mix(in oklch, var(--field-ink) 66%, var(--field));
 }
 
 .lookup-go {
@@ -761,7 +805,6 @@
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow);
-  backdrop-filter: var(--blur);
   text-align: start;
   animation: drop-in calc(var(--k) * 0.3s) var(--out);
 }
@@ -830,7 +873,12 @@
   border-radius: 0;
   background: none;
   color: var(--ink);
-  box-shadow: inset 0 -1px 0 var(--rule);
+  box-shadow: inset 0 -1px 0 var(--edge);
+}
+
+/* 窓の中の欄は窓の地に描く。入力の例も、窓の地に合わせた薄い文字にする。 */
+.pop-search .lookup input::placeholder {
+  color: var(--soft);
 }
 
 .pop-search .lookup-results {
@@ -838,8 +886,21 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
-  backdrop-filter: none;
   animation: none;
+}
+
+.pop-hint {
+  margin: 0.625rem 0.25rem 0;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
+.pop-hint kbd {
+  padding: 0 0.3125rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
 }
 
 .pop-search .lookup-go {
@@ -1171,14 +1232,24 @@
 }
 
 /* 絞り込みの欄。 */
+.filter-block {
+  margin-bottom: 0.875rem;
+}
+
+.filter-name {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
 .filter {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  height: 2.5rem;
-  margin-bottom: 0.875rem;
+  min-height: 2.75rem;
   padding: 0 0.875rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: min(var(--r), 0.75rem);
   background: var(--fill);
   color: var(--soft);
@@ -1356,7 +1427,7 @@
 
 .fields {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25rem 0.75rem;
   margin: 0 0 0.5rem;
 }
@@ -1371,6 +1442,12 @@
 
 .fields dd {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* URLは、狭い画面ではどこででも折る。 */
+.fields code {
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
@@ -1481,6 +1558,16 @@
   height: 0.5rem;
   border-radius: 50%;
   background: var(--rule);
+}
+
+.stage-state {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.stage-done > .stage-lamp {
+  background: var(--ink);
 }
 
 [aria-current] > .stage-lamp {
@@ -1635,5 +1722,72 @@
   .sheet {
     margin: 0;
     border-radius: 0;
+  }
+}
+
+/*
+ * 強制カラー(Windowsのハイコントラストなど)。影と背景の色は消えるので、形は線で、状態は系の色で示す。
+ * 見た目の色見本は、色そのものが中身なので、色を残す。
+ */
+@media (forced-colors: active) {
+  .rim,
+  .thumb {
+    outline: 1px solid CanvasText;
+  }
+
+  .pop,
+  .lookup-results,
+  .lookup-form,
+  .seal,
+  .skip {
+    border: 1px solid CanvasText;
+  }
+
+  /*
+   * 強調色の地に白い字で描いたボタンとリンクは、地が消えると形も消える。縁で形を見せる。
+   * 文字の色は、強制される色をここでも書く。書かないと、文字の塗り(-webkit-text-fill-color)が元の白のまま読まれ、
+   * 検査では地と同じ色の字に見える。
+   */
+  .lookup-go,
+  .bookmarklet,
+  .button-primary {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+
+  .seal,
+  .skip {
+    color: LinkText;
+  }
+
+  span.seal {
+    color: CanvasText;
+  }
+
+  .lamp,
+  .stage-lamp {
+    background: CanvasText;
+  }
+
+  .switch::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .switch[aria-checked="false"] .switch-side:first-child,
+  .switch[aria-checked="true"] .switch-side:last-child {
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .skin[aria-pressed="true"] .skin-preview {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .skin-preview,
+  .swatch,
+  .site-icon {
+    forced-color-adjust: none;
   }
 }

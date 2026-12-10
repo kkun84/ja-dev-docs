@@ -55,6 +55,8 @@ const About = <M>(h: Html.H<M>, article: Article) => [
   h.p.children(
     `${article.source}のページを機械翻訳した、非公式の日本語訳です。原文のサイトの運営者とは関係ありません。誤りがありうるので、正確な内容は原文を確認してください。`
   ),
+  // 狭い画面の帯では、原文のURLを途中で省く。全文はここで読める。
+  h.p.class("about-url").children(article.url),
   h.div
     .class("actions")
     .children(h.a.class("button button-primary").attr("href", article.url).children("原文(英語)を開く", icon(h, "external"))),

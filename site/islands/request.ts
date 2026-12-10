@@ -184,7 +184,16 @@ const RequestPanelNoDeps = Html.component({
               .key(name)
               .class(model.stage > index ? "stage stage-done" : model.stage === index ? "stage stage-current" : "stage")
               .attr("aria-current", model.stage === index ? "step" : undefined)
-              .children(h.span.class("stage-lamp").attr("aria-hidden", "true"), name)
+              .children(
+                h.span.class("stage-lamp").attr("aria-hidden", "true"),
+                name,
+                // 段の状態は、色だけでなく字でも示す。
+                model.stage > index
+                  ? h.span.class("stage-state").children("(済み)")
+                  : model.stage === index
+                    ? h.span.class("stage-state").children("(いまここ)")
+                    : null
+              )
           )
         ),
         h.div

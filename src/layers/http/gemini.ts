@@ -53,8 +53,8 @@ export const geminiTranslatorLayer = (options: GeminiOptions): Layer.Layer<Trans
     )
 
   return Layer.succeed(Translator, {
-    translate: (spec, segments, legend) => {
-      const { url, body } = geminiRequest(spec, segments, legend)
+    translate: (spec, segments, legend, guide) => {
+      const { url, body } = geminiRequest(spec, segments, legend, guide)
       return attempt(spec, url, body, 0)
     }
   })

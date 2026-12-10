@@ -118,9 +118,11 @@ describe("geminiTranslatorLayer", () => {
     candidates: [{ content: { parts: [{ text: JSON.stringify({ translations: [{ id: 1, text: "訳" }] }) }] }, finishReason: "STOP" }]
   })
   const translate = (fetch: Fetch) =>
-    passTime(Translator.use((translator) => translator.translate("gemini-3.5-flash-lite", [{ id: 1, text: "Text" }], {}))).pipe(
-      Effect.provide(geminiTranslatorLayer({ apiKey: "key", fetch }))
-    )
+    passTime(
+      Translator.use((translator) =>
+        translator.translate("gemini-3.5-flash-lite", [{ id: 1, text: "Text" }], {}, { document: "", terms: [] })
+      )
+    ).pipe(Effect.provide(geminiTranslatorLayer({ apiKey: "key", fetch })))
 
   it.effect("APIキーをヘッダーで送り、訳を返す", () =>
     Effect.gen(function* () {

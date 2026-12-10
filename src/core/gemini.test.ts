@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { classifyGeminiFailure, geminiRequest, INSTRUCTIONS, parseGeminiResponse } from "./gemini.ts"
+import { classifyGeminiFailure, geminiRequest, INSTRUCTIONS, modelInput, parseGeminiResponse } from "./gemini.ts"
 
 const reply = (text: string, extra: object = {}): string =>
   JSON.stringify({
@@ -27,6 +27,38 @@ describe("geminiRequest", () => {
     expect(JSON.parse(request.body)).toMatchObject({
       contents: [{ parts: [{ text: '{"placeholders":{"AAAA":"`code`"},"segments":[{"id":1,"text":"⟦AAAA⟧"}]}' }] }],
       generationConfig: { thinkingConfig: { thinkingLevel: "low" } }
+    })
+  })
+})
+
+describe("modelInput", () => {
+  it("文書の名前、用語、対応表、前の訳の問題を入れる", () => {
+    const input = modelInput(
+      [
+        { id: 1, text: "⟦AAAA⟧", issues: ["placeholder"] },
+        { id: 2, text: "Hi" }
+      ],
+      { AAAA: "`code`" },
+      {
+        document: "GitHub Docs: About",
+        terms: [
+          { en: "pull request", ja: "pull request", note: "Keep." },
+          { en: "workspace", ja: "ワークスペース" }
+        ]
+      }
+    )
+
+    expect(input).toStrictEqual({
+      document: "GitHub Docs: About",
+      glossary: [
+        { en: "pull request", ja: "pull request", note: "Keep." },
+        { en: "workspace", ja: "ワークスペース" }
+      ],
+      placeholders: { AAAA: "`code`" },
+      segments: [
+        { id: 1, text: "⟦AAAA⟧", issues: ["placeholder"] },
+        { id: 2, text: "Hi" }
+      ]
     })
   })
 })

@@ -42,7 +42,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)
 
   const plan = planPage(text, { seed: `${source.host}/${ref.path}/${translatedAt}`, variables, keybinding: siteData.keybinding })
-  const { done, usedModel, steps } = yield* translateSegments(plan, chain)
+  const { done, usedModel, steps, flagged } = yield* translateSegments(plan, chain, source.host)
   const untranslated = untranslatedIds(plan, done)
 
   const problem = unpublishable(steps, untranslated.length, plan.segments.length)
@@ -63,6 +63,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     segments: plan.segments.length,
     segmentsByModel: countByModel(usedModel),
     untranslated,
+    ...(flagged.length === 0 ? {} : { flagged }),
     headings: plan.body.headings,
     // GitHub Docsは展開で残したタグ、VS Codeは原文に残るタグ。
     unresolvedLiquid: unresolvedLiquid(text, variables, expanded?.unresolved),

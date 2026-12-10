@@ -12,9 +12,9 @@ import {
 } from "../core/record.ts"
 import { pageUrl, type PageRef } from "../core/source.ts"
 import { PageNotPublishable } from "./errors.ts"
-import { loadGlossary } from "./glossary.ts"
 import { TranslationStore } from "./ports.ts"
-import { expandGithubLiquid, fetchSource, loadKeybindings, loadVariables } from "./source.ts"
+import { loadSiteData } from "./site-data.ts"
+import { expandGithubLiquid, fetchSource, loadVariables } from "./source.ts"
 import { translateSegments } from "./translate-segments.ts"
 
 /** 1ページを訳した結果の要約。ログに出す。 */
@@ -38,10 +38,10 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
   const isGithub = source.host === "docs.github.com"
   const text = isGithub ? yield* expandGithubLiquid(fetched.text, source, fetched.revision) : fetched.text
   const variables = yield* loadVariables(text, source, fetched.revision)
-  const keybinding = source.host === "code.visualstudio.com" ? yield* loadKeybindings(source, fetched.revision) : undefined
+  const siteData = yield* loadSiteData(text, source, fetched.revision)
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)
 
-  const plan = planPage(text, { seed: `${source.host}/${ref.path}/${translatedAt}`, variables, keybinding })
+  const plan = planPage(text, { seed: `${source.host}/${ref.path}/${translatedAt}`, variables, keybinding: siteData.keybinding })
   const { done, usedModel, steps } = yield* translateSegments(plan, chain)
   const untranslated = untranslatedIds(plan, done)
 
@@ -67,7 +67,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     unresolvedLiquid: unresolvedLiquid(text),
     steps
   }
-  const markdown = renderPage(plan, done, { glossary: yield* loadGlossary(source.host), keybinding })
+  const markdown = renderPage(plan, done, siteData)
   yield* (yield* TranslationStore).write(translationPath(source.host, ref.path, model), markdown, encodeRecord(record))
 
   const summary: PageSummary = {

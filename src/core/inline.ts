@@ -2,8 +2,7 @@
  * 訳文の本文のうち、原文のサイトが独自の書き方で表示する部分を、原文のサイトと同じ見た目になるMarkdownに直す。
  * 訳文のファイルは書き換えず、表示するときだけ直す。
  */
-
-const FENCE = /^[ \t]*(?:>[ \t]?)*[ \t]*(`{3,}|~{3,})/
+import { escapeForMarkdownHtml, mapLinesOutsideFences } from "./text.ts"
 
 // 日本語の文字と、全角の句読点・括弧。
 const CJK = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。，．・：；！？「」『』（）【】〈〉《》〔〕`
@@ -15,8 +14,6 @@ const CJK_UNDERSCORE = new RegExp(
   "gu"
 )
 
-const escapeHtml = (text: string): string => text.replaceAll(/[&<>"']/g, (character) => `&#${character.codePointAt(0)};`)
-
 // コードスパンの外だけを直す。
 const outsideCodeSpans = (line: string, fix: (text: string) => string): string =>
   line
@@ -25,12 +22,16 @@ const outsideCodeSpans = (line: string, fix: (text: string) => string): string =
     .join("")
 
 const fixLine = (line: string): string => {
-  // VS Codeの`kbstyle(キー)`はキーの表記、`kb(コマンド)`を訳文で直した<kbd>もキーの表記として出す。
-  // `setting(名前)`は設定の名前をコードとして出す。
+  // VS Codeの`kbstyle(キー)`はキーの表記にする。原文のサイトと同じ<span class="keybinding">。
+  // 以前の訳文で`kb(コマンド)`を直した<kbd>は、行内コードの記号を外してキーの表記として出す。
+  // `setting(名前)`は設定の名前にする。設定を開くメニューは、サイトの島が付ける。
   const withKeys = line
-    .replaceAll(/`kbstyle\(([^)`]+)\)`/g, (_all, keys: string) => `<kbd>${escapeHtml(keys)}</kbd>`)
+    .replaceAll(/`kbstyle\(([^)`]+)\)`/g, (_all, keys: string) => `<span class="keybinding">${escapeForMarkdownHtml(keys)}</span>`)
     .replaceAll(/`(<kbd(?: title="[^"`]*")?>[^<`]*<\/kbd>)`/g, "$1")
-    .replaceAll(/`setting\(([\w.-]+)\)`/g, "`$1`")
+    .replaceAll(/`setting\(([\w.-]+)\)`/g, (_all, id: string) => {
+      const escaped = escapeForMarkdownHtml(id)
+      return `<span class="setting" data-setting-id="${escaped}"><code>${escaped}</code></span>`
+    })
   return outsideCodeSpans(withKeys, (text) =>
     text.replaceAll(CJK_UNDERSCORE, (_all, before?: string, inner?: string, before2?: string, inner2?: string) =>
       inner === undefined ? `${before2 ?? ""}*${inner2 ?? ""}*` : `${before ?? ""}*${inner}*`
@@ -39,17 +40,4 @@ const fixLine = (line: string): string => {
 }
 
 /** 訳文の本文を、原文のサイトと同じ見た目になるMarkdownに直す。コードブロックの中は変えない。 */
-export const displayInline = (markdown: string): string => {
-  let fence: string | undefined
-  return markdown
-    .split("\n")
-    .map((line) => {
-      const marker = FENCE.exec(line)?.[1]
-      if (marker !== undefined && (fence === undefined || marker.startsWith(fence))) {
-        fence = fence === undefined ? marker : undefined
-        return line
-      }
-      return fence === undefined ? fixLine(line) : line
-    })
-    .join("\n")
-}
+export const displayInline = (markdown: string): string => mapLinesOutsideFences(markdown, fixLine)

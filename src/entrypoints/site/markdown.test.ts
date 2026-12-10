@@ -15,20 +15,32 @@ const render = (markdown: string, originalHeadings: ReadonlyArray<string> = []) 
   renderMarkdown(markdown, { origin, originalHeadings, translated })
 
 describe("renderMarkdown", () => {
+  // VS Codeの原文のサイトと同じく、見出しのIDの前に_を付ける。
   it("見出しのIDを原文の見出しから作り、2段目の見出しを目次にする", async () => {
     const { tree, toc } = await render("## 準備\n\n### 細部\n\n## 準備\n", ["Set up", "Details", "Set up"])
 
     expect(toc).toStrictEqual([
-      { id: "set-up", text: "準備" },
-      { id: "set-up-1", text: "準備" }
+      { id: "_set-up", text: "準備" },
+      { id: "_set-up-1", text: "準備" }
     ])
-    expect(elements(tree).find((element) => element.tagName === "h3")?.properties.id).toBe("details")
+    expect(elements(tree).find((element) => element.tagName === "h3")?.properties.id).toBe("_details")
   })
 
   it("原文の見出しが足りなければ、訳した見出しからIDを作る", async () => {
     const { toc } = await render("## 準備\n", [])
 
-    expect(toc).toStrictEqual([{ id: "準備", text: "準備" }])
+    expect(toc).toStrictEqual([{ id: "_準備", text: "準備" }])
+  })
+
+  it("見出しへのリンクには_を付け、脚注へのリンクは描画したIDのまま残す", async () => {
+    const { tree } = await render("[保存](#hot-exit)と注[^1]\n\n[^1]: 補足\n")
+    const links = elements(tree)
+      .filter((element) => element.tagName === "a")
+      .map((element) => String(element.properties.href))
+
+    expect(links[0]).toBe("#_hot-exit")
+    expect(links.slice(1).every((href) => href.startsWith("#user-content-fn"))).toBe(true)
+    expect(links.length).toBeGreaterThan(2)
   })
 
   it("訳があるページへのリンクはこのサイトへ、画像は原文のサイトの配信元へ書き換える", async () => {

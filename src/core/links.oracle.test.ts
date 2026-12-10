@@ -4,7 +4,8 @@ import { rewriteLink, type LinkOrigin } from "./links.ts"
 import { sourceOf } from "./source.ts"
 
 // 「リンクの向き先」の法則を、小さなモデルと突き合わせる。訳があるページへのリンクだけがこのサイトに向き、
-// 訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。
+// 訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。このサイトへ向けるときは、クエリのplatformとtoolだけを残す。
+// VS Codeの原文がパスか#だけで書いた見出しへのリンクは、原文のサイトと同じく#の後ろに_を付ける。
 // 相対リンクの「原文のURL」は、原文のページを基準に解決した、原文のサイトの絶対URLを指す。
 //
 // モデルは本番のlinks.tsもsource.tsも使わない。生成する側で、どのサイトのどのページ(または画像)へのリンクかと、
@@ -14,7 +15,8 @@ import { sourceOf } from "./source.ts"
 
 const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
-const QUERY = "?view=all"
+// リンクに付くクエリ。表示する手順を選ぶplatformとtoolと、それ以外が混ざるもの。
+const QUERIES = ["?view=all", "?platform=mac", "?view=all&tool=cli&platform=linux", "?toolbar=1&tool=webui"] as const
 
 // VS Codeのページ。原文のリポジトリのファイルと、サイトでのパス。サイトのパスは原文のサイトのURLを見て書いた。
 interface VscodePage {
@@ -89,7 +91,8 @@ const linkOrigin = (origin: Origin): LinkOrigin =>
 // リンク先の種類。モデルはこれだけから期待するhrefを作る。
 // page: 原文のサイトのページ。pathはページとしてのサイトでのパス。writtenAsUrlは、原文のリンクが絶対URLで書かれていたか。
 // asset: 画像などの、配信される場所が決まっているもの。
-// asWritten: 外のサイト、ほかのスキーム、#だけのリンク。書かれたまま残る。
+// asWritten: 外のサイト、ほかのスキーム、GitHub Docsの#だけのリンク。書かれたまま残る。
+// vscodeFragment: VS Codeのページの、#だけのリンク。
 type Target =
   | {
       readonly kind: "page"
@@ -101,6 +104,7 @@ type Target =
     }
   | { readonly kind: "asset"; readonly served: string; readonly query: string; readonly hash: string }
   | { readonly kind: "asWritten" }
+  | { readonly kind: "vscodeFragment" }
 
 interface Link {
   readonly href: string
@@ -131,6 +135,21 @@ const ALL_IDS: ReadonlyArray<string> = [
 // 外のリンクは書かれたまま。
 const asWritten = (href: string): string => (href.startsWith("//") ? `https:${href}` : href)
 
+// VS Codeの原文のサイトの見出しのIDは、前に_が付く。空の#と、すでに_で始まるものはそのまま。
+const underscored = (hash: string): string => (hash === "" || hash === "#" || hash.startsWith("#_") ? hash : `#_${hash.slice(1)}`)
+
+// このサイトへ向けるときに残すクエリ。platformとtoolの組だけを、書かれた順に残す。
+const siteQuery = (query: string): string => {
+  const kept =
+    query === ""
+      ? []
+      : query
+          .slice(1)
+          .split("&")
+          .filter((pair) => pair.startsWith("platform=") || pair.startsWith("tool="))
+  return kept.length === 0 ? "" : `?${kept.join("&")}`
+}
+
 const expectedHref = (link: Link, translated: ReadonlySet<string>): string => {
   const target = link.target
   if (target.kind === "asset") {
@@ -139,11 +158,15 @@ const expectedHref = (link: Link, translated: ReadonlySet<string>): string => {
   if (target.kind === "asWritten") {
     return asWritten(link.href)
   }
-  const id = siteId(target.host, target.path)
-  if (translated.has(id)) {
-    return `/${id}${target.hash}`
+  if (target.kind === "vscodeFragment") {
+    return underscored(link.href)
   }
-  return target.writtenAsUrl ? asWritten(link.href) : `https://${id}${target.query}${target.hash}`
+  const id = siteId(target.host, target.path)
+  const hash = target.host === VSCODE && !target.writtenAsUrl ? underscored(target.hash) : target.hash
+  if (translated.has(id)) {
+    return `/${id}${siteQuery(target.query)}${hash}`
+  }
+  return target.writtenAsUrl ? asWritten(link.href) : `https://${id}${target.query}${hash}`
 }
 
 const model = (plan: Plan): ReadonlyArray<string> => {
@@ -205,12 +228,13 @@ const ORIGINS: ReadonlyArray<Origin> = [
 // リンクのhrefと、モデルが使うリンク先の種類に組み立てる。
 const KINDS = ["vscodePage", "githubPage", "asset", "outside"] as const
 const FORMS = ["url", "shortest", "dot", "detour", "root", "rootWithoutMd"] as const
-const HASHES = ["", "#usage", "#step-2_b"] as const
+const HASHES = ["", "#usage", "#step-2_b", "#_hot-exit"] as const
 const SCHEMES = ["https://", "http://", "HTTPS://", "//"] as const
 
 // リンク1つの選び方。itemは種類ごとの表の番号(表の長さで割った余りを使う)。
 // formは書き方で、urlは絶対URL、ほかはパス。パスで書けないリンク(ほかのサイトの原文のページ)はurlになる。
-// scheme、upperHost、slashは絶対URLの書き方の揺れ(スキーム、ホスト名の大文字、末尾の/)。queryはクエリを付けるか。
+// scheme、upperHost、slashは絶対URLの書き方の揺れ(スキーム、ホスト名の大文字、末尾の/)。queryはクエリを付けるか、
+// queryItemは付けるクエリの表の番号。
 // languageとversionはGitHub Docsのリンクの揺れで、絶対URLに/en/を書くかと、書く版。
 interface LinkSpec {
   readonly kind: (typeof KINDS)[number]
@@ -221,6 +245,7 @@ interface LinkSpec {
   readonly upperHost: boolean
   readonly slash: boolean
   readonly query: boolean
+  readonly queryItem: number
   readonly media: boolean
   readonly language: boolean
   readonly version: Version
@@ -241,7 +266,7 @@ const pick = <T>(table: ReadonlyArray<T>, index: number): T => {
   return item
 }
 
-const queryOf = (spec: LinkSpec): string => (spec.query ? QUERY : "")
+const queryOf = (spec: LinkSpec): string => (spec.query ? pick(QUERIES, spec.queryItem) : "")
 
 // 末尾の/は、パスが空のときは足さない(ホストの直後の/と重なるため)。
 const absoluteUrl = (spec: LinkSpec, host: string, path: string): string =>
@@ -325,7 +350,9 @@ const resolveLink = (origin: Origin, spec: LinkSpec): Link => {
   if (spec.kind === "asset") {
     return assetLink(origin, spec)
   }
-  return { href: pick(OUTSIDE, spec.item), media: spec.media, target: { kind: "asWritten" } }
+  const href = pick(OUTSIDE, spec.item)
+  const fragment = origin.site === "vscode" && href.startsWith("#")
+  return { href, media: spec.media, target: { kind: fragment ? "vscodeFragment" : "asWritten" } }
 }
 
 const resolve = (history: History): Plan => {
@@ -342,6 +369,7 @@ const linkSpec: fc.Arbitrary<LinkSpec> = fc.record({
   upperHost: fc.boolean(),
   slash: fc.boolean(),
   query: fc.boolean(),
+  queryItem: fc.nat({ max: QUERIES.length - 1 }),
   media: fc.boolean(),
   language: fc.boolean(),
   version: fc.constantFrom(...VERSIONS)
@@ -368,6 +396,7 @@ const DEFAULT_SPEC: Omit<LinkSpec, "kind" | "item"> = {
   upperHost: false,
   slash: false,
   query: false,
+  queryItem: 0,
   media: false,
   language: true,
   version: ""
@@ -406,24 +435,32 @@ oracleProperty({
       "for GitHub Docs, the en/ language is added when missing and free-pro-team@latest/ is removed, " +
       "and Enterprise versions are not translated, so links to them are links to pages without a translation. " +
       "A link to a code.visualstudio.com or docs.github.com page that has a translation, whether written as a path or as an absolute http(s) URL " +
-      "(any letter case in the scheme and host, with or without a trailing / or a query), becomes /<host>/<page path> followed by the link's fragment. " +
+      "(any letter case in the scheme and host, with or without a trailing / or a query), becomes /<host>/<page path> followed by " +
+      "the platform= and tool= parameters of the link's query in their written order (as ?a&b, nothing when there are none; other parameters are dropped) " +
+      "and the link's fragment. " +
       "A link to a page without a translation that is written as a path (relative to the source page, which is the repository file for VS Code " +
       "and the page URL for GitHub Docs, or from the root of the source repository or site) " +
       "becomes that page's absolute URL on the source site, https://<host>/<page path> followed by the link's query and fragment. " +
       "A link written as an absolute http(s) URL to a page without a translation or to another site stays as written, and a protocol-relative // link gets https:. " +
-      "A link that is only a fragment, an empty link, and a link with another scheme (mailto:, vscode:, command:) stay as written. " +
+      "A link that is only a fragment, an empty link, and a link with another scheme (mailto:, vscode:, command:) stay as written, " +
+      "except that on a VS Code page a link that is only a fragment gets _ after # as code.visualstudio.com heading IDs have it " +
+      "(a lone # and a fragment already starting with _ stay as written). " +
+      "Likewise a link from a VS Code page to a VS Code page written as a path gets _ after # in its fragment, whether it goes to this site or to the source site; " +
+      "a VS Code link written as an absolute URL keeps its fragment as written. " +
       "An image, video or other file of the VS Code docs resolves to where code.visualstudio.com serves it " +
       "(<dir>/images/<rest> at /assets/<dir>/<rest> with release-notes as updates, other files at their repository path), " +
       "and a GitHub Docs /assets/ path resolves to docs.github.com, both followed by the link's query and fragment.",
     authority:
       "The law 「リンクの向き先」 approved by the user on 2026-12-10 (訳があるページへのリンクだけがこのサイトに向き、訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。), " +
+      "with the changes approved by the user on 2026-12-10: keep ?platform= and ?tool= when pointing to this site, " +
+      "write Enterprise version links as links to the source site, and give VS Code heading links the _ that code.visualstudio.com uses; " +
       "docs/design.md (ページ内のリンク, URL) and src/core/links.ts rewriteLink",
     limits:
       "Pages are drawn from small tables of VS Code and GitHub Docs pages, and the translating page is one of them; " +
       "its PageRef is built with source.ts sourceOf, as production callers get it from parsePageUrl. " +
       "Not generated: paths that climb above the repository root, images at the root of the repository, " +
       "GitHub Docs links written from the root with the language (/en/...), Enterprise pages in the translated set (the site does not accept them), " +
-      "and query values other than one fixed query. " +
+      "and query values outside a small table of four queries. " +
       "Whether the site really has the page is given by the translated set, not by a build."
   },
   histories: {
@@ -542,6 +579,36 @@ oracleProperty({
         }
       },
       {
+        name: "only platform and tool stay in the query when pointing to this site",
+        history: {
+          origin: originAt("github:copilot/x"),
+          translated: translatedOnly("docs.github.com/en/copilot/y", "code.visualstudio.com/docs/agents/quickstart"),
+          links: [
+            githubPage("copilot/y", { form: "root", query: true, queryItem: 1, hash: "#usage" }),
+            githubPage("copilot/y", { form: "shortest", query: true, queryItem: 2 }),
+            githubPage("copilot/y", { query: true, queryItem: 3, hash: "#usage" }),
+            githubPage("copilot/y", { form: "root", query: true, queryItem: 0 }),
+            githubPage("copilot/concepts/agents", { form: "root", query: true, queryItem: 2, hash: "#usage" }),
+            vscodePage("docs/agents/quickstart.md", { query: true, queryItem: 1, hash: "#_hot-exit" })
+          ]
+        }
+      },
+      {
+        name: "VS Code heading links get the underscore of the source site",
+        history: {
+          origin: originAt("docs/editing/codebasics.md"),
+          translated: translatedOnly("code.visualstudio.com/docs/agents/quickstart"),
+          links: [
+            vscodePage("docs/agents/quickstart.md", { form: "root", hash: "#usage" }),
+            vscodePage("docs/agents/overview.md", { form: "shortest", hash: "#usage" }),
+            vscodePage("docs/agents/quickstart.md", { form: "shortest", hash: "#_hot-exit" }),
+            vscodePage("docs/agents/overview.md", { hash: "#usage" }),
+            outsideSpec(OUTSIDE.indexOf("#top")),
+            outsideSpec(OUTSIDE.indexOf("#"))
+          ]
+        }
+      },
+      {
         name: "links outside the source sites stay as written",
         history: {
           origin: originAt("docs/agents/overview.md"),
@@ -614,6 +681,28 @@ oracleProperty({
       corrupt: (trace, plan) =>
         trace.map((observation) =>
           observation.checkpoint === "hrefs" ? { ...observation, value: plan.links.map((link) => link.href) } : observation
+        )
+    },
+    {
+      name: "dropping platform from the query",
+      law: "link targets",
+      history: { fixed: "only platform and tool stay in the query when pointing to this site" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" && Array.isArray(observation.value)
+            ? { ...observation, value: observation.value.map((href) => String(href).replace(/\?[^#]*/, "")) }
+            : observation
+        )
+    },
+    {
+      name: "VS Code heading links without the underscore",
+      law: "link targets",
+      history: { fixed: "VS Code heading links get the underscore of the source site" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" && Array.isArray(observation.value)
+            ? { ...observation, value: observation.value.map((href) => String(href).replace("#_", "#")) }
+            : observation
         )
     },
     {

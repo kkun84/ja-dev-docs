@@ -266,13 +266,22 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
 }
 
 /**
+ * 見出し1つのID。GitHub Docsはgithub-sluggerと同じ規則。VS Codeの原文のサイトは、その前に`_`を付け、
+ * 続くハイフンを1つにまとめる(「Save / Auto Save」は`_save-auto-save`)。
+ */
+export const headingId = (slugger: GithubSlugger, heading: string, host: string): string => {
+  const slug = slugger.slug(heading)
+  return host === "code.visualstudio.com" ? `_${slug.replaceAll(/-{2,}/g, "-")}` : slug
+}
+
+/**
  * 見出しのID。訳した見出しではなく原文の見出しから、原文のサイトと同じ規則で作る。原文のIDを指すリンクが切れないように。
  *
  * 描画した見出しの順に対応する。原文の見出しが空なら、空文字列を返す。呼ぶ側は訳した見出しから作る。
  */
-export const headingIds = (originalHeadings: ReadonlyArray<string>): ReadonlyArray<string> => {
+export const headingIds = (originalHeadings: ReadonlyArray<string>, host: string): ReadonlyArray<string> => {
   const slugger = new GithubSlugger()
-  return originalHeadings.map((heading) => slugger.slug(heading))
+  return originalHeadings.map((heading) => (heading === "" ? "" : headingId(slugger, heading, host)))
 }
 
 /** 帰属表示に出す、原文のライセンス。 */

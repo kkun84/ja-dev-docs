@@ -1,10 +1,10 @@
 // 訳文のMarkdownを、画面に組み込むHTMLの木(hast)にする。リンクの書き換え、見出しのID、コードの色付けもここで済ませる。
 import GithubSlugger from "github-slugger"
-import type { Root } from "hast"
+import type { Element, Root } from "hast"
 import { toString } from "hast-util-to-string"
 import { rewriteLink, type LinkOrigin } from "../../core/links.ts"
 import { releaseMinor } from "../../core/presentation.ts"
-import { headingIds } from "../../core/site.ts"
+import { headingId, headingIds } from "../../core/site.ts"
 import { enhance, FOOTNOTE_LABEL, octiconNames, pickersOf, type Flavor, type Picker } from "./enhance.ts"
 import { elements, toHast } from "./hast.ts"
 import { highlight } from "./highlight.ts"
@@ -42,8 +42,12 @@ const LINK_ATTRIBUTES: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
   ["source", ["src"]]
 ])
 
+// 脚注への参照と、脚注から本文へ戻るリンク。描画したときに作るIDを指すので、原文のリンクとして書き換えない。
+const isFootnoteLink = (element: Element): boolean =>
+  Object.hasOwn(element.properties, "dataFootnoteRef") || Object.hasOwn(element.properties, "dataFootnoteBackref")
+
 const rewriteLinks = (tree: Root, origin: LinkOrigin, translated: ReadonlySet<string>): void => {
-  for (const element of elements(tree)) {
+  for (const element of elements(tree).filter((candidate) => !isFootnoteLink(candidate))) {
     for (const name of LINK_ATTRIBUTES.get(element.tagName) ?? []) {
       const value = element.properties[name]
       if (typeof value === "string") {
@@ -56,8 +60,8 @@ const rewriteLinks = (tree: Root, origin: LinkOrigin, translated: ReadonlySet<st
 const HEADING = /^h[1-6]$/
 
 // 見出しのIDを原文の見出しから作る。原文の見出しが足りなければ、訳した見出しから作る。
-const setHeadingIds = (tree: Root, originalHeadings: ReadonlyArray<string>): ReadonlyArray<TocEntry> => {
-  const ids = headingIds(originalHeadings)
+const setHeadingIds = (tree: Root, originalHeadings: ReadonlyArray<string>, host: string): ReadonlyArray<TocEntry> => {
+  const ids = headingIds(originalHeadings, host)
   const fallback = new GithubSlugger()
   const toc: TocEntry[] = []
   elements(tree)
@@ -67,7 +71,7 @@ const setHeadingIds = (tree: Root, originalHeadings: ReadonlyArray<string>): Rea
       const original = ids[index] ?? ""
       // 脚注の見出しは、本文の参照(aria-describedby)が指すIDのままにし、原文のサイトと同じく画面には出さない。
       const footnotes = heading.properties.id === FOOTNOTE_LABEL
-      const id = footnotes ? FOOTNOTE_LABEL : original === "" ? fallback.slug(text) : original
+      const id = footnotes ? FOOTNOTE_LABEL : original === "" ? headingId(fallback, text, host) : original
       if (footnotes) {
         heading.properties.className = ["sr-only"]
       }
@@ -88,7 +92,7 @@ export const renderMarkdown = async (
   const { source, path } = options.origin.page
   const flavor: Flavor = source.host === "docs.github.com" ? "github" : "vscode"
   rewriteLinks(tree, options.origin, options.translated)
-  const toc = setHeadingIds(tree, options.originalHeadings)
+  const toc = setHeadingIds(tree, options.originalHeadings, source.host)
   await highlight(tree, flavor)
   enhance(tree, { flavor, releaseNotes: releaseMinor(`${source.host}/${path}`) !== undefined })
   // 横にスクロールするコードブロックを、キーボードでも動かせるようにする。

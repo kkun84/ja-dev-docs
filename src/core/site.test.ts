@@ -180,7 +180,32 @@ describe("displayPage", () => {
 
 describe("見出しのID", () => {
   it("原文の見出しから、重複には番号を付けて作る", () => {
-    expect(headingIds(["Overview", "Overview", "Set up `code`", ""])).toStrictEqual(["overview", "overview-1", "set-up-code", ""])
+    expect(headingIds(["Overview", "Overview", "Set up `code`", ""], "docs.github.com")).toStrictEqual([
+      "overview",
+      "overview-1",
+      "set-up-code",
+      ""
+    ])
+  })
+
+  // 期待するIDは、原文のサイト(code.visualstudio.com/docs/editing/codebasics)のHTMLにあるもの。
+  it("VS Codeの見出しは、原文のサイトと同じく前に_を付け、続くハイフンを1つにまとめる", () => {
+    expect(
+      headingIds(
+        [
+          "Multi-cursor modifier",
+          "Save / Auto Save",
+          "Shrink/expand selection",
+          "Troubleshoot search performance and excessive ripgrep processes"
+        ],
+        "code.visualstudio.com"
+      )
+    ).toStrictEqual([
+      "_multi-cursor-modifier",
+      "_save-auto-save",
+      "_shrinkexpand-selection",
+      "_troubleshoot-search-performance-and-excessive-ripgrep-processes"
+    ])
   })
 })
 

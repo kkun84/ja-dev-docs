@@ -24,7 +24,7 @@ const media = (src: string, origin = vscode): string => rewriteLink(src, origin,
 
 describe("rewriteLink", () => {
   it("訳があるページはこのサイトへ、無いページは原文のサイトへ", () => {
-    expect(page("/docs/agents/quickstart.md#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#x")
+    expect(page("/docs/agents/quickstart.md#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#_x")
     expect(page("../editing/codebasics.md")).toBe("https://code.visualstudio.com/docs/editing/codebasics")
     expect(page("/copilot/y", github)).toBe("/docs.github.com/en/copilot/y")
     expect(page("/copilot/z#k", github)).toBe("https://docs.github.com/en/copilot/z#k")
@@ -45,7 +45,7 @@ describe("rewriteLink", () => {
 
   it("ページ内のリンクと、http以外のスキームは書き換えない", () => {
     expect(page("vscode:extension/ms-python.python")).toBe("vscode:extension/ms-python.python")
-    expect(page("#top")).toBe("#top")
+    expect(page("#top", github)).toBe("#top")
     expect(page("")).toBe("")
     expect(page("//example.com/x")).toBe("https://example.com/x")
   })
@@ -73,7 +73,25 @@ describe("rewriteLink", () => {
   })
 
   it("VS Codeの相対リンクにクエリがあっても、.mdを外して解決する", () => {
-    expect(page("../editing/codebasics.md?view=1#x")).toBe("https://code.visualstudio.com/docs/editing/codebasics?view=1#x")
-    expect(page("quickstart.md?view=1#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#x")
+    expect(page("../editing/codebasics.md?view=1#x")).toBe("https://code.visualstudio.com/docs/editing/codebasics?view=1#_x")
+    expect(page("quickstart.md?view=1#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#_x")
+  })
+
+  // 原文のサイト(code.visualstudio.com/docs/editing/codebasics)は、原文のMarkdownの#hot-exitを#_hot-exitにして出す。
+  it("VS Codeのページの見出しへのリンクは、原文のサイトと同じく#の後ろに_を付ける", () => {
+    expect(page("#hot-exit")).toBe("#_hot-exit")
+    expect(page("#_hot-exit")).toBe("#_hot-exit")
+    expect(page("#")).toBe("#")
+    expect(page("/docs/editing/codebasics.md#hot-exit")).toBe("https://code.visualstudio.com/docs/editing/codebasics#_hot-exit")
+    expect(page("https://code.visualstudio.com/docs/editing/codebasics#hot-exit")).toBe(
+      "https://code.visualstudio.com/docs/editing/codebasics#hot-exit"
+    )
+  })
+
+  it("このサイトへ向けるときは、クエリのplatformとtoolだけを残す", () => {
+    expect(page("/copilot/y?platform=mac#usage", github)).toBe("/docs.github.com/en/copilot/y?platform=mac#usage")
+    expect(page("/copilot/y?view=all&tool=cli&platform=linux", github)).toBe("/docs.github.com/en/copilot/y?tool=cli&platform=linux")
+    expect(page("/copilot/y?toolbar=1", github)).toBe("/docs.github.com/en/copilot/y")
+    expect(page("/copilot/x?platform=mac", github)).toBe("https://docs.github.com/en/copilot/x?platform=mac")
   })
 })

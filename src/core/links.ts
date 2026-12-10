@@ -4,7 +4,8 @@
  * 描画した後の要素の属性(aのhref、img、video、sourceのsrcなど)だけを書き換える。Markdownの文字列に正規表現をかけると、
  * コードブロックの中の`handlers[name](event)`のような文字までリンクとして書き換えてしまうため。
  * リンク先に訳があれば、このサイトの訳のページへ。無ければ原文のサイトへ。画像は原文のサイトから読む。
- * どちらでも、#の後ろは保つ。
+ * どちらでも、#の後ろは保つ。VS Codeの原文がパスや#だけで書いた見出しへのリンクは、原文のサイトと同じく#の後ろに`_`を付ける。
+ * このサイトへ向けるときは、表示する手順を選ぶ`platform`と`tool`だけをクエリに残す。
  */
 import { pageId, parsePageUrl, type PageRef } from "./source.ts"
 import { capture } from "./text.ts"
@@ -72,10 +73,30 @@ interface Target {
   readonly media: boolean
 }
 
+// このサイトへ向けるときに残すクエリ。原文のサイトと同じく、開いたときに表示する手順(OSやツール)を選ぶ。
+const KEPT_QUERY: ReadonlySet<string> = new Set(["platform", "tool"])
+
+const keptQuery = (query: string): string => {
+  const kept = query
+    .slice(1)
+    .split("&")
+    .filter((pair) => KEPT_QUERY.has(splitAt(pair, "=")[0]))
+  return kept.length === 0 ? "" : `?${kept.join("&")}`
+}
+
+// このサイトの訳のページへのリンク。
+const toSite = (id: string, parts: Parts): string => `/${id}${keptQuery(parts.query)}${parts.hash}`
+
+/**
+ * VS Codeの見出しへの#の後ろ。原文のサイトは、見出しのIDの前に`_`を付け、原文のMarkdownの`#hot-exit`を`#_hot-exit`にする。
+ * 空のときと、すでに`_`で始まるときはそのまま。
+ */
+const vscodeFragment = (hash: string): string => (hash.length <= 1 || hash.startsWith("#_") ? hash : `#_${hash.slice(1)}`)
+
 // 原文のサイトのページへのリンク。訳があればこのサイトへ、無ければ原文のURLへ。
 const toPage = (host: string, urlPath: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const id = pageId(host, urlPath)
-  return translated.has(id) ? `/${id}${parts.hash}` : `https://${host}/${urlPath}${parts.query}${parts.hash}`
+  return translated.has(id) ? toSite(id, parts) : `https://${host}/${urlPath}${parts.query}${parts.hash}`
 }
 
 // VS Codeの原文は、リポジトリ内のファイルを相対パスか/始まりで指す。
@@ -89,7 +110,7 @@ const resolveVscode = (parts: Parts, target: Target): string => {
     .replace(/\.md$/, "")
     .replace(/\/index$/, "")
     .replace(/^release-notes\//, "updates/")
-  return toPage(VSCODE, urlPath, parts, target.translated)
+  return toPage(VSCODE, urlPath, { ...parts, hash: vscodeFragment(parts.hash) }, target.translated)
 }
 
 // GitHub Docsの原文は、サイトのパス(言語なし)を/始まりで指す。相対パスは、原文のページのURLを起点に解決する。
@@ -106,7 +127,7 @@ const resolveGithub = (parts: Parts, target: Target): string => {
 const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
   const id = page === undefined ? undefined : pageId(page.source.host, page.path)
-  return id !== undefined && translated.has(id) ? `/${id}${parts.hash}` : href
+  return id !== undefined && translated.has(id) ? toSite(id, parts) : href
 }
 
 const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)
@@ -114,6 +135,10 @@ const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(hre
 /** リンク先1つを書き換える。 */
 const resolveHref = (rawHref: string, target: Target): string => {
   // ページ内のリンクと、http(s)以外のスキーム(mailto:、vscode:、command:など)はそのまま。
+  // ただし、VS Codeのページ内の見出しへのリンクは、原文のサイトと同じく#の後ろに`_`を付ける。
+  if (rawHref.startsWith("#") && target.origin.page.source.host === VSCODE) {
+    return vscodeFragment(rawHref)
+  }
   if (rawHref === "" || rawHref.startsWith("#") || isOtherScheme(rawHref)) {
     return rawHref
   }

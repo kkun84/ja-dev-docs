@@ -157,7 +157,7 @@ test.describe("VS Codeのタブ", () => {
   })
 
   test("URLのハッシュが隠れたタブの中を指していれば、そのタブを開く", async ({ page }) => {
-    await open(page, "vscode", SWITCHERS, "#editor-details")
+    await open(page, "vscode", SWITCHERS, "#_editor-details")
 
     await expect(page.getByText("エディターの詳細")).toBeVisible()
     await expect(page.getByRole("tablist").first().getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true")
@@ -169,7 +169,7 @@ test.describe("VS Codeのタブ", () => {
       globalThis.location.hash = "#top"
     })
     await page.evaluate(() => {
-      globalThis.location.hash = "#editor-details"
+      globalThis.location.hash = "#_editor-details"
     })
     await expect(page.getByText("エディターの詳細")).toBeVisible()
   })

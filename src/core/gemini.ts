@@ -18,7 +18,7 @@ Return a JSON object with "translations": one entry per input segment, in the sa
 Each fragment may contain:
 - Placeholders of the form ⟦K7QM⟧. They stand for code, URLs, product names, and template tags. Copy each one exactly, as many times as it appears in that fragment. The four characters are an arbitrary ID with no meaning.
 - When the input has "placeholders", it maps each placeholder ID to the content it stands for. Use it only to understand the sentence, for example to choose the right Japanese particle. Never copy those values into the output; write the placeholder instead.
-- Markdown inline syntax: **bold**, _italic_, [link text](⟦K7QM⟧), and inline HTML tags. Keep the syntax and translate the text inside it, including link text that is the title of another page. Keep the HTML tags unchanged.
+- Markdown inline syntax: **bold**, _italic_, [link text](⟦K7QM⟧), and inline HTML tags. Keep the syntax and translate the text inside it, including link text that is the title of another page. Keep the HTML tags unchanged. Keep links, bold, italic, and HTML tags in the same order as in the source, even when Japanese word order would put them the other way; rephrase the sentence instead.
 
 Style:
 - Use polite form (です・ます調). For steps, end sentences with 〜します. Use 〜してください only for warnings or required actions.

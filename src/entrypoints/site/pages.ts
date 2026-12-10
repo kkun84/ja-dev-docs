@@ -56,8 +56,10 @@ export interface Site {
 const readSite = Effect.gen(function* () {
   const translations = yield* loadTranslations()
   const translated = new Set(translations.map((translation) => translation.page))
-  const variants = yield* Effect.forEach(translations, ({ page, record, display }) =>
-    Effect.promise(() => renderMarkdown(display.markdown, { origin: record, originalHeadings: display.headings, translated })).pipe(
+  const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) =>
+    Effect.promise(() =>
+      renderMarkdown(display.markdown, { origin: { page: origin, file: record.file }, originalHeadings: display.headings, translated })
+    ).pipe(
       Effect.map((rendered): Variant => ({
         data: {
           page,

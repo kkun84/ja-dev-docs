@@ -4,17 +4,21 @@
  * 描画した後の要素の属性(aのhref、img、video、sourceのsrcなど)だけを書き換える。Markdownの文字列に正規表現をかけると、
  * コードブロックの中の`handlers[name](event)`のような文字までリンクとして書き換えてしまうため。
  * リンク先に訳があれば、このサイトの訳のページへ。無ければ原文のサイトへ。画像は原文のサイトから読む。
+ * どちらでも、#の後ろは保つ。
  */
-import { pageId } from "./source.ts"
+import { pageId, parsePageUrl, type PageRef } from "./source.ts"
 import { capture } from "./text.ts"
 
 /** リンクを書き換えるページの、原文での場所。 */
 export interface LinkOrigin {
-  /** 原文のURL。 */
-  readonly url: string
-  /** 原文のリポジトリの中のファイル。相対リンクを解決する起点になる。 */
+  /** 原文のページ。GitHub Docsの相対リンクを解決する起点になる。 */
+  readonly page: PageRef
+  /** 原文のリポジトリの中のファイル。VS Codeの相対リンクを解決する起点になる。 */
   readonly file: string
 }
+
+const VSCODE = "code.visualstudio.com"
+const GITHUB = "docs.github.com"
 
 // パスの.と..を解決する。先頭より上へは出ない。
 const normalizePath = (path: string): string => {
@@ -31,9 +35,22 @@ const normalizePath = (path: string): string => {
 
 const directoryOf = (file: string): string => file.split("/").slice(0, -1).join("/")
 
-const splitHash = (href: string): readonly [path: string, hash: string] => {
-  const index = href.indexOf("#")
-  return index === -1 ? [href, ""] : [href.slice(0, index), href.slice(index)]
+// hrefを、パスと、?から#の前までのクエリと、#からの後ろに分ける。
+interface Parts {
+  readonly path: string
+  readonly query: string
+  readonly hash: string
+}
+
+const splitAt = (text: string, mark: string): readonly [before: string, after: string] => {
+  const index = text.indexOf(mark)
+  return index === -1 ? [text, ""] : [text.slice(0, index), text.slice(index)]
+}
+
+const partsOf = (href: string): Parts => {
+  const [beforeHash, hash] = splitAt(href, "#")
+  const [path, query] = splitAt(beforeHash, "?")
+  return { path, query, hash }
 }
 
 // VS Codeの画像と動画は、原文のリポジトリではGit LFSに入っていて、raw.githubusercontent.comからは取れない。
@@ -42,9 +59,9 @@ const splitHash = (href: string): readonly [path: string, hash: string] => {
 const vscodeAsset = (repoPath: string): string => {
   const match = /^(.*?)\/images\/(.+)$/.exec(repoPath)
   if (match === null) {
-    return `https://code.visualstudio.com/${repoPath}`
+    return `https://${VSCODE}/${repoPath}`
   }
-  return `https://code.visualstudio.com/assets/${capture(match, 1).replace(/^release-notes$/, "updates")}/${match[2]}`
+  return `https://${VSCODE}/assets/${capture(match, 1).replace(/^release-notes$/, "updates")}/${match[2]}`
 }
 
 interface Target {
@@ -55,37 +72,41 @@ interface Target {
   readonly media: boolean
 }
 
-const toPage = (host: string, urlPath: string, hash: string, translated: ReadonlySet<string>): string => {
+// 原文のサイトのページへのリンク。訳があればこのサイトへ、無ければ原文のURLへ。
+const toPage = (host: string, urlPath: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const id = pageId(host, urlPath)
-  return translated.has(id) ? `/${id}${hash}` : `https://${host}/${urlPath}${hash}`
+  return translated.has(id) ? `/${id}${parts.hash}` : `https://${host}/${urlPath}${parts.query}${parts.hash}`
 }
 
 // VS Codeの原文は、リポジトリ内のファイルを相対パスか/始まりで指す。
-const resolveVscode = (path: string, hash: string, target: Target): string => {
-  const repoPath = normalizePath(path.startsWith("/") ? path : `${directoryOf(target.origin.file)}/${path}`)
+const resolveVscode = (parts: Parts, target: Target): string => {
+  const repoPath = normalizePath(parts.path.startsWith("/") ? parts.path : `${directoryOf(target.origin.file)}/${parts.path}`)
   const isAsset = !repoPath.endsWith(".md") && /\.\w{2,5}$/.test(repoPath)
   if (target.media || isAsset) {
-    return vscodeAsset(repoPath)
+    return `${vscodeAsset(repoPath)}${parts.query}${parts.hash}`
   }
   const urlPath = repoPath
     .replace(/\.md$/, "")
     .replace(/\/index$/, "")
     .replace(/^release-notes\//, "updates/")
-  return toPage("code.visualstudio.com", urlPath, hash, target.translated)
+  return toPage(VSCODE, urlPath, parts, target.translated)
 }
 
-// GitHub Docsの原文は、サイトのパス(言語なし)を/始まりで指す。
-const resolveGithub = (href: string, path: string, hash: string, target: Target): string => {
-  if (path.startsWith("/assets/")) {
-    return `https://docs.github.com${path}`
+// GitHub Docsの原文は、サイトのパス(言語なし)を/始まりで指す。相対パスは、原文のページのURLを起点に解決する。
+// 言語と版の表記の揺れは、原文のURLと同じ規則でまとめる。Enterpriseの版のように受け付けないパスは、そのまま原文のサイトへ。
+const resolveGithub = (parts: Parts, target: Target): string => {
+  if (parts.path.startsWith("/assets/")) {
+    return `https://${GITHUB}${parts.path}${parts.query}${parts.hash}`
   }
-  return path.startsWith("/") ? toPage("docs.github.com", `en${path}`.replace(/\/+$/, ""), hash, target.translated) : href
+  const sitePath = normalizePath(parts.path.startsWith("/") ? `en${parts.path}` : `${directoryOf(target.origin.page.path)}/${parts.path}`)
+  return toPage(GITHUB, target.origin.page.source.canonical(sitePath) ?? sitePath, parts, target.translated)
 }
 
-const resolveAbsolute = (href: string, path: string, hash: string, translated: ReadonlySet<string>): string => {
-  const url = URL.parse(path)
-  const id = url === null ? "" : pageId(url.hostname, url.pathname.replaceAll(/^\/+|\/+$/g, ""))
-  return translated.has(id) ? `/${id}${hash}` : href
+// 絶対URLは、原文のサイトの訳があるページを指すときだけ書き換える。原文のURLとして読むときと同じ規則で正規化する。
+const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
+  const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
+  const id = page === undefined ? undefined : pageId(page.source.host, page.path)
+  return id !== undefined && translated.has(id) ? `/${id}${parts.hash}` : href
 }
 
 const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)
@@ -97,15 +118,11 @@ const resolveHref = (rawHref: string, target: Target): string => {
     return rawHref
   }
   const href = rawHref.startsWith("//") ? `https:${rawHref}` : rawHref
-  const [path, hash] = splitHash(href)
-  if (/^https?:\/\//i.test(path)) {
-    return resolveAbsolute(href, path, hash, target.translated)
+  const parts = partsOf(href)
+  if (/^https?:\/\//i.test(parts.path)) {
+    return resolveAbsolute(href, parts, target.translated)
   }
-  const host = URL.parse(target.origin.url)?.hostname
-  if (host === "code.visualstudio.com") {
-    return resolveVscode(path, hash, target)
-  }
-  return host === "docs.github.com" ? resolveGithub(href, path, hash, target) : href
+  return target.origin.page.source.host === VSCODE ? resolveVscode(parts, target) : resolveGithub(parts, target)
 }
 
 /**

@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { toString } from "hast-util-to-string"
 import { elements } from "./hast.ts"
+import { parsePageUrl } from "../../core/source.ts"
 import { renderMarkdown } from "./markdown.ts"
 
-const origin = { url: "https://code.visualstudio.com/docs/editing/codebasics", file: "docs/editing/codebasics.md" }
+const codebasics = parsePageUrl("https://code.visualstudio.com/docs/editing/codebasics")
+if (codebasics === undefined) {
+  throw new Error("原文のURLを解釈できない")
+}
+const origin = { page: codebasics, file: "docs/editing/codebasics.md" }
 const translated = new Set(["code.visualstudio.com/docs/editing/intellisense"])
 
 const render = (markdown: string, originalHeadings: ReadonlyArray<string> = []) =>

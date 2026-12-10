@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { rewriteLink } from "./links.ts"
+import { rewriteLink, type LinkOrigin } from "./links.ts"
+import { parsePageUrl } from "./source.ts"
 
-const vscode = { url: "https://code.visualstudio.com/docs/agents/overview", file: "docs/agents/overview.md" }
-const notes = { url: "https://code.visualstudio.com/updates/v1_147", file: "release-notes/v1_147.md" }
-const github = { url: "https://docs.github.com/en/copilot/x", file: "content/copilot/x.md" }
+const at = (url: string, file: string): LinkOrigin => {
+  const page = parsePageUrl(url)
+  if (page === undefined) {
+    throw new Error(`解釈できない原文のURL: ${url}`)
+  }
+  return { page, file }
+}
+
+const vscode = at("https://code.visualstudio.com/docs/agents/overview", "docs/agents/overview.md")
+const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/v1_147.md")
+const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
 const translated = new Set([
   "code.visualstudio.com/docs/agents/quickstart",
   "code.visualstudio.com/updates/v1_146",
@@ -46,8 +55,25 @@ describe("rewriteLink", () => {
     expect(page('https://example.com/?a=1&b="x"')).toBe('https://example.com/?a=1&b="x"')
   })
 
-  it("GitHub Docsの相対リンクと、対象外のサイトのページのリンクはそのまま", () => {
-    expect(page("relative/path", github)).toBe("relative/path")
-    expect(page("/x", { url: "https://example.com/a", file: "a.md" })).toBe("/x")
+  it("GitHub Docsの相対リンクは、原文のページのURLを起点に解決する", () => {
+    expect(page("y", github)).toBe("/docs.github.com/en/copilot/y")
+    expect(page("../get-started#k", github)).toBe("https://docs.github.com/en/get-started#k")
+  })
+
+  it("言語の無い、または版の付いたGitHub Docsの絶対URLも、原文のURLと同じ規則でまとめる", () => {
+    expect(page("https://docs.github.com/copilot/y#k")).toBe("/docs.github.com/en/copilot/y#k")
+    expect(page("https://docs.github.com/en/free-pro-team@latest/copilot/y")).toBe("/docs.github.com/en/copilot/y")
+    expect(page("HTTPS://code.visualstudio.com/docs/agents/quickstart")).toBe("/code.visualstudio.com/docs/agents/quickstart")
+  })
+
+  it("画像とファイルへのリンクも、#の後ろとクエリを保つ", () => {
+    expect(media("images/v.mp4#t=5")).toBe("https://code.visualstudio.com/assets/docs/agents/v.mp4#t=5")
+    expect(page("/docs/files/sample.zip?raw=1#x")).toBe("https://code.visualstudio.com/docs/files/sample.zip?raw=1#x")
+    expect(media("/assets/images/a.png#dark", github)).toBe("https://docs.github.com/assets/images/a.png#dark")
+  })
+
+  it("VS Codeの相対リンクにクエリがあっても、.mdを外して解決する", () => {
+    expect(page("../editing/codebasics.md?view=1#x")).toBe("https://code.visualstudio.com/docs/editing/codebasics?view=1#x")
+    expect(page("quickstart.md?view=1#x")).toBe("/code.visualstudio.com/docs/agents/quickstart#x")
   })
 })

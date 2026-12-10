@@ -35,6 +35,7 @@ Node.js 24とpnpm 12を使います。Nixがあれば`nix develop`で揃いま�
 
 ```sh
 pnpm install
+hk install          # Gitのフックを入れる。最初に1度だけ。設定はhk.pkl
 pnpm check          # lint、型検査、テストとカバレッジ、サイトのビルド、Workerの大きさの上限
 pnpm test           # テストだけ
 pnpm build          # サイトのビルド

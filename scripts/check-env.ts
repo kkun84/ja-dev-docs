@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 
 // Node.jsの版は.node-versionに、pnpmの版はpackage.jsonのpackageManagerに書く。
 // NixとWindowsのCIはこの版を入れる決まりにしてある。食い違っていたら、ここで止める。
+// hkの版は、hk.pklのamendsのURLの版と揃える。揃っていれば、hkは同梱のパッケージを使い、
+// ネットワークに出ない。Dependabotがnixpkgsを上げてhkの版が変わったときに、ここで気づく。
 // engines.nodeは範囲にしてある。完全に固定すると、Node.jsを自前で用意するDependabotが動かないため。
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 const asString = (value: unknown): string => (typeof value === "string" ? value : "")
@@ -21,6 +23,11 @@ const foundPnpm = found.stdout
   .map((line) => line.trim())
   .reduce((last, line) => (versionLine.test(line) ? line : last), "")
 
+const hkConfig = readFileSync(new URL("../hk.pkl", import.meta.url), "utf8")
+const expectedHk = /^amends "package:\/\/[^"]*\/hk@(?<version>\d+\.\d+\.\d+)#\/Config\.pkl"$/mu.exec(hkConfig)?.groups?.["version"] ?? ""
+const foundHk =
+  /^hk (?<version>\d+\.\d+\.\d+)$/mu.exec(spawnSync("hk", ["--version"], { encoding: "utf8" }).stdout ?? "")?.groups?.["version"] ?? ""
+
 const problems: string[] = []
 
 if (expectedNode === "" || process.versions.node !== expectedNode) {
@@ -32,10 +39,14 @@ if (expectedPnpm === "" || foundPnpm !== expectedPnpm) {
   problems.push(`pnpm: packageManager=pnpm@${expectedPnpm || "(未設定)"} / 実際=${actual}`)
 }
 
+if (expectedHk === "" || foundHk !== expectedHk) {
+  problems.push(`hk: hk.pklのamends=${expectedHk || "(読めませんでした)"} / 実際=${foundHk || "(見つかりませんでした)"}`)
+}
+
 if (problems.length > 0) {
-  process.stderr.write("開発環境の版が.node-versionやpackage.jsonと一致しません。\n")
+  process.stderr.write("開発環境の版が.node-version、package.json、hk.pklと一致しません。\n")
   process.stderr.write(`${problems.join("\n")}\n`)
   process.exitCode = 1
 } else {
-  process.stdout.write(`開発環境はnode ${expectedNode}とpnpm ${expectedPnpm}で揃っています。\n`)
+  process.stdout.write(`開発環境はnode ${expectedNode}、pnpm ${expectedPnpm}、hk ${expectedHk}で揃っています。\n`)
 }

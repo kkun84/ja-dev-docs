@@ -6,6 +6,7 @@ VS CodeとGitHubの公式ドキュメントを日本語で読めるようにす�
 
 - Node.jsの版は`.node-version`に、pnpmの版は`package.json`の`packageManager`に固定しています。Nixがあれば`nix develop`で揃います。
 - 版が合っているかは`pnpm check-env`で確かめます。
+- Gitのフックは[hk](https://hk.jdx.dev/)で、設定は`hk.pkl`にあります。hkはNixの開発環境から入り、`hk install`でフックを入れます。`hk.pkl`の`amends`のURLの版は、nixpkgsのhkの版と揃えます。食い違うと`pnpm check-env`が失敗します。
 
 ## 完了の条件
 

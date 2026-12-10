@@ -31,6 +31,8 @@
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   "ignoreDependencies": ["@effect/language-service", "@effect/tsgo"],
+  // hkはnpmではなくNixの開発環境から入る。scripts/check-env.tsが版を確かめるために呼ぶ。
+  "ignoreBinaries": ["hk"],
   "rulePacks": ["architecture.rules.json"],
   // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
   "duplicates": {

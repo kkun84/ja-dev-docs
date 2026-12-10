@@ -1,0 +1,59 @@
+// hkの設定(https://hk.jdx.dev/configuration)。
+//
+// hkはflake.nixの開発環境から入る。URLの版をnixpkgsのhkの版と揃えると、hkが自分に同梱した
+// パッケージを使うので、ネットワークに出ない。nixpkgsを更新してhkの版が変わったら、ここも直す。
+// 食い違いはpnpm check-envが検出する。
+amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+
+// content/は翻訳のジョブが書く訳文、test/fixtures/は原文の写しなので、整えない。
+local generated = List("content/**", "test/fixtures/**")
+
+// 3つの手順が同じファイルを書き換えるので、dependsで直列に動かす。
+local fixers = new Mapping<String, Step> {
+  ["format"] {
+    glob = List("**/*.ts", "**/*.json", "**/*.jsonc", "**/*.md", "**/*.mdx", "**/*.yml", "**/*.yaml", "**/*.html", "**/*.css")
+    exclude = generated
+    check = "pnpm -s exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm -s exec oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["markdown"] {
+    glob = "**/*.md"
+    exclude = generated
+    depends = "format"
+    check = "pnpm -s exec rumdl check {{files}}"
+    fix = "pnpm -s exec rumdl check --fix {{files}}"
+  }
+  ["ja-space"] {
+    glob = List("**/*.md", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.yml", "**/*.yaml", "**/*.toml", "**/*.nix", "**/*.json", "**/*.html")
+    exclude = generated
+    depends = "markdown"
+    check = "node scripts/lint/ja-space/cli.ts {{files}}"
+    fix = "node scripts/lint/ja-space/cli.ts --fix {{files}}"
+  }
+}
+
+hooks {
+  // pre-commitは変更したファイルだけを整えてstageし直す。stageしていない変更は、git stashで退けておく。
+  ["pre-commit"] {
+    fix = true
+    stage = true
+    stash = "git"
+    steps = fixers
+  }
+  // 全体の検査はpre-pushで1回だけ動かす。globが無いので、ファイルによらず1回動く。
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "pnpm check"
+      }
+    }
+  }
+  // `hk check`と`hk fix`で、pre-commitと同じ手順を手で動かす。
+  ["check"] {
+    steps = fixers
+  }
+  ["fix"] {
+    fix = true
+    steps = fixers
+  }
+}

@@ -19,6 +19,8 @@
         pkgs.nodejs_24
         pkgs.pnpm_12
         pkgs.git
+        # Gitのフック。設定はhk.pklにある。
+        pkgs.hk
         pkgs.shellcheck
         pkgs.actionlint
       ];

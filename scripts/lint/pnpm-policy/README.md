@@ -2,7 +2,7 @@
 
 pnpmの供給網対策の設定が、消されたり緩められたりしていないかを検査します。
 
-- 対象: `pnpm-workspace.yaml`、`package.json`、`.npmrc`、`package.json`のscriptsとlefthookとワークフローのコマンド
+- 対象: `pnpm-workspace.yaml`、`package.json`、`.npmrc`、`package.json`のscriptsと`hk.pkl`とワークフローのコマンド
 - 実行: `node scripts/lint/pnpm-policy/cli.ts`
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)
 
@@ -31,14 +31,13 @@ pnpmの供給網対策の設定が、消されたり緩められたりしてい�
 
 ## インストールスクリプトを許すパッケージ
 
-| パッケージ | 理由                    |
-| ---------- | ----------------------- |
-| `lefthook` | Gitのフックを入れるため |
+ありません。
 
 `esbuild`、`workerd`、`sharp`は`false`にしています。実行ファイルはプラットフォーム別のパッケージから入るので、インストールスクリプトを動かす必要がありません。
 
 ## 経緯
 
 - インストールが通らないとき、設定を緩めて通すのは手軽ですが、供給網対策が黙って外れます。設定はコマンドの引数でも上書きできるので、引数も検査します。
-- `trustPolicy: no-downgrade`がlefthook 2.2.2を拒みました。2.2.1に留めています。
+- `trustPolicy: no-downgrade`がlefthook 2.2.2を拒みました。2.2.1に留めていました。
 - 2026-12-10に、`cf`と`@tanstack/oracles`を急いで入れる必要が生じ、`minimumReleaseAgeExclude`を全面禁止から、版を固定した期限付きの例外に変えました。名前だけの例外を許すと、乗っ取られた新しい版も素通りするためです。
+- 2026-12-10に、Gitのフックをlefthookからhkに移しました。hkはnpmで配られていないのでNixの開発環境から入れ、インストールスクリプトを許すパッケージは無くなりました。

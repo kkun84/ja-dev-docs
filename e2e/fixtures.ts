@@ -88,6 +88,15 @@ export { expect } from "@playwright/test"
 
 /** ページにあるWCAG 2.1 AAの違反。違反の種類と、違反した要素。 */
 export const axeViolations = async (page: Page) => {
+  // 現れる途中の要素は薄く、色の対比を測れない。回り続けるもの以外の動きが終わるのを待つ。
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => null))
+    )
+  )
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
   return violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(" ")) }))
 }

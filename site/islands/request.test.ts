@@ -87,7 +87,9 @@ describe("RequestPanel", () => {
       yield* view.mounted(InitialStatus, { state: "queued", position: 3, published: false })
 
       yield* view.expect(status).toHaveText("順番待ちです(3番目)。ページを閉じても翻訳は続きます。")
-      yield* view.expect(button).toHaveAttribute("disabled")
+      // 頼み終えたら、もう押す物は無い。今どの段にいるかを見せる。
+      yield* view.expect(button).toHaveCount(0)
+      yield* view.expect(Locator.attr("aria-current", "step")).toHaveText("順番待ち")
       expect(yield* log).toStrictEqual(["status:true"])
     }).pipe(Effect.scoped)
   )

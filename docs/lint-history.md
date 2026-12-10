@@ -72,6 +72,8 @@ fallowのrule packは禁止リストしか書けず、`ARCH-EXTERNAL-001`は知�
 
 `content/`は、翻訳のジョブが書く訳文です。人が書く文章ではないので、oxfmt、rumdl、ja-spaceの対象から外しています。訳文の検査は、翻訳のときの構造検査で行います。
 
+`prototypes/`は、画面の案を比べるための使い捨ての試作です。1つのHTMLに書いたスクリプトで、どの層にも属さないので、fallowの対象から外しています。画面の作りが決まったら、試作ごと消します。
+
 ## Workerの大きさの上限（[budgets.json](../budgets.json)）
 
 Workerのバンドルに、gzipで300KBの上限を置いています。Workerは訳文もMarkdownの解析も読み込まない設計で、いまの大きさは約190KBです。その大半はEffectです。importを1つ足しただけでMarkdownの解析がまるごと入ることがあるので、大きさで気づけるようにしました。Cloudflare Workersの無料プランの上限は、圧縮後で3MBです。

@@ -118,6 +118,38 @@ export const parsePageUrl = (input: string): PageRef | undefined => {
   return path === undefined ? undefined : { source, path }
 }
 
+/** 読者が入力欄に入れた文字の解釈。 */
+export type Lookup =
+  /** 対象のサイトのページ。`page`はこのサイトでの場所。 */
+  | { readonly kind: "page"; readonly page: string }
+  /** 対象外のサイトのURL。 */
+  | { readonly kind: "unsupported-site"; readonly host: string }
+  /** 対象のサイトの、受け付けないURL(Enterpriseの版、使えない文字)。 */
+  | { readonly kind: "unsupported-page"; readonly host: string }
+  /** URLではない文字。訳したページを探す言葉として扱う。 */
+  | { readonly kind: "words" }
+
+// 空白が無く、`https://`で始まるか、`example.com/path`の形をしていればURLとみなす。
+// `settings.json`や`v1.147`のような言葉をURLと取り違えないよう、パスの無いホスト名だけの形は、対象のサイトに限る。
+const URL_LIKE = /^(?:https?(?::\/\/|%3A)\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*)$/i
+
+/**
+ * 入力欄の文字を、開くページか、探す言葉かに分ける。
+ * URLの形をしていれば原文のURLとして解釈し、対象外なら、探さずにその旨を伝えられるようにする。
+ */
+export const lookupOf = (input: string): Lookup => {
+  const trimmed = input.trim()
+  const url = URL_LIKE.test(trimmed) || sourceOf(trimmed.toLowerCase()) !== undefined ? toUrl(trimmed) : undefined
+  if (url === undefined) {
+    return { kind: "words" }
+  }
+  const ref = parsePageUrl(trimmed)
+  if (ref !== undefined) {
+    return { kind: "page", page: pageId(ref.source.host, ref.path) }
+  }
+  return { kind: sourceOf(url.hostname) === undefined ? "unsupported-site" : "unsupported-page", host: url.hostname }
+}
+
 /**
  * このサイトのURLのパスから、原文のページを解釈する。
  *

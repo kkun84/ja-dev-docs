@@ -2,6 +2,7 @@
 // ブラウザのバンドルにも入るので、Node.jsのモジュールや大きな解析のライブラリを読み込まない。
 import * as preference from "../../core/preference.ts"
 import * as presentation from "../../core/presentation.ts"
+import * as source from "../../core/source.ts"
 
 /** GitHub Docsの切り替えの種類(`platform`か`tool`)。 */
 export type ToggleScope = preference.Scope
@@ -10,7 +11,12 @@ export type ToggleScope = preference.Scope
 export type KeybindingOs = preference.KeyOs
 
 /** 表示の計算。中身はsrc/core/preference.tsとsrc/core/presentation.tsにある。 */
+/** 入力欄の文字の解釈。 */
+export type LookupResult = source.Lookup
+
 export const display = {
+  /** 入力欄の文字を、開くページか、探す言葉かに分ける。 */
+  lookupOf: source.lookupOf,
   /** 見せるタブを決める。 */
   chooseTab: preference.chooseTab,
   /** 見せるプラットフォームを決める。 */

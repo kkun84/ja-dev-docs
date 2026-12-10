@@ -1,19 +1,48 @@
+import type { Page } from "@playwright/test"
 import { axeViolations, expect, test } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
+// 原文のURLか、探す言葉を入れる欄の名前。
+const LOOKUP = "原文のURL、または探す言葉"
+
+// 訳したページを開き、枠の「非公式の機械翻訳」を押して、訳についての窓を開く。
+const openAbout = async (page: Page) => {
+  await page.goto(VSCODE_PAGE)
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /非公式の機械翻訳/ })
+    .click()
+}
+
+// 「アクセス権限」で探した結果に、GitHub Docsのページが出ている。
+const expectFound = (page: Page) => expect(page.getByRole("status").getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
+
+// 画面が横にはみ出していない。
+const expectNoOverflow = async (page: Page) => {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+// トップを開き、入力欄を返す。
+const openLookup = async (page: Page) => {
+  await page.goto("/")
+  return page.getByRole("textbox", { name: LOOKUP })
+}
 
 test.describe("訳したページの画面", () => {
-  test("VS Codeのページは、共通のヘッダーの下に原文のサイトのヘッダーを出し、原文のサイトと同じ並びのナビゲーションと目次を出す", async ({
+  test("VS Codeのページは、枠の穴の中に原文のサイトのヘッダーを出し、原文のサイトと同じ並びのナビゲーションと目次を出す", async ({
     page
   }) => {
     await page.goto(VSCODE_PAGE)
 
-    const header = page.getByRole("banner")
-    await expect(header.getByRole("link", { name: "訳したページ" })).toHaveAttribute("href", "/list/")
-    await expect(header.getByText("非公式")).toBeVisible()
+    // 枠の上の辺に、非公式の機械翻訳であることと、原文への道をいつも出す。
+    const bar = page.getByRole("banner")
+    // 一覧への道は、そのサイトの訳したページの一覧へ向ける。
+    await expect(bar.getByRole("link", { name: "訳したページの一覧" })).toHaveAttribute("href", "/list/code.visualstudio.com/")
+    await expect(bar.getByRole("button", { name: /非公式の機械翻訳/ })).toBeVisible()
+    await expect(bar.getByRole("link", { name: /原文/ })).toHaveAttribute("href", "https://code.visualstudio.com/docs/editing/codebasics")
 
-    // 原文のサイトのヘッダーは、このサイトのヘッダーとは別に出し、リンク先は原文のサイトのままにする。
+    // 原文のサイトのヘッダーは、このサイトの枠とは別に穴の中に出し、リンク先は原文のサイトのままにする。
     const origin = page.getByRole("navigation", { name: "Visual Studio Codeのサイト" })
     await expect(origin.getByRole("link", { name: "Visual Studio Code" })).toHaveAttribute("href", "https://code.visualstudio.com/")
     await expect(origin.getByRole("link", { name: "Download" })).toHaveAttribute("href", "https://code.visualstudio.com/download")
@@ -68,24 +97,203 @@ test.describe("訳したページの画面", () => {
     await expect(group).toHaveJSProperty("open", !wasOpen)
     await expect(page).toHaveURL(GITHUB_PAGE)
   })
+})
 
-  test("ヘッダーの検索欄で訳したページを探せる", async ({ page }) => {
-    await page.goto("/")
+test.describe("訳したページを囲む枠", () => {
+  test("枠の「非公式の機械翻訳」を押すと、訳についての窓が開き、原文と翻訳の情報を出す", async ({ page }) => {
+    await openAbout(page)
 
-    await page.getByRole("searchbox", { name: "サイト内を検索" }).fill("アクセス権限")
+    const about = page.locator("#about")
+    await expect(about).toBeVisible()
+    await expect(about.getByText("原文のサイトの運営者とは関係ありません")).toBeVisible()
+    await expect(about.getByRole("link", { name: /原文\(英語\)を開く/ })).toHaveAttribute(
+      "href",
+      "https://code.visualstudio.com/docs/editing/codebasics"
+    )
+    await expect(about.getByText("ライセンス")).toBeVisible()
+  })
 
-    await expect(page.getByRole("status").getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
+  test("ページの最後に、原文の帰属を出す", async ({ page }) => {
+    await page.goto(GITHUB_PAGE)
+
+    const footer = page.getByRole("contentinfo")
+    await expect(footer.getByRole("link", { name: "CC BY 4.0" })).toBeVisible()
+    await expect(footer.getByText("非公式のサイトです")).toBeVisible()
+  })
+
+  test("/キーで検索の窓が開き、訳したページを探せる", async ({ page }) => {
+    await page.goto(VSCODE_PAGE)
+
+    await page.keyboard.press("/")
+    const field = page.locator("#search").getByRole("textbox", { name: LOOKUP })
+    await expect(field).toBeFocused()
+    await field.fill("アクセス権限")
+
+    await expectFound(page)
+  })
+
+  test("狭い画面では、左のナビゲーションをボタンで開く", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(VSCODE_PAGE)
+    const topics = page.getByRole("navigation", { name: "トピック" })
+    await expect(topics).toBeHidden()
+
+    await page.getByRole("button", { name: "ドキュメント" }).click()
+
+    await expect(topics.locator('[aria-current="page"]')).toBeVisible()
+    // 穴の中のものは、狭い画面でも横にはみ出さない。
+    await expectNoOverflow(page)
   })
 })
 
 test.describe("一覧とトップ", () => {
-  test("訳したページの一覧から、各ページを開ける", async ({ page }) => {
+  test("トップの入力欄で、訳したページを言葉で探せる", async ({ page }) => {
+    await (await openLookup(page)).fill("アクセス権限")
+
+    await expectFound(page)
+  })
+
+  test("トップの入力欄に原文のURLを貼ると、その日本語訳を開ける", async ({ page }) => {
+    const field = await openLookup(page)
+
+    await field.fill("https://code.visualstudio.com/docs/editing/codebasics")
+    await expect(page.getByRole("status").getByRole("link", { name: /日本語訳を開く/ })).toHaveAttribute("href", VSCODE_PAGE)
+    await field.press("Enter")
+
+    await expect(page).toHaveURL(VSCODE_PAGE)
+  })
+
+  test("訳がまだ無いページのURLを貼ると、翻訳をリクエストする画面になる", async ({ page }) => {
+    const field = await openLookup(page)
+
+    await field.fill("code.visualstudio.com/docs/editing/e2e-lookup")
+    await field.press("Enter")
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
+  })
+
+  test("対象外のサイトのURLを貼ると、開けないと伝える", async ({ page }) => {
+    await (await openLookup(page)).fill("https://example.com/docs/a")
+
+    await expect(page.getByRole("status")).toHaveText("example.comには、まだ対応していません。")
+  })
+
+  test("対象外のURLを開くと、開けるサイトを案内する画面を404で返す", async ({ page }) => {
+    const response = await page.goto("/example.com/docs/a")
+
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("このURLは開けません")
+    await expect(page.getByRole("main").getByRole("link", { name: "GitHub Docs" })).toHaveAttribute("href", "https://docs.github.com/en")
+  })
+
+  test("訳したページの一覧から、サイトを選び、そのサイトの各ページを開ける", async ({ page }) => {
     await page.goto("/list/")
 
-    await page.getByRole("main").getByRole("link", { name: "基本的な編集" }).click()
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /VS Code/ })
+      .click()
+    await expect(page).toHaveURL("/list/code.visualstudio.com/")
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /基本的な編集/ })
+      .click()
 
     await expect(page).toHaveURL(VSCODE_PAGE)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+  })
+})
+
+test.describe("サイトごとの一覧", () => {
+  const SITE_LIST = "/list/code.visualstudio.com/"
+
+  test("絞り込みの欄に入れた言葉を含むページだけを残し、合うものが無ければそう伝える", async ({ page }) => {
+    await page.goto(SITE_LIST)
+    const main = page.getByRole("main")
+    const field = main.getByRole("searchbox", { name: /絞り込む/ })
+    const target = main.getByRole("link", { name: /基本的な編集/ })
+    const other = main.getByRole("link", { name: /Visual Studio Code 1\.146/ })
+    await expect(other).toBeVisible()
+
+    await field.fill("基本的")
+    await expect(target).toBeVisible()
+    await expect(other).toBeHidden()
+
+    await field.fill("e2e-存在しない言葉")
+    await expect(main.getByText("合うページはありません。")).toBeVisible()
+
+    await field.fill("")
+    await expect(other).toBeVisible()
+    await expect(main.getByText("合うページはありません。")).toBeHidden()
+  })
+})
+
+// 設定を書く<html>。
+const html = (page: Page) => page.locator("html")
+
+test.describe("帯の設定", () => {
+  test("見た目の窓で選んだ見た目を、帯のボタンに出し、次に開いたページでも使う", async ({ page }) => {
+    await page.goto("/")
+    const bar = page.getByRole("banner")
+
+    await bar.getByRole("button", { name: /見た目/ }).click()
+    await page.locator("#skins").getByRole("button", { name: "黒曜" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
+    await expect(bar.getByRole("button", { name: "見た目: 黒曜" })).toBeVisible()
+    await expect(page.locator("#skins").getByRole("button", { name: "黒曜" })).toHaveAttribute("aria-pressed", "true")
+
+    await page.goto(VSCODE_PAGE)
+    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
+  })
+
+  test("ランダムは、今と違う見た目を選ぶ", async ({ page }) => {
+    await page.goto("/")
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: /見た目/ })
+      .click()
+
+    await page.locator("#skins").getByRole("button", { name: "ランダム" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", /^(?!aurora$)/)
+  })
+
+  test("配色と動きの切り替えは、押すたびに状態を変え、次に開いたページでも使う", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
+    await page.goto("/list/")
+    const bar = page.getByRole("banner")
+    const theme = bar.getByRole("switch", { name: "ダークモード" })
+    const motion = bar.getByRole("switch", { name: "動き" })
+    await expect(theme).toHaveAttribute("aria-checked", "false")
+    await expect(motion).toHaveAttribute("aria-checked", "true")
+
+    await theme.click()
+    await motion.click()
+
+    await expect(theme).toHaveAttribute("aria-checked", "true")
+    await expect(motion).toHaveAttribute("aria-checked", "false")
+    await page.reload()
+    await expect(html(page)).toHaveAttribute("data-theme", "dark")
+    await expect(html(page)).toHaveAttribute("data-motion", "off")
+    await expect(theme).toHaveAttribute("aria-checked", "true")
+  })
+
+  test("狭い画面では、見た目と配色と動きを1つの窓にまとめる", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: "light" })
+    await page.goto(VSCODE_PAGE)
+    const bar = page.getByRole("banner")
+    await expect(bar.getByRole("button", { name: /見た目:/ })).toBeHidden()
+
+    await bar.getByRole("button", { name: "見た目と配色と動き" }).click()
+    const settings = page.locator("#settings")
+    await settings.getByRole("button", { name: "方眼" }).click()
+    await settings.getByRole("switch", { name: "ダークモード" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", "grid")
+    await expect(html(page)).toHaveAttribute("data-theme", "dark")
+    await expectNoOverflow(page)
   })
 })
 
@@ -109,7 +317,9 @@ test.describe("アクセシビリティ", () => {
     ["GitHub Docsの文書", GITHUB_PAGE],
     ["リリースノート", "/code.visualstudio.com/updates/v1_146/"],
     ["一覧", "/list/"],
-    ["トップ", "/"]
+    ["トップ", "/"],
+    ["翻訳のリクエスト", "/code.visualstudio.com/docs/editing/e2e-a11y"],
+    ["開けないURL", "/example.com/docs/a"]
   ] as const
 
   for (const [name, path] of pages) {
@@ -119,4 +329,46 @@ test.describe("アクセシビリティ", () => {
       expect(await axeViolations(page)).toStrictEqual([])
     })
   }
+
+  for (const [name, path] of pages.slice(0, 2).concat([["トップ", "/"]])) {
+    test(`ダークの配色でも、${name}にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "dark" })
+      await page.goto(path)
+
+      expect(await axeViolations(page)).toStrictEqual([])
+    })
+  }
+
+  const skins = ["obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const
+  for (const skin of skins) {
+    for (const theme of ["light", "dark"] as const) {
+      for (const [name, path] of [
+        ["トップ", "/"],
+        ["訳したページ", VSCODE_PAGE]
+      ] as const) {
+        test(`見た目「${skin}」の${theme === "light" ? "明るい" : "暗い"}配色でも、${name}に違反が無い`, async ({ page }) => {
+          await page.addInitScript(
+            ([s, t]) => {
+              localStorage.setItem("skin", s)
+              localStorage.setItem("theme", t)
+            },
+            [skin, theme] as const
+          )
+          await page.goto(path)
+          await expect(page.locator("html")).toHaveAttribute("data-skin", skin)
+
+          expect(await axeViolations(page)).toStrictEqual([])
+        })
+      }
+    }
+  }
+
+  test("訳についての窓と検索の窓を開いた状態でも、違反が無い", async ({ page }) => {
+    await openAbout(page)
+    expect(await axeViolations(page)).toStrictEqual([])
+
+    await page.keyboard.press("Escape")
+    await page.getByRole("banner").getByRole("button", { name: "訳したページを探す" }).click()
+    expect(await axeViolations(page)).toStrictEqual([])
+  })
 })

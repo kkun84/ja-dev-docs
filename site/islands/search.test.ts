@@ -2,13 +2,24 @@ import { describe, expect, it } from "@effect/vitest"
 import { Deferred, Effect, Layer, Ref } from "effect"
 import { HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Search, SearchFailed, SiteIndex, type SearchHit } from "./search.ts"
+import { PageOpener, Search, SearchFailed, SiteIndex, type SearchHit } from "./search.ts"
 
 const hit: SearchHit = { url: "/docs.github.com/en/a/", title: "アクセス権限", excerpt: "ロールを使用すると" }
 const input = Locator.tag("input")
 
-const play = (index: SiteIndex["Service"]) =>
-  HtmlPlay.make(Search, {}).pipe(Effect.provide(Layer.mergeAll(Layer.succeed(SiteIndex, index), TestHost.layer())))
+const form = Locator.tag("form")
+const status = Locator.attr("role", "status")
+
+const play = (index: SiteIndex["Service"], open: PageOpener["Service"]["open"] = () => Effect.void) =>
+  HtmlPlay.make(Search, { autofocus: false }).pipe(
+    Effect.provide(Layer.mergeAll(Layer.succeed(SiteIndex, index), Layer.succeed(PageOpener, { open }), TestHost.layer()))
+  )
+
+/** 開いたページを覚える。 */
+const recordOpened = Effect.gen(function* () {
+  const opened = yield* Ref.make<ReadonlyArray<string>>([])
+  return { open: (url: string) => Ref.update(opened, (all) => [...all, url]), opened: Ref.get(opened) }
+})
 
 describe("Search", () => {
   it.effect("入力すると検索し、見つかったページへのリンクを並べる", () =>
@@ -59,6 +70,52 @@ describe("Search", () => {
 
       yield* search.expect(Locator.text("見つかりませんでした。")).toExist()
       yield* search.expect(Locator.tag("a")).toHaveCount(0)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("原文のURLを入れると、探さずに、その日本語訳へのリンクを出す。送るとそのページを開く", () =>
+    Effect.gen(function* () {
+      const queries = yield* Ref.make(0)
+      const { open, opened } = yield* recordOpened
+      const search = yield* play({ search: () => Ref.update(queries, (count) => count + 1).pipe(Effect.as([hit])) }, open)
+
+      yield* search.type(input, "https://code.visualstudio.com/docs/editing/codebasics#_keyboard-shortcuts")
+
+      yield* search.expect(Locator.tag("a")).toHaveAttribute("href", "/code.visualstudio.com/docs/editing/codebasics/")
+      expect(yield* Ref.get(queries)).toBe(0)
+
+      yield* search.fire(form, "submit")
+
+      expect(yield* opened).toEqual(["/code.visualstudio.com/docs/editing/codebasics/"])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("対象外のURLを入れると、開けない理由を伝え、送っても何も開かない", () =>
+    Effect.gen(function* () {
+      const { open, opened } = yield* recordOpened
+      const search = yield* play({ search: () => Effect.succeed([hit]) }, open)
+
+      yield* search.type(input, "https://example.com/docs/a")
+      yield* search.expect(status).toHaveText("example.comには、まだ対応していません。")
+      yield* search.expect(Locator.tag("a")).toHaveCount(0)
+
+      yield* search.fire(form, "submit")
+      expect(yield* opened).toEqual([])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("言葉を入れて送ると、先頭の結果を開く。結果が無ければ何も開かない", () =>
+    Effect.gen(function* () {
+      const { open, opened } = yield* recordOpened
+      const search = yield* play({ search: (query) => Effect.succeed(query === "アクセス" ? [hit] : []) }, open)
+
+      yield* search.type(input, "無い言葉")
+      yield* search.fire(form, "submit")
+
+      yield* search.type(input, "アクセス")
+      yield* search.fire(form, "submit")
+
+      expect(yield* opened).toEqual([hit.url])
     }).pipe(Effect.scoped)
   )
 })

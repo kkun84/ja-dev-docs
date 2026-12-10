@@ -1,37 +1,81 @@
-// 訳したページの画面。最上位のヘッダーの下に、原文のサイトと同じ作りで本文を出す。
+// 訳したページの画面。このサイトの枠に開いた穴の奥に、原文のサイトと同じ作りで本文を出す。
 // VS Codeは左のナビゲーション、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左のナビゲーション、題名と導入文、本文と目次。
+// 原文への道、訳したモデルの切り替え、帰属表示のような、このサイトのものは枠(上の帯と台座)に置き、穴の中には置かない。
 import { Schema } from "effect"
 import { HtmlHead } from "effect/ui/html"
-import { Head } from "effect/ui"
+import { Head, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { RenderedMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
-import { islandSlot, SITE_NAME, SiteFooter, SiteHeader } from "./chrome.ts"
+import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
 import { GithubHeader, VscodeHeader } from "./origin-header.ts"
+import { siteListPath } from "./pages.ts"
 
 type Variant = Article["variants"][number]
 
-const Attribution = <M>(h: Html.H<M>, { attribution }: Variant) =>
-  h.aside
-    .class("attribution")
+const commitLink = <M>(h: Html.H<M>, { attribution }: Variant) =>
+  attribution.commit === undefined ? "不明" : h.a.attr("href", attribution.commit.url).children(attribution.commit.short)
+
+// 帰属表示。訳したページの最後に、このサイトの注記として訳ごとに出す。見せるのは表示中の訳のものだけで、切り替えは島(ModelSwitch)が行う。
+const Attributions = <M>(h: Html.H<M>, article: Article) =>
+  h.footer
+    .class("attribution-block")
+    .attr("data-pagefind-ignore", "all")
     .children(
-      h.p.children(
-        "このページは、",
-        h.a.attr("href", attribution.url).children(attribution.url),
-        " を日本語に機械翻訳したものです。原著者は",
-        attribution.license.author,
-        "、ライセンスは",
-        h.a.attr("href", attribution.license.url).children(attribution.license.name),
-        "です。"
-      ),
-      h.p.children(
-        `翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `,
-        attribution.commit === undefined ? "不明" : h.a.attr("href", attribution.commit.url).children(attribution.commit.short),
-        "。誤りがありうるので、正確な内容は原文を確認してください。"
+      Seal(h, null),
+      h.div.children(
+        article.variants.map((variant, index) => {
+          const { attribution } = variant
+          return h.div
+            .class("attribution")
+            .attr("data-model", variant.model)
+            .attr("hidden", index > 0 ? "" : undefined)
+            .children(
+              h.p.children(
+                "このページは、",
+                h.a.attr("href", attribution.url).children(attribution.url),
+                " を日本語に機械翻訳したものです。原著者は",
+                attribution.license.author,
+                "、ライセンスは",
+                h.a.attr("href", attribution.license.url).children(attribution.license.name),
+                "です。"
+              ),
+              h.p.children(`翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `, commitLink(h, variant), "。")
+            )
+        }),
+        h.p.children(`${SITE_NAME}は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
       )
     )
+
+// 上の帯の「非公式の機械翻訳」を押すと開く説明。原文への道と、訳したモデルの切り替えもここに置く。
+const About = <M>(h: Html.H<M>, article: Article) => [
+  h.h2.children("この訳について"),
+  h.p.children(
+    `${article.source}のページを機械翻訳した、非公式の日本語訳です。原文のサイトの運営者とは関係ありません。誤りがありうるので、正確な内容は原文を確認してください。`
+  ),
+  h.div
+    .class("actions")
+    .children(h.a.class("button button-primary").attr("href", article.url).children("原文(英語)を開く", icon(h, "external"))),
+  article.variants.length > 1 ? islandSlot(h, "model-switch") : null,
+  ...article.variants.map((variant, index) =>
+    h.dl
+      .class("facts")
+      .attr("data-model", variant.model)
+      .attr("hidden", index > 0 ? "" : undefined)
+      .children(
+        h.div.children(h.dt.children("翻訳したモデル"), h.dd.children(variant.attribution.model)),
+        h.div.children(h.dt.children("翻訳した日"), h.dd.children(variant.attribution.date)),
+        h.div.children(h.dt.children("原文のコミット"), h.dd.children(commitLink(h, variant))),
+        h.div.children(h.dt.children("原著者"), h.dd.children(variant.attribution.license.author)),
+        h.div.children(
+          h.dt.children("ライセンス"),
+          h.dd.children(h.a.attr("href", variant.attribution.license.url).children(variant.attribution.license.name))
+        )
+      )
+  )
+]
 
 // モデルごとの訳。既定以外は隠し、検索の索引にも入れない。切り替えは島(ModelSwitch)が行う。
 const Variants = <M>(h: Html.H<M>, article: Article) =>
@@ -47,16 +91,13 @@ const Variants = <M>(h: Html.H<M>, article: Article) =>
           flavor: article.flavor,
           prefix: `v${index}`,
           icons: variant.rendered.icons
-        }),
-        Attribution(h, variant)
+        })
       )
   )
 
 /** 本文の周りに出す短い文。既定の訳の本文と同じ部品で描く。 */
 const snippetView = <M>(h: Html.H<M>, article: Article, rendered: RenderedMarkdown, prefix: string) =>
   hastView(h, rendered.tree.children, { stashIds: false, flavor: article.flavor, prefix, icons: rendered.icons })
-
-const ModelSlot = <M>(h: Html.H<M>, article: Article) => (article.variants.length > 1 ? islandSlot(h, "model-switch") : null)
 
 const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string) => {
   const toc = article.variants[0]?.rendered.toc ?? []
@@ -71,8 +112,19 @@ const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string
         )
 }
 
-const OriginalLink = <M>(h: Html.H<M>, article: Article) =>
-  h.p.class("original-link").children(h.a.attr("href", article.url).children("原文(英語)を読む"))
+// 狭い画面で、左のナビゲーションを開くボタン。原文のサイトと同じく、本文の上に置く。JavaScriptを使わず、HTMLの`popover`で開く。
+const SIDE_NAV = "side-nav"
+
+const NavOpener = <M>(h: Html.H<M>, label: string) =>
+  h.button
+    .class("nav-opener")
+    .attr("type", "button")
+    .attr("popovertarget", SIDE_NAV)
+    .attr("data-pagefind-ignore", "all")
+    .children(h.span.class("nav-opener-icon").attr("aria-hidden", "true"), label)
+
+const SideNav = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
+  h.aside.class("side-nav").attr("id", SIDE_NAV).attr("popover", "").attr("data-pagefind-ignore", "all").children(children)
 
 // 原文のサイトと同じく、リリースノートの題名の下に日付とエディション、ダウンロードの一覧を出す。文言、リンク、aria-labelは原文のまま。
 // `target`がURLなら、版によらないそのURLへのリンク(Linuxで使うArmの説明)。
@@ -158,30 +210,19 @@ const ReleaseInfo = <M>(h: Html.H<M>, article: Article) => {
 const Approved = <M>(h: Html.H<M>, article: Article) =>
   article.approved === undefined ? null : h.div.class("body-footer").children(article.approved)
 
+// 本文。Pagefindが索引にするのは、この中だけ。
+const Content = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
+  h.main.class("content").attr("id", "main").children(h.article.attr("data-pagefind-body", "").children(children))
+
 const vscodeView = <M>(h: Html.H<M>, article: Article) =>
   h.div.class("layout layout-vscode").children(
-    h.aside
-      .class("side-nav")
-      .attr("data-pagefind-ignore", "all")
-      .children(
-        h.nav
-          .attr("aria-label", "トピック")
-          .children(h.h2.class("side-nav-title").children(article.nav.title), NavList(h, article.nav, article.id, article.trail))
-      ),
-    h.main
-      .class("content")
-      .attr("id", "main")
-      .children(
-        h.article
-          .attr("data-pagefind-body", "")
-          .children(
-            h.h1.children(article.title),
-            ReleaseInfo(h, article),
-            h.div.class("article-tools").attr("data-pagefind-ignore", "all").children(ModelSlot(h, article), OriginalLink(h, article)),
-            Variants(h, article),
-            Approved(h, article)
-          )
-      ),
+    NavOpener(h, article.nav.title),
+    SideNav(h, [
+      h.nav
+        .attr("aria-label", "トピック")
+        .children(h.h2.class("side-nav-title").children(article.nav.title), NavList(h, article.nav, article.id, article.trail))
+    ]),
+    Content(h, [h.h1.children(article.title), ...(ReleaseInfo(h, article) ?? []), ...Variants(h, article), Approved(h, article)]),
     h.aside
       .class("page-toc")
       .attr("data-pagefind-ignore", "all")
@@ -217,13 +258,13 @@ const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
 const PermissionsCallout = <M>(h: Html.H<M>, article: Article) => {
   const { permissions, product } = article.snippets
   const icons: RenderedMarkdown["icons"] = article.variants[0]?.rendered.icons ?? new Map()
-  const statement = (className: string, icon: string, rendered: RenderedMarkdown | undefined) =>
+  const statement = (className: string, octicon: string, rendered: RenderedMarkdown | undefined) =>
     rendered === undefined
       ? null
       : h.div
           .class(className)
           .attr("data-testid", className)
-          .children(octiconView(h, icons.get(icon), icon, ""), h.div.children(snippetView(h, article, rendered, className)))
+          .children(octiconView(h, icons.get(octicon), octicon, ""), h.div.children(snippetView(h, article, rendered, className)))
   return permissions === undefined && product === undefined
     ? null
     : h.div
@@ -258,46 +299,37 @@ const ChildPages = <M>(h: Html.H<M>, article: Article) =>
 const githubView = <M>(h: Html.H<M>, article: Article) => {
   const navTitleHref = article.nav.page === undefined ? undefined : `/${article.nav.page}/`
   return h.div.class("layout layout-github").children(
-    Breadcrumbs(h, article),
-    h.aside
-      .class("side-nav")
-      .attr("data-pagefind-ignore", "all")
-      .children(
-        h.nav
-          .attr("aria-label", "製品のナビゲーション")
-          .children(
-            h.h2
-              .class("side-nav-title")
-              .children(navTitleHref === undefined ? article.nav.title : h.a.attr("href", navTitleHref).children(article.nav.title)),
-            NavList(h, article.nav, article.id, article.trail)
-          )
-      ),
-    h.main
-      .class("content")
-      .attr("id", "main")
-      .children(
-        h.article.attr("data-pagefind-body", "").children(
-          h.div.class("article-head").children(
-            h.h1.children(article.title),
-            article.snippets.lead === undefined
-              ? null
-              : h.div
-                  .class("lead")
-                  .attr("data-testid", "lead")
-                  .children(snippetView(h, article, article.snippets.lead, "lead")),
-            PermissionsCallout(h, article),
-            h.div.class("article-tools").attr("data-pagefind-ignore", "all").children(ModelSlot(h, article), OriginalLink(h, article)),
-            Pickers(h, article)
-          ),
-          h.div.class("article-grid").children(
-            h.div
-              .class("article-toc")
-              .attr("data-pagefind-ignore", "all")
-              .children(Toc(h, article, "この記事の内容", "toc")),
-            h.div.class("article-body").children(Variants(h, article), ChildPages(h, article))
-          )
+    h.div.class("crumbs-row").children(NavOpener(h, article.nav.title), Breadcrumbs(h, article)),
+    SideNav(h, [
+      h.nav
+        .attr("aria-label", "製品のナビゲーション")
+        .children(
+          h.h2
+            .class("side-nav-title")
+            .children(navTitleHref === undefined ? article.nav.title : h.a.attr("href", navTitleHref).children(article.nav.title)),
+          NavList(h, article.nav, article.id, article.trail)
         )
+    ]),
+    Content(h, [
+      h.div.class("article-head").children(
+        h.h1.children(article.title),
+        article.snippets.lead === undefined
+          ? null
+          : h.div
+              .class("lead")
+              .attr("data-testid", "lead")
+              .children(snippetView(h, article, article.snippets.lead, "lead")),
+        PermissionsCallout(h, article),
+        Pickers(h, article)
+      ),
+      h.div.class("article-grid").children(
+        h.div
+          .class("article-toc")
+          .attr("data-pagefind-ignore", "all")
+          .children(Toc(h, article, "この記事の内容", "toc")),
+        h.div.class("article-body").children(Variants(h, article), ChildPages(h, article))
       )
+    ])
   )
 }
 
@@ -312,12 +344,15 @@ export const articlePage = (article: Article) =>
       ...(article.description === undefined ? [] : [HtmlHead.meta({ name: "description", content: article.description })])
     ],
     view: (h) =>
-      h.div
-        .class(`page page-${article.flavor}`)
-        .children(
-          SiteHeader(h),
-          article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
-          article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
-          SiteFooter(h)
-        )
+      h.div.class("page page-article").children(
+        ArticleChrome(h, { url: article.url, list: siteListPath(new URL(article.url).host) }, About(h, article)),
+        h.div
+          .class(`sheet well well-${article.flavor}`)
+          .attr("id", "sheet")
+          .children(
+            article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
+            article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
+            Attributions(h, article)
+          )
+      )
   })

@@ -3,7 +3,7 @@ import { Data, Effect, Layer, Schema, Stream } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { CodeClipboard, CopyButton, Keybinding, Picker, PickerPreference, ReaderOs, TabGroups, Tabs } from "./body.ts"
 import { ModelPreference, ModelSwitch } from "./model-switch.ts"
-import { Search, SiteIndex } from "./search.ts"
+import { PageOpener, Search, SiteIndex } from "./search.ts"
 
 /** ページに埋め込む島。HTMLと、ブラウザで引き継ぐための描画の状態。 */
 export interface Island {
@@ -14,6 +14,7 @@ export interface Island {
 const serverLayer = Layer.mergeAll(
   Layer.succeed(ModelPreference, { saved: Effect.succeedNone, show: () => Effect.void }),
   Layer.succeed(SiteIndex, { search: () => Effect.succeed([]) }),
+  Layer.succeed(PageOpener, { open: () => Effect.void }),
   Layer.succeed(PickerPreference, {
     read: () => Effect.succeed({ query: undefined, cookie: undefined, os: "other" }),
     show: () => Effect.void
@@ -33,12 +34,6 @@ const islandOf = (rendered: { readonly html: string; readonly state: Parameters<
   html: rendered.html,
   state: HtmlServer.serializeState(rendered.state)
 })
-
-/** ヘッダーの検索欄。 */
-export const renderSearch = HtmlServer.renderToHtml(Search, {}, { ...OPTIONS, key: "search" }).pipe(
-  Effect.map(islandOf),
-  Effect.provide(serverLayer)
-)
 
 /** 訳のモデルの切り替え。 */
 export const renderModelSwitch = (models: ReadonlyArray<{ readonly model: string; readonly label: string }>) =>
@@ -80,6 +75,11 @@ export const renderIsland = (name: string, props: unknown, key: string): Effect.
         Schema.decodeUnknownEffect(Keybinding.props)(props).pipe(
           Effect.flatMap((decoded) => HtmlServer.renderToHtml(Keybinding, decoded, options))
         )
+      )
+    case "search":
+      return finish(
+        name,
+        Schema.decodeUnknownEffect(Search.props)(props).pipe(Effect.flatMap((decoded) => HtmlServer.renderToHtml(Search, decoded, options)))
       )
     case "copy":
       return finish(

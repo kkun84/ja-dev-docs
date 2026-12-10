@@ -1,6 +1,22 @@
 // 描画した画面を、1枚のHTML文書にする。ビルド(build-site.ts)と、見本の本文で島を確かめるE2Eテストが使う。
+import { fileURLToPath } from "node:url"
+import { buildSync } from "esbuild"
 import { Effect } from "effect"
 import { IslandRenderError, renderIsland, type Island } from "../site/islands/server.ts"
+
+// 描く前に動かすスクリプト(site/head.ts)。読者の設定を<html>に書くので、外のファイルにせず<head>に埋め込む。
+const HEAD_SCRIPT = (
+  buildSync({
+    entryPoints: [fileURLToPath(new URL("../site/head.ts", import.meta.url))],
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2022",
+    minify: true,
+    write: false,
+    logLevel: "warning"
+  }).outputFiles[0]?.text ?? ""
+).trim()
 
 /** サイトの部品(CSSとブラウザのJS)を置く場所。 */
 export const ASSETS = "/_site"
@@ -88,6 +104,9 @@ export const documentOf = (
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>${HEAD_SCRIPT}</script>
 ${rendered.head}
 ${[...styles, `${ASSETS}/style.css`].map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="module" src="${ASSETS}/client.js"></script>

@@ -6,8 +6,9 @@ import { display, type ToggleScope as Scope } from "../src/entrypoints/site/disp
 import { CodeClipboard, CopyButton, Keybinding, Picker, PickerPreference, ReaderOs, TabGroups, Tabs } from "./islands/body.ts"
 import { ModelPreference, ModelSwitch } from "./islands/model-switch.ts"
 import { RequestPanel } from "./islands/request.ts"
-import { Search, SearchFailed, SiteIndex, type SearchHit } from "./islands/search.ts"
+import { PageOpener, Search, SearchFailed, SiteIndex, type SearchHit } from "./islands/search.ts"
 import { browserRequestApi, browserTurnstile } from "./request-browser.ts"
+import { startPreferences } from "./preferences.ts"
 
 const MODEL_KEY = "model"
 
@@ -305,6 +306,13 @@ const browserSiteIndex = Layer.effect(
   })
 )
 
+const browserPageOpener = Layer.succeed(PageOpener, {
+  open: (url) =>
+    Effect.sync(() => {
+      globalThis.location.assign(url)
+    })
+})
+
 const requestIsland = (slot: HTMLElement) => {
   const page = slot.dataset["page"]
   const siteKey = slot.dataset["siteKey"]
@@ -338,7 +346,9 @@ const hydrateIsland = (slot: HTMLElement) =>
           Layer.provide(browserModelPreference)
         )
       case "search":
-        return HtmlHydrate.hydrate(Search, {}, slot, state).pipe(Layer.provide(browserSiteIndex))
+        return HtmlHydrate.hydrate(Search, HtmlHydrate.decodeProps(Search, state), slot, state).pipe(
+          Layer.provide(Layer.mergeAll(browserSiteIndex, browserPageOpener))
+        )
       case "picker":
         return HtmlHydrate.hydrate(Picker, HtmlHydrate.decodeProps(Picker, state), slot, state).pipe(Layer.provide(browserPickerPreference))
       case "tabs":
@@ -361,4 +371,36 @@ const main = Effect.forEach([...document.querySelectorAll<HTMLElement>("[data-is
   Effect.flatMap((layers) => Layer.launch(Layer.mergeAll(Layer.empty, ...layers)))
 )
 
+// 入力欄への近道。`/`か、CtrlかCommandと`K`で、検索の窓を開く。窓の無い画面(トップ)では、画面の入力欄へ移る。
+const SEARCH_POPOVER = "search"
+const typing = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+
+document.addEventListener("keydown", (event) => {
+  const combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"
+  const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing(event.target)
+  if (!combo && !slash) {
+    return
+  }
+  const popover = document.querySelector<HTMLElement>(`#${SEARCH_POPOVER}`)
+  const input = document.querySelector<HTMLInputElement>(".lookup input")
+  if (popover === null && input === null) {
+    return
+  }
+  event.preventDefault()
+  if (popover === null) {
+    input?.focus()
+  } else {
+    popover.showPopover()
+  }
+})
+
+// 枠の「原文」は、読んでいる見出しの位置で原文を開く。見出しのIDは原文のサイトと同じにしてある。
+document.querySelector<HTMLAnchorElement>("a.source")?.addEventListener("click", (event) => {
+  if (event.currentTarget instanceof HTMLAnchorElement) {
+    event.currentTarget.hash = globalThis.location.hash
+  }
+})
+
+startPreferences()
 Effect.runFork(main)

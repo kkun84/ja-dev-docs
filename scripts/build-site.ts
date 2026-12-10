@@ -2,10 +2,19 @@ import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
-import { articleOf, loadSite, pagesByHost, REQUEST_PAGE_DIRECTORY, usageOf } from "../src/entrypoints/site/pages.ts"
+import {
+  articleOf,
+  catalogFor,
+  loadSite,
+  NOT_FOUND_PAGE_DIRECTORY,
+  recentFor,
+  REQUEST_PAGE_DIRECTORY,
+  SITES,
+  usageOf
+} from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
-import { renderModelSwitch, renderSearch } from "../site/islands/server.ts"
-import { homePage, listPage, requestPage } from "../site/pages.ts"
+import { renderModelSwitch, type Island } from "../site/islands/server.ts"
+import { homePage, listPage, notFoundPage, requestPage, siteListPage, siteListPath } from "../site/pages.ts"
 import { writeAssets } from "./assets.ts"
 import { CODICONS, documentOf } from "./document.ts"
 
@@ -24,8 +33,7 @@ const write = async (path: string, html: string): Promise<void> => {
 
 const program = Effect.gen(function* () {
   const site = yield* loadSite
-  const search = yield* renderSearch
-  const common = new Map([["search", search]])
+  const common: ReadonlyMap<string, Island> = new Map()
 
   for (const page of site.pages) {
     const article = articleOf(site, page)
@@ -40,20 +48,36 @@ const program = Effect.gen(function* () {
     yield* Effect.promise(() => write(page.id, html))
   }
 
-  const home = yield* HtmlServer.renderToHtml(homePage(usageOf(SITE_URL)), {}, { static: true })
+  const catalog = catalogFor(site.pages)
+  const RECENT = 8
+  const home = yield* HtmlServer.renderToHtml(
+    homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, recent: recentFor(site.pages, RECENT) }),
+    {},
+    { static: true }
+  )
   const homeHtml = yield* documentOf(home, common)
   yield* Effect.promise(() => write("", homeHtml))
-  const hosts = pagesByHost(site.pages).map((host) => ({
-    label: host.label,
-    pages: host.pages.map((page) => ({ id: page.id, title: page.primary.data.title }))
-  }))
-  const list = yield* HtmlServer.renderToHtml(listPage(hosts), {}, { static: true })
+  const list = yield* HtmlServer.renderToHtml(listPage(catalog), {}, { static: true })
   const listHtml = yield* documentOf(list, common)
   yield* Effect.promise(() => write("list", listHtml))
+  // 原文のサイトごとの一覧。ページが増えても、トップと一覧の入口の大きさは変わらない。
+  for (const host of catalog) {
+    const rendered = yield* HtmlServer.renderToHtml(
+      siteListPage(host, SITES.find((entry) => entry.host === host.host)?.home),
+      {},
+      { static: true }
+    )
+    const html = yield* documentOf(rendered, common)
+    yield* Effect.promise(() => write(siteListPath(host.host).slice(1, -1), html))
+  }
   // 訳がまだ無いページの画面。Workerが読んで返す(src/core/request-page.ts)。
   const request = yield* HtmlServer.renderToHtml(requestPage(), {}, { static: true })
   const requestHtml = yield* documentOf(request, common)
   yield* Effect.promise(() => write(REQUEST_PAGE_DIRECTORY, requestHtml))
+  // 開けないURLの画面。これもWorkerが読んで返す。
+  const notFound = yield* HtmlServer.renderToHtml(notFoundPage(SITES), {}, { static: true })
+  const notFoundHtml = yield* documentOf(notFound, common)
+  yield* Effect.promise(() => write(NOT_FOUND_PAGE_DIRECTORY, notFoundHtml))
   return site.pages.length
 })
 

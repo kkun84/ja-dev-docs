@@ -7,7 +7,7 @@ import { Head, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { RenderedMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
-import { ArticleBar, Hole, icon, islandSlot, Plinth, SITE_NAME } from "./chrome.ts"
+import { ArticleBar, Hole, HoleFoot, icon, islandSlot, Plinth, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
 import { GithubHeader, VscodeHeader } from "./origin-header.ts"
@@ -345,7 +345,8 @@ export const articlePage = (article: Article) =>
             .class(`well well-${article.flavor}`)
             .children(
               article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
-              article.flavor === "github" ? githubView(h, article) : vscodeView(h, article)
+              article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
+              HoleFoot(h)
             ),
           Plinth(h, Attributions(h, article))
         )

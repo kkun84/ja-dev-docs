@@ -148,8 +148,18 @@ export const ArticleBar = <M, C extends View.Children<M, never>>(h: Html.H<M>, s
   ]
 }
 
-/** 枠に開いた穴。画面に固定し、穴の縁の影を本文の上に落とす。中身は持たない。 */
-export const Hole = <M>(h: Html.H<M>) => h.div.class("hole").attr("aria-hidden", "true")
+/**
+ * 穴の角1つ。円弧ではなく、直線から曲率が連続して変わる曲線(スクワークル)で、枠の面を角の形に埋める。
+ * `border-radius`では描けない形なので、角ごとに置いた要素をSVGのマスクで切り抜く。
+ */
+const Corner = <M>(h: Html.H<M>, at: "tl" | "tr" | "bl" | "br") => h.span.class(`corner corner-${at}`)
+
+/** 枠に開いた穴。画面に固定し、枠の面と穴の縁を本文の上に描く。持つのは四隅の角だけ。 */
+export const Hole = <M>(h: Html.H<M>) =>
+  h.div.class("hole").attr("aria-hidden", "true").children(Corner(h, "tl"), Corner(h, "tr"), Corner(h, "bl"), Corner(h, "br"))
+
+/** 穴の下の縁。ページの最後で、台座の上の辺と穴の下の角になる。穴の奥(`.well`)の最後に置く。 */
+export const HoleFoot = <M>(h: Html.H<M>) => h.div.class("hole-foot").attr("aria-hidden", "true").children(Corner(h, "bl"), Corner(h, "br"))
 
 /**
  * 台座。ページの最後で枠の下の辺が広がり、このサイトとして伝えることを載せる。

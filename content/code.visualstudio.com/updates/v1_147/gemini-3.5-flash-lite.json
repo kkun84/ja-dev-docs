@@ -2,30 +2,77 @@
   "url": "https://code.visualstudio.com/updates/v1_147",
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_147.md",
-  "commit": "9dc724b7639dad57bf0c0dc25fc42c2f1c5d7d2f",
-  "translatedAt": "2026-11-16T16:19:38.365Z",
+  "translatedAt": "2026-12-10T15:49:01.686Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash@low"
   ],
-  "segments": 30,
+  "segments": 254,
   "segmentsByModel": {
-    "gemini-3.5-flash-lite": 30
+    "gemini-3.5-flash-lite": 251
   },
-  "untranslated": [],
+  "untranslated": [
+    10,
+    133,
+    252
+  ],
   "headings": [
-    "Visual Studio Code 1.147 <!-- %IF INSIDERS % (Insiders) %ENDIF % -->",
-    "November 12, 2026",
-    "November 11, 2026",
-    "November 10, 2026"
+    "Visual Studio Code 1.147",
+    "Release highlights",
+    "Agent sessions",
+    "Send Later for chat requests (Experimental)",
+    "Save and resume drafts (Experimental)",
+    "Share remote environments as GitHub Environments",
+    "Keep chat sessions across Dev Container rebuilds (Experimental)",
+    "Inbox mode improvements (Experimental)",
+    "Agent experience",
+    "Decision model-based model routers (Experimental)",
+    "Model comparison improvements (Preview)",
+    "HTML previews and native visuals in agent responses",
+    "Automations",
+    "More context for assisted permissions",
+    "Arrange the Details panel around the editor (Experimental)",
+    "View extension info",
+    "Chat",
+    "Attach screenshots of other apps (Experimental)",
+    "Capture and mark up images in chat",
+    "Inline chat attachment pills (Experimental)",
+    "MCP",
+    "Skills over MCP",
+    "Browser integration",
+    "Let agents use your browser with browser use (Preview)",
+    "Preview remote HTML files in the integrated browser (Preview)",
+    "Open non-localhost links in the integrated browser",
+    "Turn off dimming in the integrated browser",
+    "Sandboxing",
+    "Retry with updated permissions inside the sandbox",
+    "Accessibility",
+    "Clearer focus and session attention",
+    "Editor Experience",
+    "Customize panel corners and spacing",
+    "Connected panel tabs (Experimental)",
+    "Edit Markdown tables cell by cell",
+    "Collapsible details sections in the Markdown editor",
+    "Enterprise",
+    "Permit Claude and Codex alongside managed settings",
+    "Regular expressions in managed shell permission rules",
+    "Contributions to extensions",
+    "GitHub Pull Requests",
+    "Deprecated features and settings",
+    "New deprecations in this release",
+    "Upcoming deprecations",
+    "Thank you",
+    "Issue tracking",
+    "Pull requests",
+    "<!-- RELEASE_THANK_YOU_END -->"
   ],
   "unresolvedLiquid": [],
   "steps": [
     {
       "spec": "gemini-3.5-flash-lite",
-      "sent": 30,
+      "sent": 254,
       "failed": [
         {
           "id": 1,
@@ -206,17 +253,1406 @@
           "errors": [
             "request"
           ]
+        },
+        {
+          "id": 31,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 32,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 33,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 34,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 35,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 36,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 37,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 38,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 39,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 40,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 41,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 42,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 43,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 44,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 45,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 46,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 47,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 48,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 49,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 50,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 51,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 52,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 53,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 54,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 55,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 56,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 57,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 58,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 59,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 60,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 61,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 62,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 63,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 64,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 65,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 66,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 67,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 68,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 69,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 70,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 71,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 72,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 73,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 74,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 75,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 76,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 77,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 78,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 79,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 80,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 81,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 82,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 83,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 84,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 85,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 86,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 87,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 88,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 89,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 90,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 91,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 92,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 93,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 94,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 95,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 96,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 97,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 98,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 99,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 100,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 101,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 102,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 103,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 104,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 105,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 106,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 107,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 108,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 109,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 110,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 111,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 112,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 113,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 114,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 115,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 116,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 117,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 118,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 119,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 120,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 121,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 122,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 123,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 124,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 125,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 126,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 127,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 128,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 129,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 130,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 131,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 132,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 133,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 134,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 135,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 136,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 137,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 138,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 139,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 140,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 141,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 142,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 143,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 144,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 145,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 146,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 147,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 148,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 149,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 150,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 151,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 152,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 153,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 154,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 155,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 156,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 157,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 158,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 159,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 160,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 161,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 162,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 163,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 164,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 165,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 166,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 167,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 168,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 169,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 170,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 171,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 172,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 173,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 174,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 175,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 176,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 177,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 178,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 179,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 180,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 181,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 182,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 183,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 184,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 185,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 186,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 187,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 188,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 189,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 190,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 191,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 192,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 193,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 194,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 195,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 196,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 197,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 198,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 199,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 200,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 201,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 202,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 203,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 204,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 205,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 206,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 207,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 208,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 209,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 210,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 211,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 212,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 213,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 214,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 215,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 216,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 217,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 218,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 219,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 220,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 221,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 222,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 223,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 224,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 225,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 226,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 227,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 228,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 229,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 230,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 231,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 232,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 233,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 234,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 235,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 236,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 237,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 238,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 239,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 240,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 241,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 242,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 243,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 244,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 245,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 246,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 247,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 248,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 249,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 250,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 251,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 252,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 253,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 254,
+          "errors": [
+            "request"
+          ]
         }
       ],
-      "seconds": 306.5,
-      "error": "request: HTTP 503"
+      "error": "request: HTTP 503",
+      "seconds": 247.08
     },
     {
       "spec": "gemini-3.5-flash-lite",
-      "sent": 30,
-      "failed": [],
+      "sent": 254,
+      "failed": [
+        {
+          "id": 10,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 133,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 252,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
       "finishReason": "STOP",
-      "seconds": 4.277
+      "seconds": 95.044
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
+      "sent": 3,
+      "failed": [
+        {
+          "id": 10,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 133,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 252,
+          "errors": [
+            "request"
+          ]
+        }
+      ],
+      "error": "request: HTTP 503",
+      "seconds": 186.112
     }
   ]
 }

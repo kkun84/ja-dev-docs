@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { TestRecorder, testLayer, type TestOptions } from "../layers/test/index.ts"
 import { RequestQueue } from "./ports.ts"
-import { requestStatus, requestTranslation, resolvePage } from "./request.ts"
+import { dispatchIfQueued, requestStatus, requestTranslation, resolvePage } from "./request.ts"
 
 const VSCODE = "microsoft/vscode-docs"
 const files = { [`${VSCODE}:docs/a.md`]: "Text.\n" }
@@ -147,4 +147,27 @@ describe("resolvePage", () => {
     expect(resolvePage("/favicon.ico")).toStrictEqual({ kind: "not-found" })
     expect(resolvePage("/docs.github.com/en/enterprise-server@3.10/x")).toStrictEqual({ kind: "not-found" })
   })
+})
+
+describe("dispatchIfQueued", () => {
+  it.effect("順番待ちのページがあれば、翻訳のワークフローを起動する", () =>
+    Effect.gen(function* () {
+      yield* (yield* RequestQueue).add(PAGE)
+      const queued = yield* dispatchIfQueued()
+
+      expect(queued).toBe(1)
+      expect((yield* (yield* TestRecorder).read).dispatches).toBe(1)
+    }).pipe(Effect.provide(testLayer({ files })))
+  )
+
+  it.effect("順番待ちが無ければ起動しない", () =>
+    Effect.gen(function* () {
+      yield* (yield* RequestQueue).add(PAGE)
+      yield* (yield* RequestQueue).takeNext(5)
+      const queued = yield* dispatchIfQueued()
+
+      expect(queued).toBe(0)
+      expect((yield* (yield* TestRecorder).read).dispatches).toBe(0)
+    }).pipe(Effect.provide(testLayer({ files })))
+  )
 })

@@ -93,3 +93,16 @@ export const resolvePage = (pathname: string): PageReply => {
   const page = idOf(ref)
   return pathname === `/${page}` ? { kind: "untranslated", page } : { kind: "redirect", location: `/${page}` }
 }
+
+/**
+ * 順番待ちのページが残っていれば、翻訳のワークフローを起動する。Workerの定期実行から呼ぶ。
+ *
+ * リクエストのたびの起動が失敗したときや、GitHub Actionsの定期実行が遅れたときにも、列が止まらないようにする。
+ */
+export const dispatchIfQueued = Effect.fn("dispatchIfQueued")(function* () {
+  const queued = yield* (yield* RequestQueue).countQueued
+  if (queued > 0) {
+    yield* (yield* WorkflowDispatcher).dispatch
+  }
+  return queued
+})

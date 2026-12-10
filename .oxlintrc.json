@@ -38,7 +38,7 @@
     "typescript/await-thenable": "error",
     "typescript/no-unnecessary-type-assertion": "error"
   },
-  "ignorePatterns": ["dist", "coverage", ".astro", ".cloudflare", "content"],
+  "ignorePatterns": ["dist", "coverage", ".astro", ".cloudflare", "content", "test-results", "playwright-report"],
   "overrides": [
     {
       "files": ["**/*.test.ts"],

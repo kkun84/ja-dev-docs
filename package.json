@@ -17,7 +17,8 @@
     "check": "pnpm -s lint && pnpm -s typecheck && pnpm -s test:coverage && pnpm -s build && pnpm -s build:worker",
     "prepare": "lefthook install",
     "build:worker": "node scripts/build-worker.ts",
-    "sync": "astro sync"
+    "sync": "astro sync",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.7",

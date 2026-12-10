@@ -44,6 +44,27 @@ jobs:
       - name: Check
         run: pnpm check
 
+  # ビルドしたサイトとWorkerを手元のworkerdで動かし、ブラウザで操作する。
+  # Playwrightのブラウザは、Nixの開発環境の外で、Ubuntuの依存ごと入れる。
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm build:worker
+      - run: pnpm test:e2e
+
   nix:
     name: nix
     runs-on: ubuntu-24.04

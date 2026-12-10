@@ -31,6 +31,7 @@ Workerは小さく保ちます。訳文やMarkdownの解析(`src/core`の`page.t
 - 原文の写しは`test/fixtures`にあります。整形もlintもしません。
 - `src/services`のテストは`src/layers/test`の層を使います。順番待ちの列は、本番と同じSQLを、マイグレーションを当てたメモリ上のSQLiteに実行します。
 - 待ち時間のある手順は、`src/layers/test/time.ts`の`passTime`でテストの時計を進めて動かします。
+- E2Eテストは`e2e/`にあり、Playwrightで動かします。ビルドしたサイトとWorkerを`scripts/local-worker.ts`が手元のworkerdで動かし、Workerが外へ出すfetchにはテストが答えます。Workerかサイトを変えたら、`pnpm build`と`pnpm build:worker`の後に`pnpm test:e2e`を実行します。CIでは別のジョブで動きます。
 
 ## 守ること
 

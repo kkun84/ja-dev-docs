@@ -14,7 +14,15 @@
     "site/pages/**/*.astro"
   ],
   // リポジトリの道具。ビルドやlintのスクリプトと、テスト。
-  "supportEntry": ["scripts/*.ts", "scripts/lint/*/cli.ts", "vitest.config.ts", "src/**/*.test.ts", "scripts/**/*.test.ts"],
+  "supportEntry": [
+    "scripts/*.ts",
+    "scripts/lint/*/cli.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "e2e/**/*.spec.ts",
+    "src/**/*.test.ts",
+    "scripts/**/*.test.ts"
+  ],
   "ignorePatterns": [".astro/**", ".cloudflare/**"],
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
@@ -44,7 +52,7 @@
       { "name": "entrypoints-worker", "patterns": ["src/entrypoints/worker/**"] },
       { "name": "entrypoints-site", "patterns": ["src/entrypoints/site/**"] },
       { "name": "site", "patterns": ["site/**"] },
-      { "name": "tooling", "patterns": ["scripts/**", "*.config.ts"] }
+      { "name": "tooling", "patterns": ["scripts/**", "e2e/**", "*.config.ts"] }
     ],
     "rules": [
       { "from": "core", "allow": ["core"] },

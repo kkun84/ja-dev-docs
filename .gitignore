@@ -9,3 +9,5 @@ coverage/
 .direnv/
 .fallow/
 .rumdl_cache/
+test-results/
+playwright-report/

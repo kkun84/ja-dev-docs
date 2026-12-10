@@ -5,6 +5,9 @@
  */
 import { parse as parseYaml } from "yaml"
 import { segmentErrors, tidy, type SegmentError } from "./check.ts"
+import { directiveHtml } from "./directive.ts"
+import { featureHtml, type FeatureStatus } from "./feature.ts"
+import { keybindingHtml } from "./keybinding.ts"
 import { Masker, tokenIds, type Masked } from "./mask.ts"
 import {
   assemble,
@@ -115,6 +118,20 @@ export interface Verdict {
 const bareUrls = (plan: PagePlan, text: string): ReadonlySet<string> =>
   new Set(tokenIds(text).filter((id) => plan.masker.get(id)?.kind === "bareurl"))
 
+const LEADING_MARKER = /^(?:\d{1,9}[.)]|[-*+])[ \t]+/
+
+/**
+ * 原文の断片が`1. `や`- `で始まる(番号付きの見出しなど)とき、訳の同じ記号の後ろの空白を戻す。
+ * 日本語の前の空白を除くと`1.手順`になり、原文と文書構造が変わって訳が落ちるため。
+ */
+const keepLeadingMarker = (source: string, text: string): string => {
+  const marker = LEADING_MARKER.exec(source)?.[0]
+  const bare = marker?.trimEnd()
+  return marker === undefined || bare === undefined || text.startsWith(marker) || !text.startsWith(bare)
+    ? text
+    : marker + text.slice(bare.length).trimStart()
+}
+
 // 本文に訳を差し込み、目印を原文に戻したMarkdown。フロントマターの断片は本文に無いので影響しない。
 const bodyWith = (plan: PagePlan, translations: ReadonlyMap<number, string>): string =>
   plan.masker.unmask(assemble(plan.body, translations))
@@ -148,7 +165,8 @@ export const judge = (plan: PagePlan, sent: ReadonlyArray<Segment>, output: Read
   const failed: FailedSegment[] = []
   for (const segment of sent) {
     const raw = output.get(segment.id)
-    const text = raw === undefined ? undefined : tidy(plan.masker.repair(raw), bareUrls(plan, segment.text))
+    const text =
+      raw === undefined ? undefined : keepLeadingMarker(segment.text, tidy(plan.masker.repair(raw), bareUrls(plan, segment.text)))
     const errors = segmentErrors(segment.text, text, plan.kinds.get(segment.id))
     if (text !== undefined && errors.length === 0) {
       candidates.set(segment.id, text)
@@ -165,19 +183,33 @@ export interface RenderOptions {
   /** 変数ごとの訳語。書いていない変数は値(英語)のまま。 */
   readonly glossary: Readonly<Record<string, string>>
   readonly keybinding?: ((command: string) => Keybinding | undefined) | undefined
+  /** VS Codeの`feature(名前)`の、機能の状態。 */
+  readonly feature?: ((id: string) => FeatureStatus | undefined) | undefined
 }
 
 const renderKeybinding = (masked: Masked, options: RenderOptions): string => {
   const command = capture(/kb\(([\w.-]+)\)/.exec(masked.original), 1)
   const keys = options.keybinding?.(command)
-  return keys === undefined ? `\`${command}\`` : `<kbd title="macOS: ${keys.mac}">${keys.win}</kbd>`
+  return keys === undefined ? `\`${command}\`` : keybindingHtml(command, keys)
 }
 
-const renderMasked =
-  (options: RenderOptions) =>
-  (masked: Masked): string => {
+const renderFeature = (masked: Masked, options: RenderOptions): string => {
+  const id = capture(/feature\(([\w-]+)\)/.exec(masked.original), 1)
+  const status = options.feature?.(id)
+  return status === undefined ? masked.original : featureHtml(id, status)
+}
+
+// 目印を、訳文に書く形に戻す関数。ブロックのタグの属性の中の目印も、同じ関数で戻す。
+const renderMasked = (options: RenderOptions, masker: Masker): ((masked: Masked) => string) => {
+  const render = (masked: Masked): string => {
     if (masked.kind === "kbd") {
       return renderKeybinding(masked, options)
+    }
+    if (masked.kind === "feature") {
+      return renderFeature(masked, options)
+    }
+    if (masked.kind === "directive") {
+      return directiveHtml(masked.original, (value) => masker.unmask(value, render)) ?? masked.original
     }
     if (masked.kind !== "variable") {
       return masked.original
@@ -185,10 +217,12 @@ const renderMasked =
     const path = capture(/variables\.([\w.-]+)/.exec(masked.original), 1)
     return options.glossary[path] ?? masked.meaning
   }
+  return render
+}
 
 /** 採った訳を差し込み、目印を戻して、訳文のMarkdownを組み立てる。訳が無い断片は原文のまま残す。 */
 export const renderPage = (plan: PagePlan, translations: ReadonlyMap<number, string>, options: RenderOptions): string => {
-  const render = renderMasked(options)
+  const render = renderMasked(options, plan.masker)
   const body = plan.masker.unmask(assemble(plan.body, translations), render)
   const lines = plan.frontLines?.map((line, index) => {
     const translated = translations.get(plan.frontSegments.get(index)?.id ?? 0)
@@ -206,7 +240,8 @@ export const untranslatedIds = (plan: PagePlan, translations: ReadonlyMap<number
 
 const LIQUID_TAG = /\{%-?\s*(\w+)[^%\n]*%\}/g
 // 訳すときに目印にするタグ。展開できずに残ったものには数えない。
-const EXPECTED_TAGS: ReadonlySet<string> = new Set(["data", "raw", "endraw"])
+// VS Codeのタブとaction-card(`{% action-card %}`は`action`と読む)は、表示用のHTMLにする。
+const EXPECTED_TAGS: ReadonlySet<string> = new Set(["data", "raw", "endraw", "tabs", "tab", "action"])
 
 /** 展開できずに原文に残ったLiquidのタグの名前。表示が崩れる原因になるので、記録に残す。 */
 export const unresolvedLiquid = (text: string): ReadonlyArray<string> => [

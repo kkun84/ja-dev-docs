@@ -8,7 +8,7 @@ import type { Heading, Html, Nodes, TableCell } from "mdast"
 import { toString } from "mdast-util-to-string"
 import { HTML_TAG, parseMarkdown } from "./markdown.ts"
 import type { Masker } from "./mask.ts"
-import { capture } from "./text.ts"
+import { capture, mapLinesOutsideFences } from "./text.ts"
 
 export type SegmentKind = "paragraph" | "heading" | "cell" | "html" | "front"
 
@@ -38,10 +38,11 @@ export interface Prepared {
   readonly headings: ReadonlyArray<string>
 }
 
-/** VS Codeの`kb(コマンド)`の、既定のキー割り当て。 */
+/** VS Codeの`kb(コマンド)`の、OSごとの既定のキー割り当て。読者に見せる書き方にしてある。 */
 export interface Keybinding {
+  readonly osx: string
   readonly win: string
-  readonly mac: string
+  readonly linux: string
 }
 
 export interface MaskOptions {
@@ -59,23 +60,47 @@ const HARD_BREAK = /( {2,}|\\)$/
 const RAW_HTML_START = /<(?:pre|script|style|code|textarea)\b/i
 const RAW_HTML_END = /<\/(?:pre|script|style|code|textarea)>/i
 
+// VS Codeの原文のMarkdocのタグのうち、1行を占めるブロックのタグ(タブとaction-card)。属性の値に`{% data … %}`が入ることがある。
+const DIRECTIVE = /^([ \t]*)(\{%-?\s*\/?(?:tabs|tab|action-card)\b(?:[^"'%\n]|"[^"\n]*"|'[^'\n]*'|%(?!\}))*-?%\})[ \t]*$/
+const DATA_VARIABLE = /\{%-?\s*data\s+variables\.[\w.-]+\s*-?%\}/g
+
 const prefixOf = (line: string): string => capture(CONTINUATION_PREFIX.exec(line), 0)
 
+const maskTag = (tag: string, masker: Masker, options: MaskOptions): string => {
+  const path = VARIABLE.exec(tag)?.[1]
+  const value = path === undefined ? undefined : options.variables(path)
+  return value === undefined ? masker.put("liquid", tag) : masker.put("variable", tag, value)
+}
+
+/**
+ * ブロックのタグの行を目印にし、前後に空行を置く。目印は表示するときにHTMLのブロックに戻すので、前後のMarkdownと分けておく。
+ * タグの中の変数は、別の目印にする。コードブロックの中は変えない。
+ */
+const maskDirectives = (body: string, masker: Masker, options: MaskOptions): string =>
+  mapLinesOutsideFences(body, (line) => {
+    const match = DIRECTIVE.exec(line)
+    if (match === null) {
+      return line
+    }
+    const tag = capture(match, 2).replaceAll(DATA_VARIABLE, (variable) => maskTag(variable, masker, options))
+    return `\n${capture(match, 1)}${masker.put("directive", tag)}\n`
+  })
+
+// 行内コードに書いた`kb(コマンド)`は、行内コードの記号ごと目印にする。表示ではコードにせず、キーの表記にするため。
 const maskKeybindings = (body: string, masker: Masker, keybinding: (command: string) => Keybinding | undefined): string =>
-  body.replaceAll(/\bkb\(([\w.-]+)\)/g, (all, command: string) => {
+  body.replaceAll(/(`?)\bkb\(([\w.-]+)\)\1/g, (all, _tick: string, command: string) => {
     const keys = keybinding(command)
     return masker.put("kbd", all, keys === undefined ? `keyboard shortcut for the command ${command}` : `keyboard shortcut ${keys.win}`)
   })
 
-/** 本文(フロントマターを除いたもの)に、ブロック全体に効く目印を置く。HTMLコメント、Liquidタグ、`kb()`。 */
+/** 本文(フロントマターを除いたもの)に、ブロック全体に効く目印を置く。HTMLコメント、ブロックのタグ、Liquidタグ、`kb()`、`feature()`。 */
 export const maskBlocks = (body: string, masker: Masker, options: MaskOptions): string => {
   const withoutComments = body.replaceAll(/<!--[\s\S]*?-->/g, (comment) => masker.put("comment", comment))
-  const withoutLiquid = withoutComments.replaceAll(LIQUID, (tag) => {
-    const path = VARIABLE.exec(tag)?.[1]
-    const value = path === undefined ? undefined : options.variables(path)
-    return value === undefined ? masker.put("liquid", tag) : masker.put("variable", tag, value)
-  })
-  return options.keybinding === undefined ? withoutLiquid : maskKeybindings(withoutLiquid, masker, options.keybinding)
+  const withoutLiquid = maskDirectives(withoutComments, masker, options).replaceAll(LIQUID, (tag) => maskTag(tag, masker, options))
+  const withoutFeatures = withoutLiquid.replaceAll(/`feature\(([\w-]+)\)`/g, (all, id: string) =>
+    masker.put("feature", all, `status badge of the feature ${id}`)
+  )
+  return options.keybinding === undefined ? withoutFeatures : maskKeybindings(withoutFeatures, masker, options.keybinding)
 }
 
 /** 断片の中で、モデルに書き換えさせたくない行内の部分を目印にする。行内コード、リンク先、URL。 */

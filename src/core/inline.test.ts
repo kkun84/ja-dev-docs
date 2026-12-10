@@ -2,19 +2,25 @@ import { describe, expect, it } from "vitest"
 import { displayInline } from "./inline.ts"
 
 describe("displayInline", () => {
-  it("VS Codeのキーの表記を、コードではなくキーとして出す", () => {
+  it("VS Codeのキーの表記を、原文のサイトと同じくコードではなくキーとして出す。以前の訳文の<kbd>も、コードにしない", () => {
     expect(displayInline('`kbstyle(Alt+Click)`を使用して、`<kbd title="macOS: ⌥⌘Down">Ctrl+Alt+Down</kbd>`を押す')).toBe(
-      '<kbd>Alt+Click</kbd>を使用して、<kbd title="macOS: ⌥⌘Down">Ctrl+Alt+Down</kbd>を押す'
+      '<span class="keybinding">Alt+Click</span>を使用して、<kbd title="macOS: ⌥⌘Down">Ctrl+Alt+Down</kbd>を押す'
     )
   })
 
-  it("キーの表記の中のHTMLの文字はエスケープする", () => {
-    expect(displayInline("`kbstyle(Ctrl+<)`")).toBe("<kbd>Ctrl+&#60;</kbd>")
+  it("キーの表記の中のHTMLとMarkdownの文字は文字参照にする", () => {
+    expect(displayInline("`kbstyle(Ctrl+<)`と`kbstyle(Ctrl+[)`と`kbstyle(Ctrl+\\)`")).toBe(
+      '<span class="keybinding">Ctrl+&#60;</span>と<span class="keybinding">Ctrl+&#91;</span>と<span class="keybinding">Ctrl+&#92;</span>'
+    )
   })
 
-  it("設定の名前を、コードとして出す", () => {
+  it("設定の名前を、設定の名前の印を付けたコードとして出す", () => {
     expect(displayInline("`setting(editor.multiCursorModifier)`[設定](/docs/configure/settings.md)で")).toBe(
-      "`editor.multiCursorModifier`[設定](/docs/configure/settings.md)で"
+      '<span class="setting" data-setting-id="editor.multiCursorModifier"><code>editor.multiCursorModifier</code></span>' +
+        "[設定](/docs/configure/settings.md)で"
+    )
+    expect(displayInline("`setting(files.auto_save)`")).toBe(
+      '<span class="setting" data-setting-id="files.auto&#95;save"><code>files.auto&#95;save</code></span>'
     )
   })
 
@@ -32,6 +38,6 @@ describe("displayInline", () => {
 
   it("コードスパンとコードブロックの中は変えない", () => {
     const markdown = "`_所有者_`と`kbstyle(A)`\n```\n日本_語_です `kbstyle(B)`\n```\n日本_語_です"
-    expect(displayInline(markdown)).toBe("`_所有者_`と<kbd>A</kbd>\n```\n日本_語_です `kbstyle(B)`\n```\n日本*語*です")
+    expect(displayInline(markdown)).toBe('`_所有者_`と<span class="keybinding">A</span>\n```\n日本_語_です `kbstyle(B)`\n```\n日本*語*です')
   })
 })

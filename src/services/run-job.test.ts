@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Option } from "effect"
+import { TestClock } from "effect/testing"
 import type { Segment } from "../core/segment.ts"
 import { TestRecorder, testLayer, type TestOptions } from "../layers/test/index.ts"
 import { passTime } from "../layers/test/time.ts"
@@ -28,7 +29,7 @@ const run = (options: TestOptions, scenario: Scenario) =>
   Effect.gen(function* () {
     const queue = yield* RequestQueue
     yield* Effect.forEach(scenario.queued ?? [], (page) => queue.add(page))
-    const exit = yield* Effect.exit(passTime(runJob({ urls: scenario.urls ?? [], chain: ["a"] })))
+    const exit = yield* Effect.exit(passTime(runJob({ urls: scenario.urls ?? [], variants: [["a"]] })))
     const states = yield* Effect.forEach([A, B, MISSING], (page) =>
       queue.status(page).pipe(Effect.map(Option.map((status) => status.state)), Effect.map(Option.getOrUndefined))
     )
@@ -173,5 +174,16 @@ describe("runJob: 手で指定したページを訳す", () => {
       expect(exit).toStrictEqual(Exit.void)
       expect([...record.written.keys()]).toStrictEqual([`${A}/a`])
     })
+  )
+})
+
+describe("runJob: 無料で使える期限", () => {
+  it.effect("期限を過ぎたモデルで始まる訳す順は使わない", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.UTC(2027, 1, 1))
+      yield* passTime(runJob({ urls: [A], variants: [["a"], ["plamo-3.0-translate-trial"], []] }))
+
+      expect([...(yield* (yield* TestRecorder).read).written.keys()]).toStrictEqual([`${A}/a`])
+    }).pipe(Effect.provide(testLayer({ files })))
   )
 })

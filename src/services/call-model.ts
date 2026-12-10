@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import type { ModelOutput } from "../core/gemini.ts"
+import { mergeOutputs, type ModelOutput } from "../core/gemini.ts"
 import { guideFor } from "../core/guide.ts"
 import { parseSpec } from "../core/model.ts"
 import { legendFor, type PagePlan } from "../core/page.ts"
@@ -23,10 +23,7 @@ type CallError = QuotaExceeded | ModelRequestFailed
 const chunks = <T>(items: ReadonlyArray<T>, size: number): ReadonlyArray<ReadonlyArray<T>> =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size))
 
-export const merge = (outputs: ReadonlyArray<ModelOutput>): ModelOutput => ({
-  translations: new Map(outputs.flatMap((output) => [...output.translations])),
-  finishReason: outputs.map((output) => output.finishReason).find((reason) => reason !== "STOP") ?? "STOP"
-})
+export const merge = mergeOutputs
 
 // 呼ぶ前にその日の回数の枠を使い、上限を超えるなら呼ばずに上限として扱う。
 const callOnce = Effect.fn("callOnce")(function* (plan: PagePlan, spec: string, segments: ReadonlyArray<Segment>, context: PageContext) {

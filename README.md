@@ -47,14 +47,15 @@ GEMINI_API_KEY=... pnpm translate https://code.visualstudio.com/docs/editing/cod
 
 GitHubのリポジトリの設定に、次を登録します。
 
-| 種類         | 名前                    | 中身                                                                                                        |
-| ------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| シークレット | `GEMINI_API_KEY`        | Google AI StudioのAPIキー(登録済み)                                                                         |
-| シークレット | `CLOUDFLARE_API_TOKEN`  | CloudflareのAPIトークン。Workers ScriptsとD1とWorkers Routesの編集、ゾーン`keke.works`のDNSの編集           |
-| シークレット | `CLOUDFLARE_ACCOUNT_ID` | CloudflareのアカウントID                                                                                    |
-| 変数         | `TURNSTILE_SITE_KEY`    | `ja-dev-docs.keke.works`用のTurnstileのサイトキー                                                           |
-| シークレット | `TURNSTILE_SECRET`      | 同じウィジェットの秘密鍵                                                                                    |
-| シークレット | `DISPATCH_TOKEN`        | このリポジトリだけにActionsのRead and writeを持つfine-grained token。Workerがワークフローを起動するのに使う |
+| 種類         | 名前                    | 中身                                                                                                                |
+| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| シークレット | `GEMINI_API_KEY`        | Google AI StudioのAPIキー(登録済み)                                                                                 |
+| シークレット | `PLAMO_API_KEY`         | PLaMo APIのAPIキー(任意)。あれば、各ページをPLaMo 3 Translateでも別に訳す。Freeプランで作り、支払い方法は登録しない |
+| シークレット | `CLOUDFLARE_API_TOKEN`  | CloudflareのAPIトークン。Workers ScriptsとD1とWorkers Routesの編集、ゾーン`keke.works`のDNSの編集                   |
+| シークレット | `CLOUDFLARE_ACCOUNT_ID` | CloudflareのアカウントID                                                                                            |
+| 変数         | `TURNSTILE_SITE_KEY`    | `ja-dev-docs.keke.works`用のTurnstileのサイトキー                                                                   |
+| シークレット | `TURNSTILE_SECRET`      | 同じウィジェットの秘密鍵                                                                                            |
+| シークレット | `DISPATCH_TOKEN`        | このリポジトリだけにActionsのRead and writeを持つfine-grained token。Workerがワークフローを起動するのに使う         |
 
 登録したら、Actionsの`deploy`を手で起動します。D1のデータベースを作り、`ja-dev-docs.keke.works`にデプロイします。その後は、訳が無いページのリクエストで翻訳が動きます。
 

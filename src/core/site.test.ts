@@ -41,6 +41,15 @@ describe("groupPages", () => {
   })
 })
 
+describe("groupPages: 中身の検査の問題", () => {
+  it("中身の検査の問題が残った断片も、訳せなかった断片と同じく数える", () => {
+    const flagged = { page: "a", record: { model: "gemini-3.5-flash-lite", untranslated: [], flagged: [{ id: 1, errors: ["style"] }] } }
+    const pages = groupPages([flagged, variant("a", "plamo-3.0-translate-trial")], (each) => each)
+
+    expect(pages[0]?.primary.record.model).toBe("plamo-3.0-translate-trial")
+  })
+})
+
 describe("節とホスト", () => {
   it("節とホストの名前", () => {
     expect(sectionOf("docs.github.com/en/copilot/how-tos/x")).toBe("docs.github.com/en/copilot")

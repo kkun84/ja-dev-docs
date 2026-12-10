@@ -108,7 +108,7 @@ export const translationPath = (host: string, path: string, model: string): stri
 const MAX_UNTRANSLATED_RATIO = 0.05
 
 /** ページを公開できない理由。`retry`は、時間をおけば訳せる見込みがあること。 */
-interface Unpublishable {
+export interface Unpublishable {
   readonly reason: string
   readonly retry: boolean
 }

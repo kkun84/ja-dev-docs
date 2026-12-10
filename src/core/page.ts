@@ -1,21 +1,18 @@
 /**
- * 1ページの翻訳のうち、モデルを呼ばない部分。骨組みを取り出し、訳を検査し、組み立てる。
+ * 1ページの翻訳のうち、モデルを呼ばない部分。文書構造と訳す断片を取り出し、訳を検査し、組み立てる。
  *
  * モデルを呼ぶ順番と訳し直しは`services`が決める。ここは、渡された訳を採るかどうかと、採った訳の差し込みだけを行う。
  */
 import { parse as parseYaml } from "yaml"
 import { segmentErrors, tidy, type SegmentError } from "./check.ts"
-import { directiveHtml } from "./directive.ts"
-import { featureHtml, type FeatureStatus } from "./feature.ts"
-import { keybindingHtml } from "./keybinding.ts"
-import { Masker, tokenIds, type Masked } from "./mask.ts"
+import { Masker, tokenIds } from "./mask.ts"
+import { unmaskWith, type RenderOptions } from "./render-masked.ts"
 import {
   assemble,
   hasText,
   maskBlocks,
   maskInline,
   prepare,
-  type Keybinding,
   type MaskOptions,
   type Prepared,
   type Segment,
@@ -24,6 +21,8 @@ import {
 import { sameSkeleton, skeletonOf } from "./skeleton.ts"
 import { capture } from "./text.ts"
 import { unresolvedVariables } from "./variables.ts"
+
+export type { RenderOptions } from "./render-masked.ts"
 
 // フロントマターのうち、1行の文として訳すキー。
 const FRONT_MATTER_KEYS: ReadonlySet<string> = new Set(["title", "shortTitle", "PageTitle", "MetaDescription"])
@@ -42,8 +41,6 @@ export interface PlanOptions extends MaskOptions {
 export interface PagePlan {
   readonly masker: Masker
   readonly body: Prepared
-  /** 原文に本文の末尾の改行があったか。 */
-  readonly endsWithNewline: boolean
   /** フロントマターの行。フロントマターが無ければ`undefined`。 */
   readonly frontLines: ReadonlyArray<string> | undefined
   /** フロントマターの行の番号と、その行の値の断片。 */
@@ -58,14 +55,14 @@ export interface PagePlan {
 /** フロントマターと本文に分ける。 */
 export const splitFrontMatter = (text: string): { readonly front: string | undefined; readonly body: string } => {
   const match = FRONT_MATTER.exec(text)
-  return match === null ? { front: undefined, body: text } : { front: capture(match, 1), body: text.slice(match[0].length) }
+  return { front: match === null ? undefined : capture(match, 1), body: text.slice(match?.[0].length ?? 0) }
 }
 
+// 引用符で始まる値は、YAMLの文字列として読む。続きがあって文字列でなければ、1行の値ではない。
 const quotedScalar = (value: string): string | undefined => {
   try {
-    const parsed: unknown = parseYaml(`v: ${value}`)
-    const scalar = typeof parsed === "object" && parsed !== null && "v" in parsed ? parsed.v : undefined
-    return typeof scalar === "string" ? scalar : undefined
+    const parsed: unknown = parseYaml(value)
+    return typeof parsed === "string" ? parsed : undefined
   } catch {
     return undefined
   }
@@ -103,9 +100,8 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
   const frontLines = front?.split("\n")
   for (const [index, line] of (frontLines ?? []).entries()) {
     const entry = frontEntry(line)
-    const value = entry?.value
-    if (value !== undefined && FRONT_MARKDOWN_KEYS.has(entry?.key ?? "")) {
-      const markdown = renumber(prepare(value, masker, options), segments.length)
+    if (entry?.value !== undefined && FRONT_MARKDOWN_KEYS.has(entry.key)) {
+      const markdown = renumber(prepare(entry.value, masker, options), segments.length)
       segments.push(...markdown.segments)
       for (const [id, kind] of markdown.kinds) {
         kinds.set(id, kind)
@@ -113,7 +109,7 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
       frontMarkdown.set(index, markdown)
       continue
     }
-    const masked = value === undefined ? "" : maskInline(maskBlocks(value, masker, options), masker)
+    const masked = entry?.value === undefined ? "" : maskInline(maskBlocks(entry.value, masker, options), masker)
     if (hasText(masked)) {
       const segment = { id: segments.length + 1, text: masked }
       segments.push(segment)
@@ -121,7 +117,7 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
       frontSegments.set(index, segment)
     }
   }
-  return { masker, body: prepared, endsWithNewline: body.endsWith("\n"), frontLines, frontSegments, frontMarkdown, segments, kinds }
+  return { masker, body: prepared, frontLines, frontSegments, frontMarkdown, segments, kinds }
 }
 
 // 断片の番号をずらす。フロントマターのMarkdownの断片を、本文の断片の後ろに続けて数えるため。
@@ -231,65 +227,24 @@ export const judge = (plan: PagePlan, sent: ReadonlyArray<Segment>, output: Read
   return { accepted, failed: [...failed, ...[...breakers].map((id) => ({ id, errors: ["page structure" as const] }))] }
 }
 
-export interface RenderOptions {
-  /** 変数ごとの訳語。書いていない変数は値(英語)のまま。 */
-  readonly glossary: Readonly<Record<string, string>>
-  readonly keybinding?: ((command: string) => Keybinding | undefined) | undefined
-  /** VS Codeの`feature(名前)`の、機能の状態。 */
-  readonly feature?: ((id: string) => FeatureStatus | undefined) | undefined
-}
-
-const renderKeybinding = (masked: Masked, options: RenderOptions): string => {
-  const command = capture(/kb\(([\w.-]+)\)/.exec(masked.original), 1)
-  const keys = options.keybinding?.(command)
-  return keys === undefined ? `\`${command}\`` : keybindingHtml(command, keys)
-}
-
-const renderFeature = (masked: Masked, options: RenderOptions): string => {
-  const id = capture(/feature\(([\w-]+)\)/.exec(masked.original), 1)
-  const status = options.feature?.(id)
-  return status === undefined ? masked.original : featureHtml(id, status)
-}
-
-// 目印を、訳文に書く形に戻す関数。ブロックのタグの属性の中の目印も、同じ関数で戻す。
-const renderMasked = (options: RenderOptions, masker: Masker): ((masked: Masked) => string) => {
-  const render = (masked: Masked): string => {
-    if (masked.kind === "kbd") {
-      return renderKeybinding(masked, options)
-    }
-    if (masked.kind === "feature") {
-      return renderFeature(masked, options)
-    }
-    if (masked.kind === "directive") {
-      return directiveHtml(masked.original, (value) => masker.unmask(value, render)) ?? masked.original
-    }
-    if (masked.kind !== "variable") {
-      return masked.original
-    }
-    const path = capture(/variables\.([\w.-]+)/.exec(masked.original), 1)
-    return options.glossary[path] ?? masked.meaning
-  }
-  return render
-}
-
 /** 採った訳を差し込み、目印を戻して、訳文のMarkdownを組み立てる。訳が無い断片は原文のまま残す。 */
 export const renderPage = (plan: PagePlan, translations: ReadonlyMap<number, string>, options: RenderOptions): string => {
-  const render = renderMasked(options, plan.masker)
-  const body = plan.masker.unmask(assemble(plan.body, translations), render)
+  const unmask = unmaskWith(plan.masker, options)
+  const body = unmask(assemble(plan.body, translations))
   const lines = plan.frontLines?.map((line, index) => {
     const markdown = plan.frontMarkdown.get(index)
     // Markdownの値は、訳した断片が1つも無ければ原文の行のまま残す。
     if (markdown !== undefined && markdown.segments.some((segment) => translations.has(segment.id))) {
-      const value = plan.masker.unmask(assemble(markdown, translations), render)
+      const value = unmask(assemble(markdown, translations))
       return line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(value)}`)
     }
     const translated = translations.get(plan.frontSegments.get(index)?.id ?? 0)
     return translated === undefined
       ? line
-      : line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(plan.masker.unmask(translated, render))}`)
+      : line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(unmask(translated))}`)
   })
   const front = lines === undefined ? "" : `---\n${lines.join("\n")}\n---\n`
-  return front + body + (plan.endsWithNewline && !body.endsWith("\n") ? "\n" : "")
+  return front + body
 }
 
 /** 訳せずに原文のまま残した断片の番号。 */

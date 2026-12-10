@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # オラクルがownsに書いた本番のファイル。カンマ区切り。
-sources=src/layers/d1/queue.ts,src/core/request-page.ts,src/core/check.ts,src/core/links.ts
+sources=src/layers/d1/queue.ts,src/core/request-page.ts,src/core/check.ts,src/core/links.ts,src/core/page.ts,src/core/skeleton.ts
 log=$(mktemp "${TMPDIR:-/tmp}/oracle-gaps.XXXXXX")
 trap 'rm -f "$log"' EXIT
 

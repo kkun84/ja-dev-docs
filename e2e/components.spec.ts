@@ -112,7 +112,7 @@ test.describe("GitHub Docsのプラットフォームの切り替え", () => {
     await visible(page, "Windows")
 
     await page.unrouteAll()
-    await serve(page, "github", await samplePage("github", PLATFORMS, { platform: "linux", tool: undefined }))
+    await serve(page, "github", await samplePage("github", PLATFORMS, { defaults: { platform: "linux", tool: undefined } }))
     await page.goto(SAMPLE_PATHS.github)
     await visible(page, "Linux")
   })
@@ -309,5 +309,28 @@ test.describe("本文の部品のアクセシビリティ", () => {
     await expect(page.getByText("const a = 1")).toBeHidden()
     expect(new URL(page.url()).hash).toBe("")
     expect((await context.cookies()).find((cookie) => cookie.name === "code_sample_language_preferred")?.value).toBe("python")
+  })
+})
+
+test.describe("GitHub Docsの記事の頭", () => {
+  test("導入文をMarkdownとして描き、「この機能を使用できるユーザー」をアイコンと一緒に出す", async ({ page }) => {
+    const html = await samplePage("github", "本文\n", {
+      lead: "**Copilot**を[使う](https://docs.github.com/en/copilot)方法。",
+      permissions: "Organizationの**所有者**",
+      product: "GitHub Copilot Business"
+    })
+    await serve(page, "github", html)
+    await page.goto(SAMPLE_PATHS.github)
+
+    const lead = page.getByTestId("lead")
+    await expect(lead.locator("strong")).toHaveText("Copilot")
+    await expect(lead.getByRole("link", { name: "使う" })).toHaveAttribute("href", "https://docs.github.com/en/copilot")
+    const callout = page.getByTestId("permissions-callout")
+    await expect(callout.getByRole("heading", { level: 2 })).toHaveText("この機能を使用できるユーザー")
+    await expect(callout.getByTestId("permissions-statement")).toHaveText("Organizationの所有者")
+    await expect(callout.getByTestId("product-statement")).toHaveText("GitHub Copilot Business")
+    await expect(callout.locator("svg.octicon-person")).toHaveCount(1)
+    await expect(callout.locator("svg.octicon-briefcase")).toHaveCount(1)
+    expect(await axeViolations(page)).toStrictEqual([])
   })
 })

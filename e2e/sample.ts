@@ -16,8 +16,17 @@ export const SAMPLE_PATHS = {
   vscode: "/code.visualstudio.com/docs/e2e-sample/components/"
 } as const
 
+/** 見本のページの、本文のほかの値。 */
+export interface SampleOptions {
+  readonly defaults?: Article["defaults"]
+  /** 導入文と、「Who can use this feature?」の使える人と製品。Markdownで書く。 */
+  readonly lead?: string
+  readonly permissions?: string
+  readonly product?: string
+}
+
 /** 見本の本文を描画した、1枚のHTML文書。 */
-export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, defaults?: Article["defaults"]) =>
+export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, options: SampleOptions = {}) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const url = `https://${SAMPLE_PATHS[flavor].slice(1, -1)}`
@@ -25,21 +34,28 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
       if (origin === undefined) {
         return yield* Effect.die(new Error(`見本の場所を読めません: ${url}`))
       }
-      const rendered = yield* Effect.promise(() =>
-        renderMarkdown(markdown, {
-          origin: { page: origin, file: "docs/e2e-sample/components.md" },
-          originalHeadings: [],
-          translated: new Set()
-        })
+      const render = (text: string | undefined) =>
+        text === undefined
+          ? undefined
+          : renderMarkdown(text, {
+              origin: { page: origin, file: "docs/e2e-sample/components.md" },
+              originalHeadings: [],
+              translated: new Set()
+            })
+      const [rendered, lead, permissions, product] = yield* Effect.promise(() =>
+        Promise.all([render(markdown), render(options.lead), render(options.permissions), render(options.product)])
       )
+      if (rendered === undefined) {
+        return yield* Effect.die(new Error("見本の本文を描画できません"))
+      }
       const article: Article = {
         id: SAMPLE_PATHS[flavor].slice(1, -1),
         flavor,
         title: "部品の見本",
         shortTitle: undefined,
         description: undefined,
-        snippets: { lead: undefined, permissions: undefined, product: undefined },
-        defaults: defaults ?? { platform: undefined, tool: undefined },
+        snippets: { lead, permissions, product },
+        defaults: options.defaults ?? { platform: undefined, tool: undefined },
         release: undefined,
         approved: undefined,
         url,

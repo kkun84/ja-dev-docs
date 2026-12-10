@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Option } from "effect"
+import { Effect, Logger, Option } from "effect"
 import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
 import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
@@ -264,6 +264,16 @@ describe("workflowDispatcherLayer", () => {
       yield* dispatch(fetch)
 
       expect(sent).toHaveLength(0)
+    })
+  )
+
+  it.effect("起動できなかったら、GitHubが答えた理由をログに残す", () =>
+    Effect.gen(function* () {
+      const logged: unknown[] = []
+      const capture = Logger.layer([Logger.make(({ message }) => logged.push(message))])
+      yield* dispatch(fakeFetch(text('{"message":"Bad credentials"}', 401)).fetch, "token").pipe(Effect.provide(capture))
+
+      expect(logged).toStrictEqual([['workflow dispatch failed: HTTP 401 {"message":"Bad credentials"}']])
     })
   )
 

@@ -1,7 +1,7 @@
 // Cloudflare Workers(無料プラン)の設定。cfのCLIが読む。
 // 訳があるページは静的ファイルとして配信し、それ以外のURLだけをWorker(src/entrypoints/worker/index.ts)が処理する。
 // Workerのまとめと静的ファイルの書き出しはscripts/build-worker.tsが行い、`cf deploy --prebuilt` で出す。
-import { bindings, defineConfig } from "cf/config"
+import { bindings, defineConfig, triggers } from "cf/config"
 
 // TurnstileのサイトキーはHTMLに出る公開の値。デプロイ時に環境変数で本物を渡す。
 // 無ければ、Cloudflareが用意しているテスト用のキーを使う。
@@ -16,6 +16,10 @@ export default defineConfig({
     // ja.keke.worksは以前のホスト名。ゾーンのリダイレクトルールでja-dev-docs.keke.worksへ転送するので、DNSのために残す。
     domains: ["ja-dev-docs.keke.works", "ja.keke.works"],
     workersDev: false,
+    // 順番待ちのページが残っていれば、15分ごとに翻訳のワークフローを起動する。GitHub Actionsの定期実行は
+    // 混んでいると何時間も遅れるため、こちらでも起こす。起動の失敗の理由を読めるよう、ログを残す。
+    triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
+    observability: { enabled: true, logs: { enabled: true } },
     assets: {},
     env: {
       ASSETS: bindings.assets(),

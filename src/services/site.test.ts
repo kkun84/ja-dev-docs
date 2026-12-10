@@ -37,10 +37,6 @@ describe("loadTranslations", () => {
             release: undefined,
             approved: undefined,
             shortTitle: undefined,
-            defaultPlatform: undefined,
-            defaultTool: undefined,
-            permissions: undefined,
-            product: undefined,
             markdown: "\n## 節\n\n本文\n",
             headings: ["Section"]
           }

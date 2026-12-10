@@ -186,3 +186,23 @@ export const releaseNotesNav = (pages: ReadonlyArray<string>): NavTree | undefin
     ]
   }
 }
+
+/** カテゴリのページの、下のページ1つ。 */
+interface ChildPage {
+  readonly path: string
+  readonly title: string
+  readonly intro: string | undefined
+}
+
+/**
+ * GitHub Docsのカテゴリのページに出す、下のページの一覧のMarkdown。原文のサイトと同じく、題名のリンクと導入文を並べる。
+ * リンクの書き換えは、ほかの本文と同じく描画した後に行う。
+ */
+export const childPagesMarkdown = (children: ReadonlyArray<ChildPage>): string =>
+  children
+    .map((child) => {
+      const link = `- [${child.title.replaceAll(/[[\]\\]/g, (char) => `\\${char}`)}](${child.path})`
+      const intro = child.intro?.trim() ?? ""
+      return intro === "" ? link : `${link}\n\n${intro.replaceAll(/^/gm, "  ")}`
+    })
+    .join("\n")

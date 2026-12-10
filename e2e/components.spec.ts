@@ -334,3 +334,25 @@ test.describe("GitHub Docsの記事の頭", () => {
     expect(await axeViolations(page)).toStrictEqual([])
   })
 })
+
+test.describe("GitHub Docsのカテゴリのページ", () => {
+  test("下のページを、題名のリンクと導入文で並べる", async ({ page }) => {
+    const html = await samplePage("github", "", {
+      children: [
+        { path: "/get-started/learning-about-github/access-permissions-on-github", title: "アクセス権限", intro: "**誰が**何をできるか。" },
+        { path: "/get-started/learning-about-github/githubs-plans", title: "GitHubのプラン", intro: undefined }
+      ]
+    })
+    await serve(page, "github", html)
+    await page.goto(SAMPLE_PATHS.github)
+
+    const list = page.getByTestId("table-of-contents")
+    await expect(list.getByRole("listitem")).toHaveCount(2)
+    // 訳があるページは訳へ、無いページは原文のサイトへのリンクにする。
+    await expect(list.getByRole("link", { name: "GitHubのプラン" })).toHaveAttribute(
+      "href",
+      "https://docs.github.com/en/get-started/learning-about-github/githubs-plans"
+    )
+    await expect(list.locator("strong")).toHaveText("誰が")
+  })
+})

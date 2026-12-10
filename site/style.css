@@ -1072,6 +1072,32 @@ video {
 
 .ghd-prompt {
   margin-left: 0.25rem;
+  color: var(--muted);
+}
+
+.ghd-prompt:hover {
+  color: var(--link);
+}
+
+/* GitHub Docsのカテゴリのページの、下のページの一覧。 */
+.table-of-contents ul {
+  padding: 0;
+  list-style: none;
+}
+
+.table-of-contents li {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.table-of-contents li > p:first-child {
+  margin: 0;
+  font-weight: 600;
+}
+
+.table-of-contents li > p + p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
 }
 
 /* VS Codeのコードブロックの操作。原文のサイトと同じく、右上にボタンを重ねる。 */

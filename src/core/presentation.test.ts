@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  childPagesMarkdown,
   codeTabLabel,
   githubLanguageLabel,
   promptAgent,
@@ -87,5 +88,16 @@ describe("リリースノート", () => {
       "View All Releases"
     ])
     expect(releaseNotesNav(["docs.github.com/en/x"])).toBeUndefined()
+  })
+})
+
+describe("childPagesMarkdown", () => {
+  it("題名のリンクと、字下げした導入文のリストにする", () => {
+    expect(
+      childPagesMarkdown([
+        { path: "/get-started/a", title: "A [beta]", intro: "一行目\n二行目" },
+        { path: "/get-started/b", title: "B", intro: undefined }
+      ])
+    ).toBe("- [A \\[beta\\]](/get-started/a)\n\n  一行目\n  二行目\n- [B](/get-started/b)")
   })
 })

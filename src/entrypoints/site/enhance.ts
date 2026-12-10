@@ -171,10 +171,13 @@ export const pickersOf = (tree: Root): ReadonlyArray<Picker> => {
   })
 }
 
-/** 本文のOcticonsの名前。 */
+/** 本文のOcticonsの名前。プロンプトのリンク(`ghd-prompt`)があれば、その印(`copilot`)も。 */
 export const octiconNames = (tree: Root): ReadonlyArray<string> =>
   elements(tree).flatMap((each) => {
     const name = each.properties["dataOcticon"]
+    if (each.tagName === "a" && hasClass(each, "ghd-prompt")) {
+      return ["copilot"]
+    }
     return each.tagName === "span" && hasClass(each, "octicon") && typeof name === "string" ? [name] : []
   })
 

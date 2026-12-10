@@ -74,24 +74,25 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 
 原文のサイトには、タブ、キー割り当て、設定のリンクのように、Markdownの外で作る部品があります。翻訳のジョブ(`src/core`)は、部品を決めた目印のHTMLにして訳文に書き、画面(`site/hast.ts`)が目印から部品を作ります。目印の形は次のとおりです。
 
-| 原文のサイト | 部品                     | 目印                                                                                                                                 |
-| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| GitHub Docs  | プラットフォームとツール | `<div class="ghd-tool NAME">`、`<span class="ghd-tool NAME">`。原文の`platform-NAME`と`tool-NAME`も同じに扱う                        |
-| GitHub Docs  | コードのタブ             | `<div class="ghd-codetabs">`の中に`<div class="ghd-codetab" data-lang="LANG">`                                                       |
-| GitHub Docs  | プロンプト               | `<code>`の後ろの`<a class="ghd-prompt">`                                                                                             |
-| GitHub Docs  | 行の見出し               | `<div class="ghd-rowheaders">`の中の表。各行の先頭のセルを`<th scope="row">`にする                                                   |
-| GitHub Docs  | Octicons                 | `<span class="octicon" data-octicon="NAME" aria-label="LABEL">`                                                                      |
-| VS Code      | タブ                     | `<div class="docs-switcher" data-switcher-id="ID">`の中に`<div class="docs-switcher-panel" data-label="LABEL">`                      |
-| VS Code      | キー割り当て             | `<span class="dynamic-keybinding" data-command data-osx data-win data-linux>`。中身はJavaScriptが動かないときの、3つのOSのキーの並び |
-| VS Code      | 設定                     | `<span class="setting" data-setting-id="ID"><code>ID</code></span>`                                                                  |
-| VS Code      | 機能の状態               | `<span class="docs-feature-lifecycle-inline docs-feature-lifecycle-inline--STATUS" data-feature data-status data-description>`       |
-| VS Code      | action-card              | `<div class="action-card" data-title data-href>`                                                                                     |
+| 原文のサイト | 部品                     | 目印                                                                                                                                        |
+| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Docs  | プラットフォームとツール | `<div class="ghd-tool NAME">`、`<span class="ghd-tool NAME">`。原文の`platform-NAME`と`tool-NAME`も同じに扱う                               |
+| GitHub Docs  | コードのタブ             | `<div class="ghd-codetabs">`の中に`<div class="ghd-codetab" data-lang="LANG" data-label="LABEL">`。タブの名前は`data-label`、無ければ言語名 |
+| GitHub Docs  | プロンプト               | `<code>`の後ろの、中身の無い`<a class="ghd-prompt" href aria-label>`。Copilotの印は画面が描き、行き先はCopilot Chatに限る                   |
+| GitHub Docs  | 行の見出し               | `<div class="ghd-rowheaders">`の中の表。各行の先頭のセルを`<th scope="row">`にする                                                          |
+| GitHub Docs  | Octicons                 | `<span class="octicon" data-octicon="NAME" aria-label="LABEL">`                                                                             |
+| VS Code      | タブ                     | `<div class="docs-switcher" data-switcher-id="ID">`の中に`<div class="docs-switcher-panel" data-label="LABEL">`                             |
+| VS Code      | キー割り当て             | `<span class="dynamic-keybinding" data-command data-osx data-win data-linux>`。中身はJavaScriptが動かないときの、3つのOSのキーの並び        |
+| VS Code      | 設定                     | `<span class="setting" data-setting-id="ID"><code>ID</code></span>`                                                                         |
+| VS Code      | 機能の状態               | `<span class="docs-feature-lifecycle-inline docs-feature-lifecycle-inline--STATUS" data-feature data-status data-description>`              |
+| VS Code      | action-card              | `<div class="action-card" data-title>`                                                                                                      |
 
 - `site/hast.ts`は、目印のclassとdata-の属性と、描画する側(色付け、脚注、見出しのリンク、リリースノートの形)が付けるclassだけを通します。訳文は翻訳モデルの出力なので、ほかのclassやdata-の属性は落とし、訳文から島の場所(`data-island`)を作らせません。部品の中のボタンやリンクは`site/hast.ts`が作り、訳文からは通しません。
 - 読者ごとに表示が変わる部品は島にします。プラットフォームとツールの切り替え(`site/islands/picker.ts`)、タブ(`tabs.ts`)、キー割り当て(`keybinding.ts`)、コードブロックのコピーのボタン(`copy.ts`)です。本文の島は1ページに何個もあるので、部品が島の場所に`data-island-props`で値を書き、ビルド(`scripts/document.ts`)がその値で島を描いて、島ごとに別の鍵で描画の状態を置きます。島が触る本文の表示、URL、cookie、保存領域は`site/client.ts`のサービスにまとめます。
 - どれを見せるかの選び方は、原文のサイトの配信JSと同じ規則にし、`src/core/preference.ts`に書きます。プラットフォームは、クエリ(`?platform=`)、前付けの`defaultPlatform`、cookie(`os_preferred`)、読者のOS、最後の選択肢の順に見ます。ツールは、クエリ、cookie(`tool_preferred`)、`defaultTool`、`webui`、`cli`、最初の選択肢の順です。選ぶとcookieとURLのクエリに書きます。原文のサイトは履歴に積みますが(`router.push`)、このサイトは履歴を増やさないように書き換えます(`history.replaceState`)。
 - VS Codeのタブは、原文のサイトと同じく、タブの名前を小文字にして記号をハイフンにした値で選びます。クエリ(`?ID=`)、保存領域(`docs-switcher:ID`)、最初のタブの順に見て、同じIDのタブはページの中で一緒に切り替えます。URLのハッシュが隠れたタブの中を指していれば、そのタブを開きます。タブの名前を訳すと値も変わり、原文のサイトのURLのクエリとは合わなくなります。
 - 設定のメニューと機能の状態の説明は、JavaScriptを使わずにHTMLの`popover`で開きます。
+- GitHub Docsのカテゴリのページの下のページの一覧は、`DisplayPage`の`children`(前付けの`childPages`)から、題名のリンクと導入文のMarkdownのリストを作り(`src/core/presentation.ts`の`childPagesMarkdown`)、本文と同じく描画して本文の後ろに出します。リンクは本文と同じく、訳があれば訳へ書き換えます。
 - コードの色付けの配色は、GitHub DocsはGitHubの配色、VS CodeはVS Codeの既定の配色(Light+とDark+)です。
 
 #### アイコン
@@ -106,7 +107,6 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 #### まだ出せないもの
 
 - GitHub Docsの「Up next」と学習の道筋(journey)は、原文のリポジトリの入口のページの前付け(`journeyTracks`)から、前後のページを決めます。訳文の記録には入っていないので、今は出しません。出すには、翻訳のジョブ(`src/services`)が入口のページの前付けを読み、ページごとの前後のページ(場所と題名)を訳文の記録に書き、`DisplayPage`から`Article`に渡して、`site/article.ts`が本文の後ろに出します。
-- GitHub Docsのカテゴリのページの子ページの一覧は、`DisplayPage`の`children`から出します。翻訳のジョブがまだ`children`を作らないので、今は出しません。
 - VS Codeのリリースノートの左の「Updates」には、原文のサイトと同じく、Insiders、新しい順に20の版、「View All Releases」を並べます。原文のサイトの最新の版はビルドの時点で分からないので、訳した版のうち最も新しいものを最新とみなします。
 
 ## 対象範囲

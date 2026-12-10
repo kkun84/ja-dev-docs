@@ -401,7 +401,8 @@ const codeTabs = tabGroup({
   group: () => "codetabs",
   tab: (panel) => {
     const language = stringOf(panel.properties, "dataLang")
-    return { value: language, label: display.codeTabLabel(language) }
+    const label = stringOf(panel.properties, "dataLabel")
+    return { value: language, label: label === "" ? display.codeTabLabel(language) : label }
   },
   valueAttribute: "data-lang",
   focusable: true
@@ -522,6 +523,18 @@ const octicon: Render = (h, node, context) => {
   return view === null ? [] : [view]
 }
 
+const COPILOT_PROMPT = "https://github.com/copilot?"
+
+// GitHub Docsのプロンプトを、Copilot Chatで開くリンク。原文のサイトと同じく、Copilotの印だけを出す。
+// 行き先はCopilot Chatに限る。訳文がほかの行き先を書いていたら、リンクにしない。
+const prompt: Render = (h, node, context) => [
+  h.a
+    .class("ghd-prompt")
+    .attr("href", stringOf(node.properties, "href").startsWith(COPILOT_PROMPT) ? stringOf(node.properties, "href") : undefined)
+    .attr("aria-label", stringOf(node.properties, "ariaLabel"))
+    .children(octiconView(h, context.icons.get("copilot"), "copilot", ""))
+]
+
 const COMPONENTS: ReadonlyArray<readonly [tag: string, className: string | undefined, render: Render]> = [
   ["pre", undefined, codeBlock],
   ["div", "docs-switcher", switcher],
@@ -530,7 +543,8 @@ const COMPONENTS: ReadonlyArray<readonly [tag: string, className: string | undef
   ["span", "setting", setting],
   ["span", "docs-feature-lifecycle-inline", featureStatus],
   ["div", "action-card", actionCard],
-  ["span", "octicon", octicon]
+  ["span", "octicon", octicon],
+  ["a", "ghd-prompt", prompt]
 ]
 
 const componentOf = (node: Element): Render | undefined => {

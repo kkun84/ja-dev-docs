@@ -278,4 +278,21 @@ describe("hastView", () => {
       expect(html).not.toContain("octicon-none")
     })
   )
+
+  it.effect("GitHub Docsのプロンプトは、Copilot Chatへのリンクにだけ印を付ける", () =>
+    Effect.gen(function* () {
+      const icons = new Map<string, Icon>([
+        ["copilot", { width: 16, height: 16, paths: [{ d: "M1 1h1", fillRule: undefined, clipRule: undefined }] }]
+      ])
+      const html = yield* render(
+        '<p><code>Explain</code><a class="ghd-prompt" href="https://github.com/copilot?prompt=Explain" aria-label="Run this prompt in Copilot Chat"></a><a class="ghd-prompt" href="https://example.com/" aria-label="x"></a></p>\n',
+        { icons }
+      )
+
+      expect(html).toContain(
+        '<a class="ghd-prompt" href="https://github.com/copilot?prompt=Explain" aria-label="Run this prompt in Copilot Chat"><svg class="octicon octicon-copilot"'
+      )
+      expect(html).not.toContain("example.com")
+    })
+  )
 })

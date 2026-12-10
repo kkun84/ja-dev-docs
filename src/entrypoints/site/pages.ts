@@ -1,7 +1,7 @@
 // サイトの画面(site/)から使う、訳文の読み方。画面には表示だけを書き、計算はここを通してsrc/coreに任せる。
 import { Effect, Schema } from "effect"
 import { fallbackNav, localizeNav, navFor, NavTreeSchema, pathTo, type NavItem, type NavTree } from "../../core/nav.ts"
-import { releaseMinor, releaseNotesNav } from "../../core/presentation.ts"
+import { childPagesMarkdown, releaseMinor, releaseNotesNav } from "../../core/presentation.ts"
 
 import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
@@ -49,6 +49,8 @@ export interface Snippets {
   /** GitHub Docsの「Who can use this feature?」の、使える人と製品。 */
   readonly permissions: RenderedMarkdown | undefined
   readonly product: RenderedMarkdown | undefined
+  /** GitHub Docsのカテゴリのページの、下のページの一覧。 */
+  readonly children: RenderedMarkdown | undefined
 }
 
 /** 1ページの、モデルごとの訳の1つ。 */
@@ -80,10 +82,11 @@ const readSite = Effect.gen(function* () {
         render(display.markdown, display.headings),
         snippet(display.description),
         snippet(display.permissions),
-        snippet(display.product)
+        snippet(display.product),
+        snippet(display.children === undefined ? undefined : childPagesMarkdown(display.children))
       ])
     ).pipe(
-      Effect.map(([rendered, lead, permissions, product]): Variant => ({
+      Effect.map(([rendered, lead, permissions, product, children]): Variant => ({
         data: {
           page,
           title: display.title ?? page,
@@ -97,7 +100,7 @@ const readSite = Effect.gen(function* () {
           record
         },
         rendered,
-        snippets: { lead, permissions, product }
+        snippets: { lead, permissions, product, children }
       }))
     )
   })

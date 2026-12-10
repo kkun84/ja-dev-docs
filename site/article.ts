@@ -246,6 +246,15 @@ const Pickers = <M>(h: Html.H<M>, article: Article) =>
     })
   )
 
+// GitHub Docsのカテゴリのページの、下のページの一覧。原文のサイトと同じく、本文の後ろに題名のリンクと導入文を並べる。
+const ChildPages = <M>(h: Html.H<M>, article: Article) =>
+  article.snippets.children === undefined
+    ? null
+    : h.div
+        .class("table-of-contents")
+        .attr("data-testid", "table-of-contents")
+        .children(snippetView(h, article, article.snippets.children, "children"))
+
 const githubView = <M>(h: Html.H<M>, article: Article) => {
   const navTitleHref = article.nav.page === undefined ? undefined : `/${article.nav.page}/`
   return h.div.class("layout layout-github").children(
@@ -285,7 +294,7 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
               .class("article-toc")
               .attr("data-pagefind-ignore", "all")
               .children(Toc(h, article, "この記事の内容", "toc")),
-            h.div.class("article-body").children(Variants(h, article))
+            h.div.class("article-body").children(Variants(h, article), ChildPages(h, article))
           )
         )
       )

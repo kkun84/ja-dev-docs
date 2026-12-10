@@ -2,7 +2,8 @@
 // 見本はビルドしたサイトに入れず、テストの中でWorkerの場所に答えて出す。島のJSとCSSは、ビルドしたサイトのものを読む。
 import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
-import { licenseOf } from "../src/core/site.ts"
+import { childPagesMarkdown } from "../src/core/presentation.ts"
+import { licenseOf, type ChildEntry } from "../src/core/site.ts"
 import { parsePageUrl } from "../src/core/source.ts"
 import { renderMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
@@ -23,6 +24,8 @@ export interface SampleOptions {
   readonly lead?: string
   readonly permissions?: string
   readonly product?: string
+  /** カテゴリのページの、下のページの一覧。 */
+  readonly children?: ReadonlyArray<ChildEntry>
 }
 
 /** 見本の本文を描画した、1枚のHTML文書。 */
@@ -42,8 +45,9 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
               originalHeadings: [],
               translated: new Set()
             })
-      const [rendered, lead, permissions, product] = yield* Effect.promise(() =>
-        Promise.all([render(markdown), render(options.lead), render(options.permissions), render(options.product)])
+      const childPages = options.children === undefined ? undefined : childPagesMarkdown(options.children)
+      const [rendered, lead, permissions, product, children] = yield* Effect.promise(() =>
+        Promise.all([render(markdown), render(options.lead), render(options.permissions), render(options.product), render(childPages)])
       )
       if (rendered === undefined) {
         return yield* Effect.die(new Error("見本の本文を描画できません"))
@@ -54,7 +58,7 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
         title: "部品の見本",
         shortTitle: undefined,
         description: undefined,
-        snippets: { lead, permissions, product },
+        snippets: { lead, permissions, product, children },
         defaults: options.defaults ?? { platform: undefined, tool: undefined },
         release: undefined,
         approved: undefined,

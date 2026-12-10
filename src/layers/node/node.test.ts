@@ -98,6 +98,21 @@ describe("runCommand", () => {
       expect(failure).toStrictEqual({ command: "node -e", detail: "boom" })
     })
   )
+
+  it.effect("標準エラー出力が空なら、失敗の説明を付ける", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(runCommand("node", ["-e", "process.exit(3)"]))
+
+      expect(failure.command).toBe("node -e")
+      expect(failure.detail).toContain("Command failed")
+    })
+  )
+
+  it.effect("渡したディレクトリで実行する", () =>
+    Effect.gen(function* () {
+      expect(yield* runCommand("node", ["-e", "process.stdout.write(process.cwd())"], root)).toBe(root)
+    })
+  )
 })
 
 describe("gitPublisherLayer", () => {

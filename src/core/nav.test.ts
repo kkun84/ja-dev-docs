@@ -61,6 +61,10 @@ describe("localizeNav", () => {
     expect(localized.items.map((item) => item.title)).toStrictEqual(["Branch", "Other"])
     expect(localized.items[0]?.children[0]?.title).toBe("葉")
   })
+
+  it("場所の無いナビゲーションは、元の題名のまま", () => {
+    expect(localizeNav({ ...tree, page: undefined }, new Map([["docs.github.com/en/a", "エー"]])).title).toBe("A")
+  })
 })
 
 describe("pathTo", () => {

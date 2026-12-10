@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Option, Schema } from "effect"
-import { NavTreeSchema } from "../core/nav.ts"
+import { NavTreeSchema, type NavItem } from "../core/nav.ts"
 import { encodeRecord, type TranslationRecord } from "../core/record.ts"
 import { testLayer, TestRecorder, type TestOptions } from "../layers/test/index.ts"
 import { SourceNotFound, SourceUnavailable } from "./errors.ts"
@@ -118,6 +118,24 @@ describe("refreshNavs", () => {
           }
         ]
       })
+    })
+  )
+
+  it.effect("GitHub Docsは、題名の無いページは場所を題名にし、決めた深さより下はたどらない", () =>
+    Effect.gen(function* () {
+      const { navs } = yield* refresh({
+        stored: stored("docs.github.com/en/get-started/a"),
+        files: {
+          ...github("get-started", "title: Get started\nchildren:\n  - /a"),
+          ...github("get-started/a", "children:\n  - /b"),
+          ...github("get-started/a/b", "title: B\nchildren:\n  - /c"),
+          ...github("get-started/a/b/c", "title: C\nchildren:\n  - /d"),
+          ...github("get-started/a/b/c/d", "title: D")
+        }
+      })
+      const titles = (items: ReadonlyArray<NavItem>): unknown => items.map((item) => [item.title, titles(item.children)])
+
+      expect(titles(navs.get("docs.github.com/en/get-started")?.items ?? [])).toStrictEqual([["get-started/a", [["B", [["C", []]]]]]])
     })
   )
 

@@ -7,7 +7,7 @@ import { Schema } from "effect"
 import { Head, type View } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
 import type { SiteCatalogEntry as CatalogEntry, SiteCatalogHost as CatalogHost, SITES, usageOf } from "../src/entrypoints/site/pages.ts"
-import { icon, islandSlot, OwnChrome, REPOSITORY, Seal, SITE_NAME } from "./chrome.ts"
+import { icon, islandSlot, OwnChrome, Seal, SITE_NAME } from "./chrome.ts"
 
 const SitePage = Html.component({ name: "SitePage", model: Schema.Struct({}), message: Schema.Never })
 
@@ -184,8 +184,7 @@ const Colophon = <M>(h: Html.H<M>) =>
       ),
       h.ul.children(
         h.li.children(h.a.attr("href", "/").children("トップ")),
-        h.li.children(h.a.attr("href", "/list/").children("訳したページの一覧")),
-        h.li.children(h.a.attr("href", REPOSITORY).children("GitHub"))
+        h.li.children(h.a.attr("href", "/list/").children("訳したページの一覧"))
       )
     )
 

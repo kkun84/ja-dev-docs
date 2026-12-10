@@ -6,9 +6,6 @@ import { SKINS } from "./skins.ts"
 
 export const SITE_NAME = "開発者ドキュメント日本語訳"
 
-/** サイトのリポジトリ。 */
-export const REPOSITORY = "https://github.com/kkun84/ja-dev-docs"
-
 /** 帯から開く窓(popover)のID。帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
 const POPOVERS = { search: "search", about: "about", skins: "skins", settings: "settings" } as const
 

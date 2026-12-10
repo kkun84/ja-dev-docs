@@ -32,16 +32,25 @@ const count = (text: string, pattern: RegExp): number => text.match(pattern)?.le
 
 const tags = (text: string): ReadonlyArray<string> => (text.match(HTML_TAG) ?? []).toSorted()
 
-const urlsOfNode = (node: Nodes): ReadonlyArray<string> => {
+const childrenOf = (node: Nodes): ReadonlyArray<Nodes> => ("children" in node ? node.children : [])
+
+const markdownTargetOf = (node: Nodes): ReadonlyArray<string> => {
   if (node.type === "link" || node.type === "image" || node.type === "definition") {
     return node.url === "" ? [] : [node.url]
   }
-  return node.type === "html" ? [...node.value.matchAll(URL_ATTRIBUTE)].map((match) => capture(match, 1)) : []
+  return []
 }
 
-const urls = (node: Nodes): ReadonlyArray<string> => [
-  ...urlsOfNode(node),
-  ...("children" in node ? node.children.flatMap((child) => urls(child)) : [])
+// Markdownのリンク、画像、リンク定義の行き先。翻訳の前に目印に置き換えてある。
+const markdownTargets = (node: Nodes): ReadonlyArray<string> => [
+  ...markdownTargetOf(node),
+  ...childrenOf(node).flatMap((child) => markdownTargets(child))
+]
+
+// HTMLの属性(hrefなど)に書かれたURL。目印にはならない。
+const htmlTargets = (node: Nodes): ReadonlyArray<string> => [
+  ...(node.type === "html" ? [...node.value.matchAll(URL_ATTRIBUTE)].map((match) => capture(match, 1)) : []),
+  ...childrenOf(node).flatMap((child) => htmlTargets(child))
 ]
 
 const blockTypes = (text: string): ReadonlyArray<string> => parseMarkdown(text).children.map((child) => child.type)
@@ -57,10 +66,26 @@ const isUntranslated = (source: string, output: string): boolean => {
   return count(prose, /\b[a-z][a-z]+\b/g) >= 3 && !JAPANESE.test(output)
 }
 
-const hasNewLink = (source: string, output: string): boolean => {
-  const allowed = new Set(urls(parseMarkdown(source)))
-  return urls(parseMarkdown(output)).some((url) => !allowed.has(url))
+/** 目印の検査で見つかった誤り。 */
+interface MarkerFailures {
+  /** 目印のIDの集まりが、重複も含めて原文と違う。目印を消した、増やした、別の目印に変えた、中身をそのまま書いた、のどれか。 */
+  readonly changed: boolean
+  /** 目印の形をしていない⟦か⟧が残っている。目印を壊した。 */
+  readonly broken: boolean
+  /** Markdownのリンク、画像、リンク定義の行き先に、原文に無いものがある。リンク先の目印を変えたか足した。 */
+  readonly newTarget: boolean
 }
+
+/**
+ * 目印についての検査。訳が原文の目印を、消さず、増やさず、変えず、壊さずに持っているかと、
+ * Markdownの行き先(目印になっている)が原文にあるものかを見る。
+ * `allowed`は原文にある行き先の全部で、HTMLの属性に書かれたURLも含む。原文のHTMLにあるURLへのリンクは足してよいため。
+ */
+const markerFailures = (source: string, output: string, outputTree: Nodes, allowed: ReadonlySet<string>): MarkerFailures => ({
+  changed: !same(sortedTokenIds(source), sortedTokenIds(output)),
+  broken: /[⟦⟧]/.test(output.replaceAll(/⟦[^⟧\s]{1,12}⟧/g, "")),
+  newTarget: markdownTargets(outputTree).some((url) => !allowed.has(url))
+})
 
 const htmlChanged = (source: string, output: string): boolean =>
   !same(tags(source), tags(output)) || count(source, TAG_START) !== count(output, TAG_START)
@@ -70,16 +95,20 @@ export const segmentErrors = (source: string, output: string | undefined, kind: 
   if (output === undefined) {
     return ["missing"]
   }
+  const sourceTree = parseMarkdown(source)
+  const outputTree = parseMarkdown(output)
+  const allowed = new Set([...markdownTargets(sourceTree), ...htmlTargets(sourceTree)])
+  const markers = markerFailures(source, output, outputTree, allowed)
   const checks: ReadonlyArray<readonly [SegmentError, boolean]> = [
     ["newline", output.includes("\n")],
-    ["placeholder", !same(sortedTokenIds(source), sortedTokenIds(output))],
-    ["broken placeholder", /[⟦⟧]/.test(output.replaceAll(/⟦[^⟧\s]{1,12}⟧/g, ""))],
+    ["placeholder", markers.changed],
+    ["broken placeholder", markers.broken],
     ["html tag", htmlChanged(source, output)],
     // 断片を単独で構文解析し、ブロックの種類が原文と同じかを見る。訳に「> 」や「1.」が入ると、引用やリストに変わるため。
     ["block structure", kind !== "front" && !same(blockTypes(source), blockTypes(output))],
     ["table pipe", kind === "cell" && count(source, UNESCAPED_PIPE) !== count(output, UNESCAPED_PIPE)],
     // 訳にリンクを足させない。訳のリンク先は、すべて原文にあるもの(目印)でなければならない。
-    ["new link", hasNewLink(source, output)],
+    ["new link", markers.newTarget || htmlTargets(outputTree).some((url) => !allowed.has(url))],
     ["untranslated", isUntranslated(source, output)]
   ]
   return checks.filter(([, failed]) => failed).map(([error]) => error)

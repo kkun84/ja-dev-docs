@@ -2,8 +2,8 @@
   "url": "https://code.visualstudio.com/updates/v1_150",
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_150.md",
-  "commit": "c5411d161772f16f9cd39356e168f5a155eec6c7",
-  "translatedAt": "2026-12-10T18:02:18.184Z",
+  "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
+  "translatedAt": "2026-12-10T20:22:04.065Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -60,6 +60,24 @@
       "sent": 143,
       "failed": [
         {
+          "id": 102,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 103,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 107,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
           "id": 141,
           "errors": [
             "page structure"
@@ -67,11 +85,11 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 220.168
+      "seconds": 25.705
     },
     {
       "spec": "gemini-3.5-flash-lite",
-      "sent": 1,
+      "sent": 4,
       "failed": [
         {
           "id": 141,
@@ -81,7 +99,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 1.399
+      "seconds": 11.299
     },
     {
       "spec": "gemini-3.8-flash@low",
@@ -95,7 +113,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 292.388
+      "seconds": 34.899
     }
   ]
 }

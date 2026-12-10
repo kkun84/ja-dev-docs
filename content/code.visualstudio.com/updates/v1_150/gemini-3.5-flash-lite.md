@@ -2,7 +2,7 @@
 Order: 160
 TOCTitle: "1.150"
 PageTitle: "Visual Studio Code 1.150"
-MetaDescription: "Visual Studio Code 1.150の新機能"
+MetaDescription: "Visual Studio Code 1.150の新機能を確認する"
 MetaSocialImage: 1_150/release-highlights.webp
 Date: 2026-12-09
 DownloadVersion: 1.150.0
@@ -26,25 +26,25 @@ _Release date: December 9, 2026_
 <!-- RELEASE_HIGHLIGHTS_START -->
 ## リリースハイライト
 
-今週のリリースでは、フォルダーやリポジトリをまたいだ作業に、別々のセッションが不要になりました。スマートフォンやブラウザーからの作業継続や、エージェントがバグの診断をサポートするために必要なランタイムコンテキストの提供が可能になっています。
+今週からは、フォルダやリポジトリを跨いだ作業のために別々のセッションを用意する必要がなくなります。スマートフォンやブラウザから作業を続け、エージェントに必要なランタイムコンテキストを提供してバグの診断を支援してもらいましょう。
 
-* [マルチ根幹ワークスペース](#multi-root-workspace-support-experimental): 1つのAgentsウィンドウセッションで、複数のローカルフォルダーやGitリポジトリにわたって作業を行います（実験的機能）。
+* [マルチ根拠ワークスペース](#multi-root-workspace-support-experimental): 1つのAgentsウィンドウセッション内で、複数のローカルフォルダとGitリポジトリを横断して作業します（実験的）。
 
-* [リモートセッション（実験的機能）](#model-routers-on-remote-agent-hosts-experimental):リモートエージェントホスト全体で、独自のモデルルーターやモデルAPIキーを使用します。
+* [リモートセッション（実験的）](#model-routers-on-remote-agent-hosts-experimental):リモートエージェントホスト全体で、独自モデルルーターとモデルAPIキーを使用します。
 
-* [Webまたはモバイルで継続](#continue-sessions-on-the-web-or-on-your-phone-experimental):ブラウザーで進捗を確認したりエージェントの質問に答えたり、QRコードをスキャンしてGitHub Mobileでセッションを引き継いだりできます（実験的機能）。
+* [Webまたはモバイルで続行](#continue-sessions-on-the-web-or-on-your-phone-experimental):ブラウザで進行状況を確認したりエージェントの質問に答えたり、QRコードをスキャンしてGitHub Mobileでセッションを引き継いだりします（実験的）。
 
-* [デバッグセッションのコンテキスト](#add-debug-session-context-to-chat):デバッグセッションや一時停止中のデバッガーアイテムをチャットに添付することで、ランタイムの詳細を手動でコピーすることなく、エージェントによるバグ診断をサポートできます。
+* [デバッグセッションのコンテキスト](#add-debug-session-context-to-chat):デバッグセッションまたは一時停止されたデバッガーアイテムをチャットに添付することで、ランタイムの詳細を手動でコピーすることなく、エージェントによるバグ診断を支援できます。
 
-* [サンドボックスプロファイル](#sandbox-profiles-for-remote-environments):必要に応じて異なるルールを適用しながら、リモートエージェントホスト間でサンドボックス設定を再利用します。
+* [サンドボックスプロファイル](#sandbox-profiles-for-remote-environments):必要に応じて異なるルールを適用しつつ、リモートエージェントホスト間でサンドボックス設定を再利用します。
 
-* [SHA-256 Gitリポジトリ](#support-for-sha-256-repositories):ソース管理やエージェントのワークフローで、SHA-256のコミットハッシュを使用するリポジトリを扱います。
+* [SHA-256 Gitリポジトリ](#support-for-sha-256-repositories):ソース管理およびエージェントワークフローでSHA-256コミットハッシュを使用するリポジトリを操作します。
 
 <br/>
 
-12月15日に開催される[**GitHub Copilot Day**](http://aka.ms/githubcopilotday?referrer=vs-code-release-notes)のライブ配信に参加し、どこで作業していてもCopilotを活用する方法をご覧ください。開発者が実際のコーディングタスクをアイデアからマージまで進める様子を見たり、Copilot Fusionが各タスクに最適なモデルを選択する仕組みや、自動化によって反復作業を処理する方法を学びましょう。
+12月15日のライブ配信[**GitHub Copilot Day**](http://aka.ms/githubcopilotday?referrer=vs-code-release-notes)に参加して、どこで作業していてもCopilotを使用する方法をご確認ください。開発者が実際のコーディングタスクをアイデアからマージまで進める様子を見たり、Copilot Fusionが各タスクに最適なモデルを選択する仕組みや、自動化によって繰り返し作業を処理する方法を学びましょう。
 
-ハッピーコーディング！
+楽しいコーディングを！
 
 <!-- Optional video: remove this block when no highlights video is available.
 Before publishing, verify the media paths, add the actual duration to the summary,
@@ -83,231 +83,231 @@ Navigation End -->
 
 ## Agents
 
-### マルチ根幹ワークスペースのサポート（実験的機能）
+### マルチタスクワークスペースのサポート（実験的）
 
 **設定**: `setting(sessions.workspaces.enabled)`
 
-タスクは複数のフォルダーやリポジトリにまたがることがよくあります。セッションへのフォルダーの動的な追加、または再利用可能なワークスペースの保存により、1つのAgentsウィンドウセッションで複数のローカルフォルダーやGitリポジトリにわたって作業できます。
+タスクは複数のフォルダやリポジトリにまたがることがよくあります。セッションにその場でフォルダを追加したり、再利用可能なワークスペースを保存したりすることで、1つのAgentsウィンドウセッション内で複数のローカルフォルダとGitリポジトリを横断して作業できます。
 
-* **複数フォルダーのセッション**:プロンプトを送信する前、または実行中のチャット中に**コンテキストの追加** > **フォルダー**からローカルフォルダーを追加できます。デフォルトフォルダー以外の追加したフォルダーはいつでも削除できます。この機能は設定を有効にしなくても動作します。
-* **再利用可能なワークスペース**: **新規作成** > **新しいワークスペース**からカスタムアイコン、カラー、デフォルトフォルダーを持つ名前付きの`.code-workspace`ワークスペースを作成し、セッションリストでワークスペースごとにセッションをグループ化します。
-* **リポジトリごとの変更とワークツリー**: **変更**タブでGitリポジトリごとに変更のフィルタリング、コミット、破棄を行ったり、**すべてのフォルダー用の新しいワークツリー**を選択してセッション内の各Gitリポジトリ用の別々のワークツリーを事前に作成したりできます。
-* **エディターへの引き渡し**: **Agentsで開く**および**エディターで開く**を使用して、ローカルのマルチ根幹ワークスペースをエディターウィンドウとAgentsウィンドウの間で移動させます。
+* **複数フォルダのセッション**プロンプトの送信前、または実行中のチャットで**コンテキストの追加** > **フォルダ**からローカルフォルダを追加できます。デフォルトフォルダ以外の追加済みフォルダはいつでも削除できます。これは設定を有効にしなくても動作します。
+* **再利用可能なワークスペース** **新規** > **新規ワークスペース**から、カスタムアイコン、色、デフォルトフォルダを指定して名前付きの`.code-workspace`ワークスペースを作成し、セッションリスト内でワークスペースごとにセッションをグループ化します。
+* **リポジトリごとの変更とワークツリー** **変更**タブでGitリポジトリごとに変更のフィルタリング、コミット、破棄を行ったり、**すべてのフォルダ用の新しいワークツリー**を選択してセッション内の各Gitリポジトリに対して個別のワークツリーをあらかじめ作成したりできます。
+* **エディターの引き渡し** **エディターで開く**および**Agentsで開く**を使用して、ローカルのマルチ根拠ワークスペースをエディターウィンドウとAgentsウィンドウの間で移動します。
 
 <video src="images/1_150/multi-root-workspace-2026120801.mp4" title="Video showing creating a reusable multi-root workspace in the Agents window, running a prompt across both repositories with New Worktree for All Folders, filtering per-repository changes in the Changes tab, and continuing both repositories in the Editor window." autoplay loop controls muted></video>
 
-マルチ根幹ワークスペースセッションは、リモートホスト、Dev Containers、クラウドセッションではなく、コンピューター上のローカルセッションに適用されます。`AGENTS.md`や`.github/copilot-instructions.md`などのカスタムインストラクションは、ワークスペース内のデフォルトフォルダーからのみ読み込まれます。
+マルチ根拠ワークスペースのセッションは、リモートホスト、Dev Containers、またはクラウドセッションではなく、ご自身のコンピュータ上のローカルセッションに適用されます。`AGENTS.md`や`.github/copilot-instructions.md`などのカスタム指示は、ワークスペースのデフォルトフォルダからのみ読み込まれます。
 
-[Agentsウィンドウでの複数フォルダーやワークスペースを跨いだ作業](https://code.visualstudio.com/docs/agents/run/agents-window#_work-across-multiple-folders-and-workspaces)についての詳細をご確認ください。
+[Agentsウィンドウでの複数フォルダやワークスペースを跨いだ作業](https://code.visualstudio.com/docs/agents/run/agents-window#_work-across-multiple-folders-and-workspaces)についての詳細をご覧ください。
 
-### VS Codeの再起動後もエージェントセッションを継続する
+### VS Codeの再起動後もエージェントセッションを再開する
 
-**Setting**: `setting(chat.agentHost.resumeSessionsAfterRestart)`
+**設定**: `setting(chat.agentHost.resumeSessionsAfterRestart)`
 
-VS Codeをアップデートする前に、エージェントの完了を待つ必要がなくなりました。たとえばアップデートなどによりVS Codeが再起動した場合でも、アクティブだったローカルの[Copilotハーネス](https://code.visualstudio.com/docs/agents/run/agent-harnesses)セッションは、VS Codeが復帰すると自動的に継続されます。
+VS Codeをアップデートするためにエージェントの完了を待つ必要がなくなります。アップデートなどの理由でVS Codeが再起動した場合でも、まだアクティブだったローカルの[Copilot harness](https://code.visualstudio.com/docs/agents/run/agent-harnesses)セッションは、VS Codeが復帰した後に自動的に継続されます。
 
-ツールの確認や質問など、入力を待っている状態のセッションは自動的には継続されないため、VS Codeは再起動の前にそれらのセッションについて警告します。
+ツール確認や質問など、入力を待っているセッションは自動的には継続されないため、再起動前にVS Codeから警告が表示されます。
 
-VS Codeを終了した後もセッションを継続するには、`setting(chat.agentHost.resumeSessionsAfterRestart)`を`afterShutdown`に設定します。この動作を無効にするには`off`に設定してください。
+VS Codeを終了した後もセッションを継続するには、`setting(chat.agentHost.resumeSessionsAfterRestart)`を`afterShutdown`に設定するか、この機能をオフにするには`off`に設定してください。
 
-### リモートエージェントホストで独自のモデルキーを使用する（実験的機能）
+### リモートエージェントホストで独自のモデルキーを使用する（実験的）
 
-**Setting**: `setting(chat.agentHost.byokModels.directEndpoints.enabled)`
+**設定**: `setting(chat.agentHost.byokModels.directEndpoints.enabled)`
 
-以前は、[独自のAPIキーで追加した](https://code.visualstudio.com/docs/agent-customization/model-providers#_bring-your-own-language-model-key)モデル（BYOK）は、[リモートエージェントホストセッション](https://code.visualstudio.com/docs/agents/run/remote-agent-sessions)では利用できませんでした。ローカルセッションの場合、すべてのリクエストはプロバイダーに届く前にVS Codeを経由していました。
+以前は、[独自APIキーで追加した](https://code.visualstudio.com/docs/agent-customization/model-providers#_bring-your-own-language-model-key)モデル（BYOK）は[リモートエージェントホストセッション](https://code.visualstudio.com/docs/agents/run/remote-agent-sessions)で使用できませんでした。ローカルセッションの場合、すべてのリクエストはプロバイダーに届く前にVS Codeを経由していました。
 
-`setting(chat.agentHost.byokModels.directEndpoints.enabled)`により、VS CodeはBYOKプロバイダーグループをローカルおよびリモートのエージェントホストと共有します。その後、エージェントホストはグループのAPIキーを使用して各プロバイダーのエンドポイントを直接呼び出します。APIキーの代わりにMicrosoftアカウントを使用するAzureプロバイダーも機能します。
+`setting(chat.agentHost.byokModels.directEndpoints.enabled)`により、VS CodeはBYOKプロバイダーグループをローカルおよびリモートのエージェントホストと共有します。エージェントホストは、グループのAPIキーを使用して各プロバイダーのエンドポイントを直接呼び出します。APIキーの代わりにMicrosoftアカウントを使用するAzureプロバイダーも機能します。
 
-BYOKモデルは、SSH、開発トンネル、WSLなどを介して接続するホストなど、リモートエージェントホスト上のセッションのモデルピッカーに表示されます。エージェントホストはキーをメモリ内にのみ保持します。リモートホストが受け取るのは、アクセス可能なパブリックHTTPSエンドポイントを持つモデルのみであるため、`localhost`上のOllamaなど、お使いのマシンやローカルネットワーク上のモデルはローカルセッションでのみ利用可能です。
+BYOKモデルは、SSH、開発トンネル、WSLなどを介して接続するホストなど、リモートエージェントホストでのセッションのモデルピッカーに表示されます。エージェントホストはキーをメモリ内にのみ保持します。リモートホストが受信するのは、到達可能なパブリックHTTPSエンドポイントを持つモデルのみであるため、お使いのマシンやローカルネットワーク上のモデル（`localhost`上のOllamaなど）は、ローカルセッションでのみ使用できます。
 
-この機能はまだ実験的段階です。ぜひお試しいただき、問題が発生した場合は[issueを作成して](https://github.com/microsoft/vscode/issues)お知らせください。
+この機能はまだ実験的です。ぜひお試しいただき、問題が発生した場合は[issueを作成して](https://github.com/microsoft/vscode/issues)お知らせください。
 
-### リモートエージェントホスト上のモデルルーター（実験的機能）
+### リモートエージェントホスト上のモデルルーター（実験的）
 
-**Setting**: `setting(chat.copilot.modelRouter.enabled)`
+**設定**: `setting(chat.copilot.modelRouter.enabled)`
 
-以前は、[リモートエージェントホスト](https://code.visualstudio.com/docs/agents/run/remote-agent-sessions)上のセッションでは、お使いのコンピューター上にあるものではなく、リモートマシンに保存されている[モデルルーター](https://code.visualstudio.com/docs/agent-customization/automatic-model-selection#_use-model-routers)のみが提供されていました。
+[リモートエージェントホスト](https://code.visualstudio.com/docs/agents/run/remote-agent-sessions)上のセッションでは、以前はコンピュータ上にあるものではなく、リモートマシンに保存されている[モデルルーター](https://code.visualstudio.com/docs/agent-customization/automatic-model-selection#_use-model-routers)のみが提供されていました。
 
-VS Codeは、SSH、開発トンネル、WSLなどを介して直接接続するリモートエージェントホストと、お使いのコンピューター上のルーターを共有するようになりました。これらのホスト上のセッションでは、モデルピッカーの**ルーター**タブにルーターが表示されます。そこから**新しいルーター**を選択するか、ルーターの詳細を開いて**ルーターの編集**を選択することで、リモートセッションを離れることなくルーターを作成または変更できます。
+VS Codeは、SSH、開発トンネル、WSLなどを介して直接接続するリモートエージェントホストと、コンピュータ上のルーターを共有するようになりました。それらのホスト上のセッションでは、モデルピッカーの**ルーター**タブにルーターが表示されます。そこから**新しいルーター**を選択するか、ルーターの詳細を開いて**ルーターの編集**を選択することで、リモートセッションを離れることなくルーターを作成または変更できます。
 
-ルーティングはリモートホスト上で実行されるため、ルートで使用できるのはそこで利用可能なモデルのみです。そのホストに接続するユーザーは、そこで共有されているルーター設定を読み取ることができます。GitHub環境として共有されたコンピューターはルーターを受信せず、代わりにそのコンピューターに保存されているルーターを提供します。
+ルーティングはリモートホスト上で実行されるため、ルートで使用できるのはそこで利用可能なモデルのみです。そのホストに接続するすべてのユーザーが、そこで共有するルーター構成を読み取ることができます。GitHub環境として共有されたコンピュータはルーターを受信せず、そのコンピュータに保存されているルーターを代わりに提供します。
 
 ## Agent sessions
 
-### Webまたはモバイルでセッションを継続する（実験的機能）
+### Webまたはスマートフォンでセッションを続行する（実験的）
 
-**Setting**: `setting(chat.agentHost.openOnWebAndMobile.enabled)`
+**設定**: `setting(chat.agentHost.openOnWebAndMobile.enabled)`
 
-開発マシンから離れているときでも、エージェントの進捗を確認したり質問に答えたりすることで、コード変更セッションを継続できます。QRコードをスキャンしてGitHub Mobileでセッションを継続するか、ブラウザーのAgentsウィンドウで開きます。
+開発マシンのそばを離れる際も、エージェントの進捗状況を確認したり質問に答えたりすることで、コード変更セッションを継続できます。QRコードをスキャンしてGitHub Mobileでセッションを続けるか、ブラウザのAgentsウィンドウで開きます。
 
-セッションを継続するには、コンテキストメニューまたは**その他のアクション**メニューから**次で継続** > **Web**または**モバイル**を選択します。最後の回答の下にある**Webで継続**または**モバイルで継続**を選択することもできます。
+セッションを続行するには、コンテキストメニューまたは**その他のアクション**メニューから**続行** > **Web**または**モバイル**を選択します。最後の回答の下にある**Webで続行**または**モバイルで続行**を選択することもできます。
 
-これは、クラウドセッション、GitHub環境として共有されているコンピューター上のセッション、およびローカルセッションで機能します。必要に応じて、VS CodeはコンピューターをGitHub環境として共有することを提案します。開発トンネルを介して共有されたコンピューター上のセッションは、Webでのみ継続できます。
+これは、クラウドセッション、GitHub環境として共有されたコンピュータ上のセッション、およびローカルセッションで機能します。必要に応じて、VS CodeはコンピュータをGitHub環境として共有することを提案します。開発トンネルを介して共有されたコンピュータ上のセッションは、Web上でのみ継続できます。
 
-![Screenshot showing the Continue on Mobile dialog with a QR code that opens the session in GitHub Mobile and links to download the app for iOS or Android.](images/1_150/continue-on-mobile-qr-code.webp)
+![GitHub Mobileでセッションを開くためのQRコードと、iOSまたはAndroid用アプリをダウンロードするためのリンクが表示されている「モバイルで続行」ダイアログを示すスクリーンショット。](images/1_150/continue-on-mobile-qr-code.webp)
 
-### 対応が必要なセッションを特定する（プレビュー）
+### フォローアップが必要なセッションを特定する（プレビュー）
 
-**Setting**: `setting(sessions.list.needsYou.enabled)`
+**設定**: `setting(sessions.list.needsYou.enabled)`
 
-エージェントは、質問プロンプトを使用する代わりに、「テストも更新する必要がありますか？」などのプレーンテキストの質問でターンを終了することがあります。これにより、セッションが完了したように見え、まだ返答が必要であるにもかかわらず気付かれないことがあります。
+エージェントは、質問プロンプトを使用する代わりに、「テストも更新しますか？」などのプレーンテキストの質問でターンを終了することがあります。これにより、まだユーザーからの応答が必要であるにもかかわらず、セッションが完了したように見え、見過ごされてしまうことがあります。
 
-この設定を有効にすると、Copilotの決定モデルが完了したセッションの最後のメッセージをチェックし、返答が必要なものをフラグ付けします。[インボックスモード](https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions#_triage-sessions-with-inbox-mode)が有効かどうかにかかわらず、セッションリストのすべてのグループ化において、セッションに入力待ちと同じアイコンが表示されます。インボックスモードでは、フラグが付けられたセッションは他の完了したセッションよりも上に表示されます。
+この設定を有効にすると、Copilotの決定モデルが完了したセッションの最後のメッセージをチェックし、応答が必要なものをフラグ付けします。[受信トレイモード](https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions#_triage-sessions-with-inbox-mode)が有効であるかどうかにかかわらず、セッションリストのすべてのグループ化において、セッションに入力を待っているセッションと同じアイコンが表示されます。受信トレイモードでは、フラグ付けされたセッションが他の完了したセッションよりも上に表示されます。
 
-![Screenshot showing a session flagged with the needs-input icon in the sessions list because the agent ended its turn by asking in plain text whether to use a light or dark theme.](images/1_150/needs-you.webp)
+![エージェントがライトテーマとダークテーマのどちらを使用するかをプレーンテキストで質問してターンを終了したため、セッションリストでneeds-inputアイコンがフラグ付けされたセッションを示すスクリーンショット。](images/1_150/needs-you.webp)
 
-ホバーおよびスクリーンリーダーのラベルには、フラグが立てられている理由が説明されます。この機能は、Copilotアカウントとともにセッションタイトルと最後のエージェントメッセージを決定モデルに送信します。管理者は`ChatSessionsDecisionModels`ポリシーでこれを制御できます。
+セッションのホバーおよびスクリーンリーダーのラベルには、フラグ付けされた理由が表示されます。この機能は、Copilotアカウントとともにセッションタイトルと最後のエージェントメッセージを決定モデルに送信します。管理者は`ChatSessionsDecisionModels`ポリシーを使用してこれを制御できます。
 
-### インボックスの優先度（プレビュー）
+### 受信トレイの優先度（プレビュー）
 
-**Settings**: `setting(sessions.list.inboxPriorities.enabled)`, `setting(sessions.list.inboxPrioritiesHint.enabled)`
+**設定**: `setting(sessions.list.inboxPriorities.enabled)`, `setting(sessions.list.inboxPrioritiesHint.enabled)`
 
-[インボックスモード](https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions#_triage-sessions-with-inbox-mode)では、Agentsウィンドウのセッションが注意を要する事項ごとにグループ化されます。ただし、優先度は人によって異なるため、インボックスではCopilotの決定モデルを使用して、独自の優先度に一致するセッションを引き上げることができます。
+[受信トレイモード](https://code.visualstudio.com/docs/agents/run/sessions/organize-sessions#_triage-sessions-with-inbox-mode)は、Agentsウィンドウのセッションを注意が必要なものごとにグループ化します。ただし、優先度は人によって異なるため、受信トレイはCopilot決定モデルを使用して、ユーザー自身の優先度に一致するセッションを引き上げることができます。
 
-`setting(sessions.list.inboxPriorities.enabled)`を使用すると、`~/.copilot/inbox.md`で優先度を説明できます。各見出しが優先度であり、その下のテキストで優先度が説明されます。優先度に一致するセッションは、インボックス、作業中、保留中、確認済みのいずれの状態であっても、インボックスセクションの最初に表示されます。
+`setting(sessions.list.inboxPriorities.enabled)`を使用すると、`~/.copilot/inbox.md`で優先度を説明できます。各見出しが優先度であり、その下のテキストで優先度の内容を説明します。優先度に一致するセッションは、受信トレイ、作業中、保留中、確認済みのいずれの状態であっても、受信トレイセクションの最初に表示されます。
 
-インボックスの**...**メニューまたはコマンドパレットから**インボックスの優先度を編集**を実行して、コメント付きのサンプルを含むファイルを作成して開きます。
+受信トレイの**...**メニューまたはコマンドパレットから**受信トレイの優先度を編集**を実行して、コメント付きの例が含まれるファイルを作成し、開きます。
 
-![Screenshot showing inbox.md with an Improve the inbox priority heading and a description to polish the experience and consider more features.](images/1_150/inbox-markdown-2026120701.webp)
+![「Improve the inbox priority」の見出しと、エクスペリエンスをブラッシュアップしてさらに機能を検討するための説明文が表示されているinbox.mdのスクリーンショット。](images/1_150/inbox-markdown-2026120701.webp)
 
-`setting(sessions.list.inboxPrioritiesHint.enabled)`がオンで優先度がまだ記述されていない場合、インボックスには、優先度を編集するためのキーボード操作可能なアクションやヒントを非表示にするアクションを含むヒントが表示されます。
+`setting(sessions.list.inboxPrioritiesHint.enabled)`がオンで、まだ優先度を記述していない場合、受信トレイには優先度を編集するかヒントを非表示にするためのキーボードアクセス可能なアクションを含むヒントが表示されます。
 
-![Screenshot showing the Tell Inbox what matters to you hint with an Edit Priorities button and a dismiss action.](images/1_150/inbox-priorities-2026120701.webp)
+![「Tell Inbox what matters to you」のヒントと、「優先度の編集」ボタンおよび非表示アクションが表示されているスクリーンショット。](images/1_150/inbox-priorities-2026120701.webp)
 
-セッションのホバーおよびスクリーンリーダーのラベルには、一致した優先度の名前が表示されます。優先度に一致しても、セッションのインボックスカテゴリは変更されません。この機能は、セッションタイトル、最後のエージェントメッセージ、および優先度をCopilotアカウントとともに決定モデルに送信します。管理者は`ChatSessionsDecisionModels`ポリシーでこれを制御できます。
+セッションのホバーおよびスクリーンリーダーのラベルには、一致した優先度が記載されます。優先度に一致しても、セッションの受信トレイカテゴリは変更されません。この機能は、セッションタイトル、最後のエージェントメッセージ、および優先度をCopilotアカウントとともに決定モデルに送信します。管理者は`ChatSessionsDecisionModels`ポリシーを使用してこれを制御できます。
 
-### インボックスセッションを高優先度としてマークする（実験的機能）
+### 受信トレイのセッションを高優先度にマークする（実験的）
 
-**Setting**: `setting(sessions.list.inboxHighPriority.enabled)`
+**設定**: `setting(sessions.list.inboxHighPriority.enabled)`
 
-ピン留めしたりステータスを変更したりすることなく、**インボックス**、**作業中**、**確認済み**の間を移動する重要なセッションを目立たせたままにします。1つ以上のセッションのコンテキストメニューから**高優先度としてマーク**を選択します。フラグが付けられたセッションは現在のセクションの最初に表示され、各優先度階層内では通常のソート順が引き続き適用されます。
+重要なセッションをピン留めしたりステータスを変更したりすることなく、**受信トレイ**、**作業中**、**確認済み**の間を移動する際もより目立たせたままにします。1つまたは複数のセッションのコンテキストメニューから**高優先度としてマーク**を選択します。フラグ付けされたセッションは現在のセクションの最初に表示され、各優先度階層内では通常の並び順が引き続き適用されます。
 
-行のフラグを選択するか、その行で`kbstyle(Enter)`または`kbstyle(Space)`を押すと、セッションを開かずにその優先度をクリアできます。スクリーンリーダーが高優先度の状態をアナウンスします。この機能はインボックスモードでデフォルトで利用可能であり、`setting(sessions.list.inboxHighPriority.enabled)`で無効にすることができます。
+行のフラグを選択するか、その行で`kbstyle(Enter)`または`kbstyle(Space)`を押すと、セッションを開かずにその優先度をクリアできます。スクリーンリーダーが高優先度の状態をアナウンスします。この機能は受信トレイモードでデフォルトで利用可能であり、`setting(sessions.list.inboxHighPriority.enabled)`でオフにすることができます。
 
 <video src="images/1_150/inbox-high-priority.mp4" title="Video showing sessions being marked and unmarked as high priority in Inbox mode." autoplay loop controls muted></video>
 
-### インボックスカテゴリタブ（実験的機能）
+### 受信トレイカテゴリタブ（実験的）
 
-**Setting**: `setting(sessions.list.inboxTabs.enabled)`
+**設定**: `setting(sessions.list.inboxTabs.enabled)`
 
-インボックスカテゴリを展開および折りたたむのではなく切り替える方が好ましい場合は、`setting(sessions.list.inboxTabs.enabled)`を有効にして、セッションリストの上に**インボックス**、**作業中**、**保留中**、**確認済み**をタブとして表示します。サイドバーがラベルに対して狭すぎる場合、タブには代わりにカテゴリアイコンが表示されます。`kbst(Left)`および`kbst(Right)`矢印キーを使用してカテゴリを切り替え、`kbst(Tab)`を使用してリストに移動します。ピン留めされたセッション、下書き、およびアーカイブされたセッションは、それぞれのセクションを維持します。
+受信トレイカテゴリを展開および折りたたむよりも切り替える方を好む場合は、`setting(sessions.list.inboxTabs.enabled)`を有効にして、**受信トレイ**、**作業中**、**保留中**、**確認済み**をセッションリスト上のタブとして表示します。サイドバーが狭すぎてラベルが入らない場合、タブには代わりにカテゴリアイコンが表示されます。`kbst(Left)`および`kbst(Right)`矢印キーを使用してカテゴリを切り替え、`kbst(Tab)`でリスト内に移動します。ピン留めされたセッション、下書き、アーカイブされたセッションは、それぞれのセクションを維持します。
 
 <video src="images/1_150/inbox-tabs-2026120701.mp4" title="Video showing Inbox category tabs in the Agents window." autoplay loop controls muted></video>
 
 ## Agent sandboxing
 
-### Linuxエージェントホスト上の不足しているサンドボックス依存関係を修復する
+### Linuxエージェントホスト上の欠落しているサンドボックス依存関係を修復する
 
-Linuxエージェントホスト（リモートLinuxホスト、WSL、ローカルLinuxマシンなど）で[エージェントサンドバックス](https://code.visualstudio.com/docs/agents/run/agent-sandboxing)が有効な場合、Bubblewrap（`bwrap`）や`slirp4netns`などのシステム依存関係が必要です。以前は、これらの依存関係のいずれかが不足している場合、チャットを離れてインストールまたは設定する必要がありました。
+Linuxエージェントホスト（リモートLinuxホスト、WSL、ローカルLinuxマシンなど）で[エージェントサンドボックス](https://code.visualstudio.com/docs/agents/run/agent-sandboxing)が有効な場合、Bubblewrap（`bwrap`）や`slirp4netns`などのシステム依存関係が必要です。以前は、これらの依存関係のいずれかが欠落している場合、インストールや設定のためにチャットを離れる必要がありました。
 
-現在では、チャット内のサンドボックス警告バナーに修復アクションが含まれています。**修復**を選択すると、そのホストで何が不足しているかが確認され、修正手順が案内されます。
+現在では、チャット内のサンドボックス警告バナーに修復アクションが含まれています。**修復**を選択すると、そのホスト上で何が不足しているかが確認され、修正手順が案内されます。
 
-* 何かを実行する前に、不足しているパッケージと正確なコマンドを表示します。
-* セッションのホスト上のターミナルでインストールを実行します。プロンプトが表示されたら`sudo`パスワードを入力できます。
-* 特権のないユーザー名前空間などのシステムセキュリティ設定を変更する前に、別途確認を求めます。
+* 実行前に、不足しているパッケージと正確なコマンドを表示します。
+* セッションのホスト上のターミナルでインストールを実行し、プロンプトが表示されたら`sudo`パスワードを入力できます。
+* 特権を持たないユーザー名前空間などのシステムセキュリティ設定を変更する前に、個別の確認を求めます。
 * インストールの完了時にサンドボックスを再確認し、変更を有効にするためにエージェントホストの再起動を提案します。
 
 <video src="images/1_150/sandbox-repair.mp4" title="Video showing the sandbox warning banner's Repair action installing missing Bubblewrap and slirp4netns packages on a remote Linux agent host, confirming a system security setting change, restarting the remote agent host, and retrying the command inside the sandbox." autoplay loop controls muted></video>
 
-[サンドボックス依存関係のインストール](https://code.visualstudio.com/docs/agents/run/agent-sandboxing#_install-missing-sandbox-dependencies)についての詳細をご確認ください。
+[サンドボックス依存関係のインストール](https://code.visualstudio.com/docs/agents/run/agent-sandboxing#_install-missing-sandbox-dependencies)についての詳細をご覧ください。
 
-### リモート環境向けのサンドボックスプロファイル
+### リモート環境用のサンドボックスプロファイル
 
-[サンドボックスプロファイル](https://code.visualstudio.com/docs/agents/run/agent-sandboxing#_use-sandbox-profiles-for-remote-hosts)を使用すると、エージェントサンドボックス設定の再利用可能なセットを保存し、各リモートエージェントホストに異なるルールを割り当てることができます。サンドボックスプロファイルがデフォルトで有効になりました。
+[サンドボックスプロファイル](https://code.visualstudio.com/docs/agents/run/agent-sandboxing#_use-sandbox-profiles-for-remote-hosts)を使用すると、再利用可能なエージェントサンドボックス設定のセットを保存し、それぞれのリモートエージェントホストに異なるルールを割り当てることができます。サンドボックスプロファイルがデフォルトで有効になりました。
 
-**Sandbox:管理Sandboxプロファイル**でサンドボックスプロファイルを作成および管理し、Agentsウィンドウの**リモート環境の管理**で各リモートエージェントホストに異なるルールを割り当てることができます。
+**Sandbox: Manage Sandbox Profiles**でサンドボックスプロファイルを作成および管理し、Agentsウィンドウの**Manage Remote Environments**でそれぞれのリモートエージェントホストに異なるルールを割り当てることができます。
 
-プロファイルに行った変更はリモートホストに同期されます。ローカルコピーとホストのコピーの間で競合が発生した場合は、**リモート環境の管理**の**同期**ボタンを使用して、ローカルバージョンでホストを明示的に更新できます。
+プロファイルに行った変更はリモートホストに同期されます。ローカルコピーとホストのコピーの間で競合が発生した場合は、**Manage Remote Environments**内の**Sync**ボタンを使用して、ローカルバージョンでホストを明示的に更新できます。
 
 ## Editor experience
 
-### マルチdiffエディターのカード表示
+### マルチdiffエディターのカード
 
 **Setting**: `setting(multiDiffEditor.experimental.variant)`
 
-コミットのすべての変更を表示するときなど、マルチdiffエディターでファイルごとに複数ファイルの変更を確認できます。マルチdiffエディターでは各ファイルが独自のカードに表示されます。以前のレイアウトに戻すには、`setting(multiDiffEditor.experimental.variant)`を`noCards`に設定します。
+コミットのすべての変更を表示する場合など、各ファイルを独自のカードに表示するマルチdiffエディターを使用して、複数ファイルの変更をファイルごとにレビューします。以前のレイアウトに戻すには、`setting(multiDiffEditor.experimental.variant)`を`noCards`に設定します。
 
-| 変更後 | 変更前 |
+| After | Before |
 | --- | --- |
-| ![Screenshot of the multi diff editor showing the changes of three files, each in its own card with a border and rounded corners.](images/1_150/multi-diff-editor-cards.webp) | ![Screenshot of the previous multi diff editor showing the changes of the same three files without cards, separated only by their file headers.](images/1_150/multi-diff-editor-no-cards.webp) |
+| ![それぞれ境界線と角丸を持つ独自のカードに3つのファイルの変更がそれぞれ表示されているマルチdiffエディターのスクリーンショット。](images/1_150/multi-diff-editor-cards.webp) | ![ファイルヘッダーのみで区切られ、カードなしで同じ3つのファイルの変更が表示されている以前のマルチdiffエディターのスクリーンショット。](images/1_150/multi-diff-editor-no-cards.webp) |
 
-### 新規の無題ファイルに対するアクション
+### 新規の無題ファイル用のアクション
 
 **Setting**: `setting(workbench.editor.experimental.emptyEditorHintActions)`
 
-新規の無題ファイル向けに再設計された空のエディターエクスペリエンスがデフォルトで有効になりました。1行目にインラインリンクを表示する代わりに、アクションのリストが表示されます。これにより、意図しないクリックをすることなくすぐにタイピングを開始できます。コードの生成、言語の選択、Markdownエディターなどの別エディターでのファイルの再オープン、新しいチャットエディターの起動など、いくつかのアクションを利用できます。
+新規の無題ファイル向けの再設計された空のエディターエクスペリエンスがデフォルトで有効になりました。1行目にインラインリンクを表示する代わりに、アクションのリストが表示されます。これにより、誤クリックなしですぐに入力を開始できます。コードの生成、言語の選択、Markdownエディターなどの別のエディターでのファイルの再オープン、新しいチャットエディターの起動など、いくつかのアクションが利用可能です。
 
-タイピングを開始するか、**非表示**を選択して現在のエディターのヒントを隠すことができます。「**今後表示しない**」を選択すると、空のエディターのヒントを完全にオフにすることもできます。
+入力を開始するか、**dismiss**を選択して現在のエディターのヒントを非表示にするか、**Don't Show Again**を選択して空のエディターのヒントを完全にオフにできます。
 
-![Screenshot of a new empty untitled editor showing the tab bar, line 1 clear at the top with the cursor, and the centered action list below with Generate Code, Select a Language, Open in Markdown Editor, New Chat Editor, and the footer with clickable dismiss and Don't Show Again links.](images/1_150/untitled-file-hint-actions.webp)
+![タブバー、上部でクリアになっていてカーソルがある1行目、およびその下の中央揃えされたアクションリスト（コード生成、言語の選択、Markdownエディターで開く、新しいチャットエディター）と、クリック可能なdismissおよびDon't Show Againリンクがあるフッターが表示されている新しい空の無題エディターのスクリーンショット。](images/1_150/untitled-file-hint-actions.webp)
 
-### カラー表示のモダンなファイルアイコン
+### カラーのモダンファイルアイコン
 
-ファイルとフォルダーの関連付けを維持したまま、モダンなファイルアイコンに色を追加できるようになりました。**基本設定:ファイルアイコンのテーマ**を実行し、**VS Codeモダンカラーアイコン**を選択します。
+ファイルとフォルダの関連付けを同じに保ったまま、モダンファイルアイコンに色を追加できるようになりました。**Preferences: File Icon Theme**を実行し、**VS Code Modern Color Icons**を選択します。
 
-![Screenshot showing the same Explorer tree side by side, with colorful Modern file icons on the left and monochrome Modern file icons on the right.](images/1_150/modern-icons-comparison.webp)
+![左側にカラフルなモダンファイルアイコン、右側にモノクロのモダンファイルアイコンが表示されている、並べられた同じエクスプローラーツリーのスクリーンショット。](images/1_150/modern-icons-comparison.webp)
 
-### 意味からアイコンを検索する
+### 意味によるアイコンの検索
 
-アイコンピッカーでエイリアス、タグ、カテゴリ、説明を検索できるようになり、正確な名前を知らなくてもアイコンを見つけられるようになりました。たとえば、ターミナルの**アイコンの変更**ピッカーで`test`を検索すると、テスト関連のアイコンが見つかります。
+アイコンピッカーでエイリアス、タグ、カテゴリ、説明が検索されるようになったため、正確な名前を知らなくてもアイコンを見つけることができます。たとえば、ターミナルの**Change Icon**ピッカーで`test`を検索して、テスト関連のアイコンを見つけます。
 
-![Screenshot showing the terminal Change Icon picker with test in the search field and testing-related icons in the results.](images/1_150/icon-search-test.webp)
+![検索フィールドにtestが入力され、結果にテスト関連のアイコンが表示されているターミナルの「Change Icon」ピッカーを示すスクリーンショット。](images/1_150/icon-search-test.webp)
 
-### WindowsでのシャープなGPUレンダリング（実験的機能）
+### WindowsでのよりシャープなGPUレンダリング（実験的）
 
-**Setting**: `setting(editor.experimentalGpuAcceleration)`
+**設定**: `setting(editor.experimentalGpuAcceleration)`
 
 [前回のリリースで導入した](https://code.visualstudio.com/updates/v1_149#_gpu-rendering-in-the-editor-experimental)実験的なGPUレンダラーが、Windows上のDOMエディターのようにテキストをレンダリングするようになりました。
 
-* **ClearType**:ぼやけて見えていたグレースケールアンチエイリアスの代わりに、VS Codeの他の部分と同様にLCD（サブピクセル）アンチエイリア스を使用してテキストが表示されます（[#351651](https://github.com/microsoft/vscode/issues/351651)）。
-* **テキストのずれの解消**: 125%や175%などのディスプレイ倍率やズームレベルにおいて、文字がカーソルや選択範囲からずれたり、互いに重なり合ったりしなくなりました（[#351715](https://github.com/microsoft/vscode/issues/351715)）。
-* **より鮮明なエッジ**:テキストのベースライン、選択範囲、その他の背景がデバイスのピクセル単位に揃うため、小規模なディスプレイ倍率や縮小時にもシャープに表示されます。
+* **ClearType**:ぼやけて見えていたグレースケールアンチエイリアスの代わりに、VS Codeの他の部分と同様にLCD（サブピクセル）アンチエイリアスを使用するようになります([#351651](https://github.com/microsoft/vscode/issues/351651))。
+* **文字のズレの解消**: 125%や175%などのディスプレイ倍率やズームレベルにおいて、文字がカーソルや選択範囲から離れていったり、互いに重なり合ったりすることがなくなります([#351715](https://github.com/microsoft/vscode/issues/351715))。
+* **エッジのシャープ化**:テキストのベースライン、選択範囲、およびその他の背景がデバイスピクセル全体に揃うため、小規模なディスプレイ倍率やズームアウト時にもシャープに表示されます。
 
-![Zoomed-in comparison of the same code drawn by the GPU renderer on Windows: before, with grayscale antialiasing, and after, with ClearType antialiasing, which adds colored fringes to the edges of the letters.](images/1_150/gpu-cleartype-before-after.webp)
+![Windows上のGPUレンダラーによって描画された同じコードの拡大比較:変更前のグレースケールアンチエイリアシングと、文字のエッジに色付きのにじみを追加するClearTypeアンチエイリアシングが適用された変更後。](images/1_150/gpu-cleartype-before-after.webp)
 
-![Closer comparison of a gray comment drawn by the GPU renderer on Windows: before, every pixel of the letters is a shade of gray, and after, with ClearType, the edges of the letters have colored fringes.](images/1_150/gpu-cleartype-before-after-zoomed.webp)
+![Windows上のGPUレンダラーによって描画された灰色のコメントのより詳細な比較:変更前は文字のすべてのピクセルが灰色の濃淡であり、ClearType適用後の変更後では文字のエッジに色のにじみがある様子。](images/1_150/gpu-cleartype-before-after-zoomed.webp)
 
-GPUレンダラーは、行番号やセル背景を持つノートブックセルでも機能するようになりました（[#351726](https://github.com/microsoft/vscode/issues/351726)）。
+また、GPUレンダラーがノートブックのセルでも動作するようになり、行番号やセルの背景もサポートされます([#351726](https://github.com/microsoft/vscode/issues/351726))。
 
-ClearTypeにはWebGPUが必要です。VS CodeがWebGL2にフォールバックした場合、テキストはグレースケールのままになります。
+ClearTypeにはWebGPUが必要です。VS CodeがWebGL2にフォールバックすると、テキストはグレースケールのままになります。
 
-試すには、`setting(editor.experimentalGpuAcceleration)`を`on`に設定します。[issueを作成して](https://github.com/microsoft/vscode/issues)使用感をお知らせください。
+試してみるには、`setting(editor.experimentalGpuAcceleration)`を`on`に設定してください。[issueを作成して](https://github.com/microsoft/vscode/issues)使用感をお知らせください。
 
 ## Source control
 
 ### SHA-256リポジトリのサポート
 
-VS Codeが、[GitHubのパブリックプレビュー](https://github.blog/changelog/2026-12-03-sha-256-git-repositories-are-now-in-public-preview/)で利用可能なSHA-256オブジェクトID（64文字のコミットハッシュ）を使用するGitリポジトリをサポートするようになりました。SHA-1リポジトリと同様に、組み込みのGit統合およびエージェントワークフロー全体でSHA-256リポジトリを扱うことができます。
+[GitHubのパブリックプレビュー](https://github.blog/changelog/2026-12-03-sha-256-git-repositories-are-now-in-public-preview/)で利用可能な、SHA-256オブジェクトID（64文字のコミットハッシュ）を使用するGitリポジトリがVS Codeでサポートされるようになりました。組み込みのGit統合およびエージェントワークフロー全体で、SHA-1リポジトリと同様にSHA-256リポジトリを操作できます。
 
 ## Debugging
 
 ### デバッグセッションのコンテキストをチャットに追加する
 
-実行中のデバッグセッションまたは一時停止中のデバッガーアイテムをチャットビューのプロンプトに添付することで、エージェントと一緒にバグの診断と修正を行います。
+実行中のデバッグセッションまたは一時停止されたデバッガーアイテムをChatビューのプロンプトに添付して、エージェントによるバグの診断と修正を行います。
 
-エディターウィンドウのチャットビューで**コンテキストの追加**（`+`）> **デバッグセッション**を選択して実行中または一時停止中のセッションを添付するか、**コールスタック**内のセッションや**変数**または**ウォッチ**内のアイテムを右クリックして**チャットに追加**を選択します。
+エディターウィンドウのChatビューで、**コンテキストの追加** (`+`) > **デバッグセッション**を選択して実行中または一時停止中のセッションを添付するか、**コールスタック**内のセッションまたは**変数**もしくは**ウォッチ**内のアイテムを右クリックして**チャットに追加**を選択します。
 
-セッション全体の添付により、リモートワークスペースやリモートエージェントホスト内を含め、セッション状態、コールスタック、ブレークポイント、ウォッチ式、ロードされた変数、最近の**デバッグコンソール**の出力のポイントインタイムスナップショットがキャプチャされます。
+完全なセッション添付により、リモートワークスペースやリモートエージェントホスト内も含め、セッション状態、コールスタック、ブレークポイント、ウォッチ式、ロードされた変数、および最近の**デバッグコンソール**出力の時点スナップショットがキャプチャされます。
 
 <video src="images/1_150/debug-session-context-short-2026120701.mp4" title="Video showing debugging and fixing a runtime failure in the Chat view: reproducing the TypeError, attaching the paused debug session as context, adding a regression test and minimal fix, reviewing the diff, and verifying the fix with tests and the integrated browser." autoplay loop controls muted></video>
 
-デバッグセッションを添付してもエージェントにライブのデバッガー制御が与えられるわけではなく、送信前にセッションが終了した場合でもスナップショットは添付されたままになります。[チャットへのデバッグセッションコンテキストの追加](https://code.visualstudio.com/docs/chat/copilot-chat-context#_add-debug-session-context)についての詳細を確認するか、[エージェントを使用したデバッグとバグ修正のガイド](https://code.visualstudio.com/docs/agents/guides/fix-a-bug-with-agents)に従ってください。
+デバッグセッションを添付してもエージェントにライブデバッガーの制御権が与えられるわけではなく、送信前にセッションが終了した場合でもスナップショットは添付されたままになります。[デバッグセッションのコンテキストをチャットに追加する](https://code.visualstudio.com/docs/chat/copilot-chat-context#_add-debug-session-context)についての詳細をご覧いただくか、[エージェントによるデバッグとバグ修正のガイド](https://code.visualstudio.com/docs/agents/guides/fix-a-bug-with-agents)に従ってください。
 
 ## Extension authoring
 
-### `workspace.isAgentManaged`の正式版リリース
+### `workspace.isAgentManaged`がファイナライズされました
 
-`workspace.isAgentManaged` APIが正式版となり、拡張機能で現在のワークスペースがエージェントによって管理されているかどうかを判断できるようになりました。現在、これはワークスペースがAgents Windowにあることを意味します。
+`workspace.isAgentManaged` APIが最終版になり、拡張機能から現在のワークスペースがエージェントによって管理されているかどうかを判別できるようになりました。現在、これはワークスペースがAgents Window内にあることを意味します。
 
 ## 非推奨になった機能と設定
 
-### このリリースで新しく非推奨になったもの
+### このリリースでの新しい非推奨
 
 なし
 
-### 今後非推奨になる予定のもの
+### 今後非推奨になる予定の機能
 
-* [The Local harnessは非推奨になります](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness)。2027年2月に削除される予定です。
+* [The Local harness is deprecated](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness)および2027年2月に削除されます。
 
 <!-- RELEASE_THANK_YOU_START -->
 ## 謝辞
@@ -316,15 +316,15 @@ VS Codeが、[GitHubのパブリックプレビュー](https://github.blog/chang
 
 * [@gdomingu (Gabe D)](https://github.com/gdomingu): GitHub設定のcopilotUpgradeパスを更新[PR #346089](https://github.com/microsoft/vscode/pull/346089)
 * [@Orrison (Kevin Ullyott)](https://github.com/Orrison):受信トレイモード:カスタムスヌーズに日付と時刻のピッカーを使用[PR #352032](https://github.com/microsoft/vscode/pull/352032)
-* [@Project516 (project516)](https://github.com/Project516): fix:長いポータブルIPCソケットパスにXDG_RUNTIME_DIRを使用[PR #351688](https://github.com/microsoft/vscode/pull/351688)
+* [@Project516 (project516)](https://github.com/Project516):修正:ポータブルなIPCソケットの長いパスにXDG_RUNTIME_DIRを使用[PR #351688](https://github.com/microsoft/vscode/pull/351688)
 
 `node-pty`への貢献:
 
-* [@AdzerKI (Konstantin Adzer)](https://github.com/AdzerKI): fix: close_rangeが利用できない場合に/proc/self/fdを走査[PR #1012](https://github.com/microsoft/node-pty/pull/1012)
+* [@AdzerKI (Konstantin Adzer)](https://github.com/AdzerKI):修正: close_rangeが利用できない場合に/proc/self/fdを走査[PR #1012](https://github.com/microsoft/node-pty/pull/1012)
 
-### Issueのトラッキング
+### Issueの追跡
 
-Issueトラッキングへの貢献:
+Issue追跡への貢献:
 
 * [@gjsjohnmurray (John Murray)](https://github.com/gjsjohnmurray)
 * [@RedCMD (RedCMD)](https://github.com/RedCMD)
@@ -335,7 +335,7 @@ Issueトラッキングへの貢献:
 <!-- RELEASE_THANK_YOU_END -->
 ---
 
-新機能が準備でき次第すぐに試してくださる皆様に深く感謝いたします。ここを頻繁にチェックして、新機能についてご確認ください。
+新機能の準備ができたらすぐに試してくださる皆様に深く感謝いたします。定期的にこのページをチェックして、新機能をご確認ください。
 
 >If you'd like to read release notes for previous VS Code versions, go to [Updates](https://code.visualstudio.com/updates) on [code.visualstudio.com](https://code.visualstudio.com).
 

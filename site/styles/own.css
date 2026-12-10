@@ -989,7 +989,7 @@
   overflow: hidden;
   border-radius: calc(var(--hole-radius) * 0.6);
   background: light-dark(#fff, #0d1117);
-  box-shadow: var(--ring), var(--lift);
+  box-shadow: var(--ring), var(--lift-small);
   transition:
     translate calc(var(--k) * 0.45s) var(--out),
     box-shadow calc(var(--k) * 0.45s) var(--out);
@@ -1005,7 +1005,7 @@
   translate: 0 -3px;
   box-shadow:
     var(--ring),
-    var(--lift),
+    var(--lift-small),
     0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent);
 }
 

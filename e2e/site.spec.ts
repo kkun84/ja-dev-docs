@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
@@ -55,6 +56,19 @@ test.describe("訳したページの画面", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
   })
 
+  test("ナビゲーションの節は、リンクとは別の開閉の印で開け閉めできる", async ({ page }) => {
+    await page.goto(GITHUB_PAGE)
+    const nav = page.getByRole("navigation", { name: "製品のナビゲーション" })
+    const toggle = nav.locator(".nav-toggle").first()
+    const group = toggle.locator("xpath=..")
+
+    const wasOpen = (await group.getAttribute("open")) !== null
+    await toggle.click()
+
+    await expect(group).toHaveJSProperty("open", !wasOpen)
+    await expect(page).toHaveURL(GITHUB_PAGE)
+  })
+
   test("ヘッダーの検索欄で訳したページを探せる", async ({ page }) => {
     await page.goto("/")
 
@@ -73,4 +87,38 @@ test.describe("一覧とトップ", () => {
     await expect(page).toHaveURL(VSCODE_PAGE)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
   })
+})
+
+test.describe("リリースノート", () => {
+  test("題名の下に、原文と同じくリリース日、エディション、ダウンロードの一覧を出す", async ({ page }) => {
+    await page.goto("/code.visualstudio.com/updates/v1_146/")
+
+    await expect(page.locator(".release-metadata")).toHaveText(/Release date: November 11, 2026\s*Stable/)
+    const downloads = page.locator(".release-downloads")
+    await downloads.getByText("Downloads for 1.146.0").click()
+    await expect(downloads.getByRole("link", { name: "Apple silicon" })).toHaveAttribute(
+      "href",
+      "https://update.code.visualstudio.com/1.146.0/darwin-arm64-dmg/stable"
+    )
+  })
+})
+
+test.describe("アクセシビリティ", () => {
+  const pages = [
+    ["VS Codeの文書", VSCODE_PAGE],
+    ["GitHub Docsの文書", GITHUB_PAGE],
+    ["リリースノート", "/code.visualstudio.com/updates/v1_146/"],
+    ["一覧", "/list/"],
+    ["トップ", "/"]
+  ] as const
+
+  for (const [name, path] of pages) {
+    test(`${name}にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+      await page.goto(path)
+
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
+
+      expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(" ")) }))).toStrictEqual([])
+    })
+  }
 })

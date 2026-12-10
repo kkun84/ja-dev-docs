@@ -45,4 +45,10 @@ describe("renderMarkdown", () => {
     expect(toString(colored ?? { type: "root", children: [] })).toBe("const a = 1")
     expect(plain?.properties.className).toBeUndefined()
   })
+
+  it("コードブロックは、色付けの有無によらずキーボードで選べる", async () => {
+    const { tree } = await render("```ts\nconst a = 1\n```\n\n```\nplain\n```\n")
+
+    expect(elements(tree).flatMap((element) => (element.tagName === "pre" ? [element.properties.tabIndex] : []))).toStrictEqual([0, 0])
+  })
 })

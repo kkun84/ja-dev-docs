@@ -69,5 +69,11 @@ export const renderMarkdown = async (
   rewriteLinks(tree, options.origin, options.translated)
   const toc = setHeadingIds(tree, options.originalHeadings)
   await highlight(tree)
+  // 横にスクロールするコードブロックを、キーボードでも動かせるようにする。
+  for (const element of elements(tree)) {
+    if (element.tagName === "pre") {
+      element.properties.tabIndex = 0
+    }
+  }
   return { tree, toc }
 }

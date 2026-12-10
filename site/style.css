@@ -244,6 +244,33 @@ video {
   padding-left: 0.75rem;
 }
 
+/* リンクがある項目の開閉の印。リンクの行の右端に重ねる。 */
+.nav-group {
+  position: relative;
+}
+
+.nav-group > a {
+  padding-right: 2rem;
+}
+
+.nav-list .nav-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2rem;
+  height: 2rem;
+  justify-content: center;
+  border-radius: 0.375rem;
+}
+
+.nav-list .nav-toggle::after {
+  margin-right: 0;
+}
+
+.nav-list .nav-toggle:hover {
+  background: var(--subtle);
+}
+
 .nav-current {
   font-weight: 600;
   background: var(--subtle);
@@ -554,7 +581,8 @@ video {
   text-transform: uppercase;
 }
 
-.layout-vscode .nav-list > li > details > summary {
+.layout-vscode .nav-list > li > details > summary:not(.nav-toggle),
+.layout-vscode .nav-list > li.nav-group > a {
   padding: 0.35rem 0;
   border-left: 2px solid var(--border);
   font-size: 0.8rem;
@@ -675,7 +703,7 @@ video {
   border-bottom: 1px dashed var(--border);
 }
 
-.layout-github .nav-list > li > details > summary,
+.layout-github .nav-list > li > details > summary:not(.nav-toggle),
 .layout-github .nav-list > li > a {
   padding: 0.5rem 0;
 }

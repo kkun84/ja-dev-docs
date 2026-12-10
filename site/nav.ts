@@ -20,13 +20,20 @@ const itemView = <M>(h: Html.H<M>, item: NavItem, current: string, trail: Readon
   if (item.children.length === 0) {
     return [h.li.children(link)]
   }
-  return [
-    h.li.children(
-      h.details
-        .attr("open", trail.has(item) ? "" : undefined)
-        .children(h.summary.children(link), h.ul.children(item.children.flatMap((child) => itemView(h, child, current, trail))))
-    )
-  ]
+  const children = h.ul.children(item.children.flatMap((child) => itemView(h, child, current, trail)))
+  const open = trail.has(item) ? "" : undefined
+  // リンクを開閉のボタン(summary)の中に入れると、操作できる要素が入れ子になり、支援技術で扱えなくなる。
+  // リンクがある項目は、リンクを外に出し、開閉は右端の印だけにする。
+  return href === undefined
+    ? [h.li.children(h.details.attr("open", open).children(h.summary.children(link), children))]
+    : [
+        h.li
+          .class("nav-group")
+          .children(
+            link,
+            h.details.attr("open", open).children(h.summary.class("nav-toggle").attr("aria-label", `${item.title}の項目`), children)
+          )
+      ]
 }
 
 /** ナビゲーションの項目の並び。 */

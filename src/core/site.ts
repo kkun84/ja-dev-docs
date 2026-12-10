@@ -2,6 +2,7 @@
  * サイトの表示のための純関数。訳文を表示用に整え、ページをまとめ、サイドバーと帰属表示を作る。
  */
 import GithubSlugger from "github-slugger"
+import { displayInline } from "./inline.ts"
 import { rewriteHtmlLinks, type LinkOrigin } from "./links.ts"
 import { MODEL_ORDER } from "./model.ts"
 import { splitFrontMatter } from "./page.ts"
@@ -184,7 +185,7 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
   return {
     title: fields.get("title") ?? fields.get("PageTitle") ?? (h1 === null ? undefined : stripComments(capture(h1, 1)).trim()),
     description: fields.get("intro") ?? fields.get("MetaDescription"),
-    markdown: alertsToAsides(markdown),
+    markdown: alertsToAsides(displayInline(markdown)),
     headings: h1 === null ? originalHeadings : originalHeadings.slice(1)
   }
 }

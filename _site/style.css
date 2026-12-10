@@ -111,8 +111,11 @@
   /* 訳したページ(穴の中、縮小図)が枠の上に落とす影。 */
   --lift:
     0 0 0 1px light-dark(rgb(30 15 60 / 0.08), rgb(255 255 255 / 0.1)), 0 1px 2px light-dark(rgb(30 15 60 / 0.1), rgb(0 0 0 / 0.5)),
-    0 0 24px -2px light-dark(rgb(30 15 60 / 0.16), rgb(0 0 0 / 0.7)), 0 8px 16px -6px light-dark(rgb(30 15 60 / 0.24), rgb(0 0 0 / 0.6)),
-    0 26px 44px -14px light-dark(rgb(30 15 60 / 0.55), rgb(0 0 0 / 0.95));
+    0 4px 10px -4px light-dark(rgb(30 15 60 / 0.2), rgb(0 0 0 / 0.6)), 0 14px 24px -12px light-dark(rgb(30 15 60 / 0.45), rgb(0 0 0 / 0.9));
+  /* 縮小図の影。札の題名に掛からない大きさにする。 */
+  --lift-small:
+    0 0 0 1px light-dark(rgb(30 15 60 / 0.08), rgb(255 255 255 / 0.1)), 0 1px 2px light-dark(rgb(30 15 60 / 0.1), rgb(0 0 0 / 0.5)),
+    0 5px 10px -6px light-dark(rgb(30 15 60 / 0.3), rgb(0 0 0 / 0.7));
   /* 入力欄。どの見た目でも、地と字の差を十分に取る。 */
   --field: light-dark(#fff, #17171b);
   --field-ink: light-dark(#18181b, #f0f0f2);
@@ -254,7 +257,8 @@
   --blur: none;
   --shadow: 0 12px 32px -14px rgb(50 0 0 / 0.6), 0 0 0 1px var(--line);
   --ring: 0 0 0 1px rgb(60 0 0 / 0.28);
-  --lift: 0 0 0 1px rgb(60 0 0 / 0.2), 0 6px 22px -4px rgb(50 0 0 / 0.45);
+  --lift: 0 0 0 1px rgb(60 0 0 / 0.2), 0 14px 22px -10px rgb(50 0 0 / 0.5);
+  --lift-small: 0 0 0 1px rgb(60 0 0 / 0.2), 0 5px 10px -6px rgb(50 0 0 / 0.5);
   --r: 999px;
   --field: #fff;
   --field-ink: oklch(0.3 0.1 29);
@@ -287,6 +291,7 @@
   --shadow: 5px 5px 0 light-dark(oklch(0.33 0.13 258 / 0.18), rgb(0 0 0 / 0.35)), 0 0 0 1px var(--ink);
   --ring: 0 0 0 1.5px var(--ink);
   --lift: 4px 4px 0 light-dark(oklch(0.33 0.13 258 / 0.16), rgb(0 0 0 / 0.4));
+  --lift-small: 3px 3px 0 light-dark(oklch(0.33 0.13 258 / 0.16), rgb(0 0 0 / 0.4));
   --r: 0.1875rem;
   --ui: var(--mono);
   --head: var(--mono);
@@ -347,6 +352,7 @@
   --shadow: 6px 6px 0 var(--ink), 0 0 0 2.5px var(--ink);
   --ring: 0 0 0 3px var(--ink);
   --lift: 7px 7px 0 var(--ink);
+  --lift-small: 4px 4px 0 var(--ink);
   --r: 0.75rem;
   --bezel-wide: 1.375rem;
   --bezel-narrow: 0.9375rem;
@@ -1406,7 +1412,7 @@ svg {
   overflow: hidden;
   border-radius: calc(var(--hole-radius) * 0.6);
   background: light-dark(#fff, #0d1117);
-  box-shadow: var(--ring), var(--lift);
+  box-shadow: var(--ring), var(--lift-small);
   transition:
     translate calc(var(--k) * 0.45s) var(--out),
     box-shadow calc(var(--k) * 0.45s) var(--out);
@@ -1422,7 +1428,7 @@ svg {
   translate: 0 -3px;
   box-shadow:
     var(--ring),
-    var(--lift),
+    var(--lift-small),
     0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent);
 }
 

@@ -166,9 +166,9 @@ describe("hastView", () => {
       expect(html).toContain("&quot;group&quot;:&quot;switcher:views&quot;")
       expect(html).toContain("&quot;value&quot;:&quot;chat-view&quot;")
       expect(html).toContain(
-        '<div class="docs-switcher-panel" role="tabpanel" id="v0-switcher-1-panel-0" aria-labelledby="v0-switcher-1-tab-0" data-tab-value="chat-view">'
+        '<div class="docs-switcher-panel" role="tabpanel" id="v0-docs-switcher-1-panel-0" aria-labelledby="v0-docs-switcher-1-tab-0" data-tab-value="chat-view">'
       )
-      expect(html).toContain('id="v0-switcher-1-panel-1" aria-labelledby="v0-switcher-1-tab-1" data-tab-value="editor" hidden')
+      expect(html).toContain('id="v0-docs-switcher-1-panel-1" aria-labelledby="v0-docs-switcher-1-tab-1" data-tab-value="editor" hidden')
     })
   )
 

@@ -3,7 +3,7 @@
 import { Context, Effect, Schema, Stream } from "effect"
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
-import { chooseTab } from "../../src/entrypoints/site/display.ts"
+import { display } from "../../src/entrypoints/site/display.ts"
 
 const SignalsSchema = Schema.Struct({
   /** URLのクエリかハッシュが指すタブ。 */
@@ -11,7 +11,7 @@ const SignalsSchema = Schema.Struct({
   /** 前に選んで覚えたタブ。 */
   cookie: Schema.UndefinedOr(Schema.String)
 })
-export type TabSignals = typeof SignalsSchema.Type
+type TabSignals = typeof SignalsSchema.Type
 
 /**
  * タブの組の、読者の側の値と本文。`group`はVS Codeなら`switcher:ID`、GitHub Docsのコードのタブなら`codetabs`。
@@ -88,7 +88,7 @@ const TabsNoDeps = Html.component({
   init: ($) => ({ selected: $.props.tabs[0]?.value ?? "" }),
   update: {
     ReadSignals: ($, { signals }) => {
-      const value = chooseTab($.props.tabs, signals)
+      const value = display.chooseTab($.props.tabs, signals)
       return $.evolve({ selected: value }).run(SelectTab.make({ group: $.props.group, value, remember: false }))
     },
     ChoseTab: ($, { value }) => $.evolve({ selected: value }).run(SelectTab.make({ group: $.props.group, value, remember: true })),

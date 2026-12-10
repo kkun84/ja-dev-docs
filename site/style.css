@@ -933,3 +933,362 @@ video {
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* 支援技術にだけ読ませる文字(脚注の見出しなど)。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 見出しへのリンク。GitHub Docsは見出しの後ろに印を出し、VS Codeは見出しの文字をリンクにする。 */
+.heading-link,
+.hash-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.heading-link-symbol::after {
+  content: "#";
+  margin-left: 0.4rem;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.heading-link:hover .heading-link-symbol::after,
+.heading-link:focus-visible .heading-link-symbol::after {
+  opacity: 1;
+}
+
+.hash-link:hover {
+  text-decoration: underline;
+}
+
+/* GitHub Docsの「この機能を使用できるユーザー」。 */
+.permissions-callout {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+.permissions-callout h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.permissions-statement,
+.product-statement {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.permissions-statement p,
+.product-statement p {
+  margin: 0;
+}
+
+.octicon {
+  display: inline-block;
+  flex: none;
+  vertical-align: text-bottom;
+  fill: currentColor;
+}
+
+/* GitHub Docsのプラットフォームとツールの切り替え。原文のサイトと同じく、下線の付いたタブを並べる。 */
+.picker {
+  margin: 1rem 0;
+}
+
+.picker ul,
+.ghd-codetabs-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+
+.picker a,
+.ghd-codetabs-nav a {
+  display: block;
+  padding: 0.4rem 0.8rem;
+  border-bottom: 2px solid transparent;
+  color: var(--fg);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.picker a[aria-current="page"],
+.ghd-codetabs-nav a[aria-current="page"] {
+  border-bottom-color: #fd8c73;
+  font-weight: 600;
+}
+
+.ghd-codetabs {
+  margin: 1rem 0;
+}
+
+/* GitHub Docsのコードブロックの、言語名とコピーのボタンの帯。 */
+.code-example {
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+.code-example-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--subtle);
+  font-size: 0.8125rem;
+}
+
+.markdown-body .code-example pre {
+  margin: 0;
+  border-radius: 0 0 0.375rem 0.375rem;
+}
+
+.js-btn-copy {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ghd-prompt {
+  margin-left: 0.25rem;
+}
+
+/* VS Codeのコードブロックの操作。原文のサイトと同じく、右上にボタンを重ねる。 */
+.code-block-wrapper {
+  position: relative;
+}
+
+.code-block-actions {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.code-block-open {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.code-block-open a,
+.code-block-copy-btn {
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.code-block-copy-btn {
+  display: inline-flex;
+  padding: 0.25rem;
+}
+
+/* VS Codeのタブ。 */
+.docs-switcher {
+  margin: 1rem 0;
+}
+
+.docs-switcher-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.docs-switcher-tab {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.docs-switcher-tab[aria-selected="true"] {
+  border-bottom-color: var(--vscode-accent, var(--link));
+  color: var(--fg);
+}
+
+.docs-switcher-panel {
+  padding-top: 0.5rem;
+}
+
+/* VS Codeのキー割り当てと、kbstyle。 */
+.keybinding {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: #eef4fc;
+  color: #0066b8;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .keybinding {
+    background: #1d2733;
+    color: #6cb6ff;
+  }
+}
+
+.dynamic-keybinding.keybinding[title] {
+  cursor: help;
+}
+
+/* VS Codeの設定。歯車と設定の名前のリンクと、VS CodeかInsidersかを選ぶメニュー。 */
+.setting-dropdown {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.setting-link-main {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  text-decoration: none;
+}
+
+.setting-dropdown-trigger,
+.docs-feature-lifecycle-trigger {
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.setting-dropdown-chevron {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.setting-dropdown-menu,
+.docs-feature-lifecycle-popover {
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.setting-dropdown-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting-dropdown-menu a {
+  padding: 0.25rem 0.6rem;
+  white-space: nowrap;
+}
+
+.docs-feature-lifecycle-popover {
+  max-width: 20rem;
+  font-size: 0.875rem;
+}
+
+/* VS Codeの「Related」の札。 */
+.sidebar-action-card {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--subtle);
+}
+
+.sidebar-action-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+}
+
+.sidebar-action-title {
+  margin: 0.25rem 0;
+  font-weight: 600;
+}
+
+/* VS Codeのカードの並び。 */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.card-grid .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.card-grid .card:hover {
+  border-color: var(--vscode-accent, var(--link));
+}
+
+.card-grid .codicon {
+  color: var(--vscode-accent, var(--link));
+  font-size: 1.5rem;
+}
+
+/* VS Codeの表は、原文のサイトと同じく行ごとに背景を変える。 */
+.layout-vscode .markdown-body tbody tr:nth-child(even) {
+  background: var(--subtle);
+}
+
+.layout-vscode .markdown-body th {
+  text-align: left;
+}
+
+/* 動画は埋め込まずに、YouTubeへのリンクにする。 */
+.video-link {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+/* VS Codeのリリースノート。 */
+.release-update-guidance {
+  color: var(--muted);
+}
+
+.release-section-divider {
+  margin: 2.5rem 0 1rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+}

@@ -3,7 +3,7 @@
 import { Context, Effect, Option, Schema } from "effect"
 import { Mount, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { keyFor, type KeyOs } from "../../src/entrypoints/site/display.ts"
+import { display, type KeybindingOs as KeyOs } from "../../src/entrypoints/site/display.ts"
 
 const OsSchema = Schema.Literals(["osx", "win", "linux", ""])
 
@@ -43,7 +43,7 @@ export const Keybinding = Html.component({
           ")"
         )
     }
-    const { text, title } = keyFor(model.os, keys)
+    const { text, title } = display.keyFor(model.os, keys)
     return h.span
       .class(`dynamic-keybinding keybinding ${model.os}`)
       .attr("data-command", keys.command)

@@ -3,7 +3,7 @@
 import type { Element, Root } from "hast"
 import { toString } from "hast-util-to-string"
 import { bundledLanguages, createHighlighter, type BundledLanguage, type Highlighter } from "shiki"
-import { elements, isElement } from "./hast.ts"
+import { classesOf, elements, isElement } from "./hast.ts"
 
 const THEMES = {
   github: { light: "github-light", dark: "github-dark" },
@@ -18,11 +18,6 @@ const getHighlighter = (): Promise<Highlighter> => {
 }
 
 const isLanguage = (name: string): name is BundledLanguage => Object.hasOwn(bundledLanguages, name)
-
-const classesOf = (element: Element): ReadonlyArray<string> => {
-  const value = element.properties.className
-  return Array.isArray(value) ? value.map(String) : []
-}
 
 interface Block {
   readonly pre: Element

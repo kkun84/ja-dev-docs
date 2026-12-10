@@ -21,9 +21,7 @@ import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
 
 export { REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
-import type { Flavor } from "./enhance.ts"
-import { textOf } from "./hast.ts"
-import { renderMarkdown, type RenderedMarkdown } from "./markdown.ts"
+import { renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */
 export type SiteNavItem = NavItem
@@ -75,7 +73,8 @@ const readSite = Effect.gen(function* () {
   const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) => {
     const render = (markdown: string, originalHeadings: ReadonlyArray<string>) =>
       renderMarkdown(markdown, { origin: { page: origin, file: record.file }, originalHeadings, translated })
-    const snippet = (markdown: string | undefined) => (markdown === undefined ? Promise.resolve(undefined) : render(markdown, []))
+    // 無い文は描画せず、`Promise.all`が`undefined`のまま返す。
+    const snippet = (markdown: string | undefined) => (markdown === undefined ? undefined : render(markdown, []))
     return Effect.promise(() =>
       Promise.all([
         render(display.markdown, display.headings),

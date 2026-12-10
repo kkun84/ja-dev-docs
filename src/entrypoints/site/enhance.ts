@@ -3,15 +3,10 @@
 import type { Element, ElementContent, Root, RootContent } from "hast"
 import { toggleOf, type Choice, type Scope, choicesOf } from "../../core/preference.ts"
 import { youtubeWatchUrl } from "../../core/presentation.ts"
-import { elements, isElement } from "./hast.ts"
+import { classesOf, elements, isElement } from "./hast.ts"
 
 /** 原文のサイトの種類。 */
 export type Flavor = "vscode" | "github"
-
-const classesOf = (element: Element): ReadonlyArray<string> => {
-  const value = element.properties.className
-  return Array.isArray(value) ? value.map(String) : []
-}
 
 const hasClass = (element: Element, name: string): boolean => classesOf(element).includes(name)
 
@@ -58,22 +53,25 @@ const linkHeadings = (tree: Root, flavor: Flavor): void => {
   }
 }
 
+// `{% rowheaders %}`の中の表の、各行の先頭のセル。
+const rowHeaderCells = (wrapper: Element): ReadonlyArray<Element> =>
+  elements(wrapper)
+    .filter((each) => each.tagName === "tbody")
+    .flatMap((body) => body.children.filter((child): child is Element => isElement(child) && child.tagName === "tr"))
+    .flatMap((row) => {
+      const first = row.children.find((child): child is Element => isElement(child))
+      return first?.tagName === "td" ? [first] : []
+    })
+
 // 表の見出しの行のセルは列見出し、`{% rowheaders %}`の中の表は各行の先頭のセルを行見出しにする。原文のサイトと同じ。
 const markTableHeaders = (tree: Root): void => {
-  for (const table of elements(tree).filter((each) => each.tagName === "table")) {
-    for (const cell of elements(table).filter((each) => each.tagName === "th")) {
-      cell.properties.scope = "col"
-    }
+  for (const cell of elements(tree).filter((each) => each.tagName === "th")) {
+    cell.properties.scope = "col"
   }
   for (const wrapper of elements(tree).filter((each) => each.tagName === "div" && hasClass(each, "ghd-rowheaders"))) {
-    for (const body of elements(wrapper).filter((each) => each.tagName === "tbody")) {
-      for (const row of body.children.filter((child) => isElement(child) && child.tagName === "tr")) {
-        const first = isElement(row) ? row.children.find((child) => isElement(child)) : undefined
-        if (first !== undefined && isElement(first) && first.tagName === "td") {
-          first.tagName = "th"
-          first.properties.scope = "row"
-        }
-      }
+    for (const cell of rowHeaderCells(wrapper)) {
+      cell.tagName = "th"
+      cell.properties.scope = "row"
     }
   }
 }
@@ -85,11 +83,13 @@ const lazyImages = (tree: Root): void => {
   }
 }
 
-const replaceChildren = (parent: Root | Element, replace: (child: RootContent) => RootContent): void => {
-  for (const [index, child] of parent.children.entries()) {
+// 要素を、`replace`が返した要素に置き換える。`undefined`ならそのままにして、子を見る。
+const replaceChildren = (parent: Root | Element, replace: (child: RootContent) => Element | undefined): void => {
+  const children: Array<RootContent> = parent.children
+  for (const [index, child] of children.entries()) {
     const replaced = replace(child)
-    if (replaced !== child) {
-      parent.children.splice(index, 1, replaced as ElementContent)
+    if (replaced !== undefined) {
+      children.splice(index, 1, replaced)
     } else if (isElement(child)) {
       replaceChildren(child, replace)
     }
@@ -97,20 +97,16 @@ const replaceChildren = (parent: Root | Element, replace: (child: RootContent) =
 }
 
 // YouTubeの埋め込みは、YouTubeへのリンクにする。このサイトは他のサイトのフレームを入れない(CSPのframe-srcを広げない)。
+const videoLink = (child: RootContent): Element | undefined => {
+  const src = isElement(child) && child.tagName === "iframe" ? child.properties.src : undefined
+  const url = typeof src === "string" ? youtubeWatchUrl(src) : undefined
+  const title = isElement(child) ? child.properties.title : undefined
+  const label = typeof title === "string" && title !== "" ? `YouTubeで動画を見る: ${title}` : "YouTubeで動画を見る"
+  return url === undefined ? url : element("p", { className: ["video-link"] }, [element("a", { href: url }, [text(label)])])
+}
+
 const youtubeLinks = (tree: Root): void => {
-  replaceChildren(tree, (child) => {
-    if (!isElement(child) || child.tagName !== "iframe") {
-      return child
-    }
-    const src = child.properties.src
-    const url = typeof src === "string" ? youtubeWatchUrl(src) : undefined
-    if (url === undefined) {
-      return child
-    }
-    const title = child.properties.title
-    const label = typeof title === "string" && title !== "" ? `YouTubeで動画を見る: ${title}` : "YouTubeで動画を見る"
-    return element("p", { className: ["video-link"] }, [element("a", { href: url }, [text(label)])])
-  })
+  replaceChildren(tree, videoLink)
 }
 
 const HIGHLIGHTS = /^_?release-highlights$/
@@ -142,10 +138,10 @@ const shapeReleaseNotes = (tree: Root): void => {
     if (isH2 && typeof node.properties.id === "string" && HIGHLIGHTS.test(node.properties.id)) {
       highlights = element("section", { className: ["release-highlights"], ariaLabelledBy: [node.properties.id] }, [node])
       out.push(highlights)
-    } else if (highlights !== undefined) {
-      highlights.children.push(node as ElementContent)
-    } else {
+    } else if (highlights === undefined) {
       out.push(...(isH2 ? [divider(), node] : [node]))
+    } else if (node.type !== "doctype") {
+      highlights.children.push(node)
     }
   }
   if (highlights !== undefined) {

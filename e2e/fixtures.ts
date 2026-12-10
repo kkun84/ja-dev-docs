@@ -1,4 +1,5 @@
-import { test as base } from "@playwright/test"
+import { AxeBuilder } from "@axe-core/playwright"
+import { test as base, type Page } from "@playwright/test"
 import { Response as MiniflareResponse } from "miniflare"
 import type { Miniflare, Request as MiniflareRequest } from "miniflare"
 import { startLocalWorker } from "../scripts/local-worker.ts"
@@ -84,3 +85,9 @@ export const test = base.extend<{ outbound: Array<Outbound> }, { secrets: Readon
 })
 
 export { expect } from "@playwright/test"
+
+/** ページにあるWCAG 2.1 AAの違反。違反の種類と、違反した要素。 */
+export const axeViolations = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
+  return violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(" ")) }))
+}

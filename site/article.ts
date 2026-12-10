@@ -216,7 +216,7 @@ const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
 // GitHub Docsの「Who can use this feature?」。原文のサイトと同じく、導入文の下に使える人と製品を囲んで出す。
 const PermissionsCallout = <M>(h: Html.H<M>, article: Article) => {
   const { permissions, product } = article.snippets
-  const icons = article.variants[0]?.rendered.icons ?? new Map()
+  const icons: RenderedMarkdown["icons"] = article.variants[0]?.rendered.icons ?? new Map()
   const statement = (className: string, icon: string, rendered: RenderedMarkdown | undefined) =>
     rendered === undefined
       ? null

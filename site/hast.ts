@@ -6,16 +6,7 @@
 import type { Element, ElementContent, Properties, RootContent } from "hast"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import {
-  codeTabLabel,
-  githubLanguageLabel,
-  promptAgent,
-  promptUrl,
-  settingUrl,
-  tabValue,
-  toggleOf,
-  vscodeLanguageLabel
-} from "../src/entrypoints/site/display.ts"
+import { display } from "../src/entrypoints/site/display.ts"
 import { textOf } from "../src/entrypoints/site/hast.ts"
 import type { Flavor, Icon } from "../src/entrypoints/site/markdown.ts"
 import { islandSlot } from "./chrome.ts"
@@ -206,12 +197,12 @@ const CLASS_PATTERNS: ReadonlyArray<RegExp> = [/^codicon-[a-z0-9-]+$/, /^docs-fe
 const allowedClass = (name: string): boolean =>
   CLASSES.has(name) ||
   CLASS_PATTERNS.some((pattern) => pattern.test(name)) ||
-  toggleOf([name]) !== undefined ||
-  toggleOf(["ghd-tool", name]) !== undefined
+  display.toggleOf([name]) !== undefined ||
+  display.toggleOf(["ghd-tool", name]) !== undefined
 
 /** 通すclassだけを残す。 */
 const classValue = (value: string): string | undefined => {
-  const kept = value.split(/\s+/).filter(allowedClass)
+  const kept = value.split(/\s+/).filter((name) => allowedClass(name))
   return kept.length === 0 ? undefined : kept.join(" ")
 }
 
@@ -236,7 +227,7 @@ const attributeValue = (value: Properties[string]): string | undefined => {
 
 const stringOf = (properties: Properties, name: string): string => attributeValue(properties[name]) ?? ""
 
-const classesOf = (properties: Properties): ReadonlyArray<string> => (attributeValue(properties["className"]) ?? "").split(/\s+/)
+const classesOf = (properties: Properties): ReadonlyArray<string> => (attributeValue(properties.className) ?? "").split(/\s+/)
 
 export interface HastViewOptions {
   /** 見出しの`id`を`data-id`にする。1ページに入れる、既定以外の訳に使う。IDが重複しないように。 */
@@ -260,25 +251,27 @@ const nextId = (context: Context, kind: string): string => {
   return `${context.prefix}-${kind}-${context.counter.value}`
 }
 
-const attributesOf = (tagName: string, properties: Properties, context: Context): ReadonlyArray<readonly [string, string]> => {
-  const pairs: Array<readonly [string, string]> = []
-  for (const [property, raw] of Object.entries(properties)) {
-    const value = property === "className" ? classValue(attributeValue(raw) ?? "") : attributeValue(raw)
-    const allowed = VALUES.get(property)
-    const name =
-      property === "style" && context.inCode
-        ? "style"
-        : allowed === undefined
-          ? ATTRIBUTES.get(property)
-          : allowed.has(value ?? "")
-            ? property
-            : undefined
-    if (value !== undefined && name !== undefined && (name !== "style" || SAFE_STYLE.test(value))) {
-      pairs.push([name === "id" && context.stashIds && /^h[1-6]$/.test(tagName) ? "data-id" : name, value])
-    }
+// 訳文の属性の、HTMLの属性名。通さない属性なら`undefined`。
+const attributeName = (property: string, value: string, context: Context): string | undefined => {
+  if (property === "style") {
+    return context.inCode && SAFE_STYLE.test(value) ? "style" : undefined
   }
-  return pairs
+  const allowed = VALUES.get(property)
+  if (allowed !== undefined) {
+    return allowed.has(value) ? property : undefined
+  }
+  return ATTRIBUTES.get(property)
 }
+
+const attributesOf = (tagName: string, properties: Properties, context: Context): ReadonlyArray<readonly [string, string]> =>
+  Object.entries(properties).flatMap(([property, raw]) => {
+    const value = property === "className" ? classValue(attributeValue(raw) ?? "") : attributeValue(raw)
+    const name = value === undefined ? undefined : attributeName(property, value, context)
+    if (value === undefined || name === undefined) {
+      return []
+    }
+    return [[name === "id" && context.stashIds && /^h[1-6]$/.test(tagName) ? "data-id" : name, value] as const]
+  })
 
 const childElements = (node: Element): ReadonlyArray<Element> => node.children.filter((child): child is Element => child.type === "element")
 
@@ -313,7 +306,7 @@ const codeBlock: Render = (h, node, context) => {
     if (node.properties["dataCopy"] === undefined) {
       return [pre]
     }
-    const label = language === "" ? "" : githubLanguageLabel(language)
+    const label = language === "" ? "" : display.githubLanguageLabel(language)
     return [
       h.div
         .class("code-example")
@@ -325,9 +318,10 @@ const codeBlock: Render = (h, node, context) => {
         )
     ]
   }
-  const label = language === "" ? "" : vscodeLanguageLabel(language)
-  const agent = promptAgent(language)
-  const prompt = agent === undefined ? null : editionLinks(h, (edition) => promptUrl(edition, agent, textOf(node).replace(/\n$/, "")))
+  const label = language === "" ? "" : display.vscodeLanguageLabel(language)
+  const agent = display.promptAgent(language)
+  const prompt =
+    agent === undefined ? null : editionLinks(h, (edition) => display.promptUrl(edition, agent, textOf(node).replace(/\n$/, "")))
   return [
     h.div.class("code-block-wrapper").children(
       h.div
@@ -343,62 +337,75 @@ const codeBlock: Render = (h, node, context) => {
   ]
 }
 
-// VS Codeのタブ。原文のサイトと同じく、開いた時点では先頭のタブの本文を見せ、ほかは隠す。
-const switcher: Render = (h, node, context) => {
-  const id = stringOf(node.properties, "dataSwitcherId")
-  const base = nextId(context, "switcher")
-  const panels = childElements(node).filter((child) => classesOf(child.properties).includes("docs-switcher-panel"))
-  const tabs = panels.map((panel, index) => ({
-    value: tabValue(stringOf(panel.properties, "dataLabel"), index),
-    label: stringOf(panel.properties, "dataLabel"),
-    id: `${base}-tab-${index}`,
-    panel: `${base}-panel-${index}`
-  }))
-  return [
-    h.div
-      .class("docs-switcher")
-      .attr("data-switcher-id", id)
-      .children(
-        islandSlot(h, "tabs", { group: `switcher:${id}`, look: "vscode", tabs }),
-        panels.map((panel, index) =>
-          h.div
-            .class("docs-switcher-panel")
-            .attr("role", "tabpanel")
-            .attr("id", tabs[index]?.panel)
-            .attr("aria-labelledby", tabs[index]?.id)
-            .attr("data-tab-value", tabs[index]?.value)
-            .attr("hidden", index === 0 ? undefined : "")
-            .children(childrenOf(h, panel, context))
-        )
-      )
-  ]
+// タブの組の描き方。VS Codeのタブ(docs-switcher)と、GitHub Docsのコードのタブ(ghd-codetabs)で違うところ。
+interface TabKind {
+  readonly container: string
+  readonly panel: string
+  readonly look: "vscode" | "github"
+  readonly group: (node: Element) => string
+  readonly tab: (panel: Element, index: number) => { readonly value: string; readonly label: string }
+  /** 本文の区画に、選ぶ値を書く属性。 */
+  readonly valueAttribute: string
+  /** 本文の区画を、キーボードで選べるようにするか。 */
+  readonly focusable: boolean
 }
 
+// タブの組。原文のサイトと同じく、開いた時点では先頭のタブの本文を見せ、ほかは隠す。タブは島が作り、本文の区画とIDで結ぶ。
+const tabGroup =
+  (kind: TabKind): Render =>
+  (h, node, context) => {
+    const base = nextId(context, kind.container)
+    const panels = childElements(node).filter((child) => classesOf(child.properties).includes(kind.panel))
+    const tabs = panels.map((panel, index) => ({ ...kind.tab(panel, index), id: `${base}-tab-${index}`, panel: `${base}-panel-${index}` }))
+    const switcherId = kind.look === "vscode" ? stringOf(node.properties, "dataSwitcherId") : undefined
+    return [
+      h.div
+        .class(kind.container)
+        .attr("data-switcher-id", switcherId)
+        .children(
+          islandSlot(h, "tabs", { group: kind.group(node), look: kind.look, tabs }),
+          panels.map((panel, index) =>
+            h.div
+              .class(kind.panel)
+              .attr("role", "tabpanel")
+              .attr("tabindex", kind.focusable ? "0" : undefined)
+              .attr("id", tabs[index]?.panel)
+              .attr("aria-labelledby", tabs[index]?.id)
+              .attr(kind.valueAttribute, tabs[index]?.value)
+              .attr("hidden", index === 0 ? undefined : "")
+              .children(childrenOf(h, panel, context))
+          )
+        )
+    ]
+  }
+
+// VS Codeのタブ。同じIDの組が一緒に切り替わる。
+const switcher = tabGroup({
+  container: "docs-switcher",
+  panel: "docs-switcher-panel",
+  look: "vscode",
+  group: (node) => `switcher:${stringOf(node.properties, "dataSwitcherId")}`,
+  tab: (panel, index) => {
+    const label = stringOf(panel.properties, "dataLabel")
+    return { value: display.tabValue(label, index), label }
+  },
+  valueAttribute: "data-tab-value",
+  focusable: false
+})
+
 // GitHub Docsのコードのタブ。ページの中のすべての組が、同じ言語で切り替わる。
-const codeTabs: Render = (h, node, context) => {
-  const base = nextId(context, "codetabs")
-  const panels = childElements(node).filter((child) => classesOf(child.properties).includes("ghd-codetab"))
-  const tabs = panels.map((panel, index) => {
+const codeTabs = tabGroup({
+  container: "ghd-codetabs",
+  panel: "ghd-codetab",
+  look: "github",
+  group: () => "codetabs",
+  tab: (panel) => {
     const language = stringOf(panel.properties, "dataLang")
-    return { value: language, label: codeTabLabel(language), id: `${base}-tab-${index}`, panel: `${base}-panel-${index}` }
-  })
-  return [
-    h.div.class("ghd-codetabs").children(
-      islandSlot(h, "tabs", { group: "codetabs", look: "github", tabs }),
-      panels.map((panel, index) =>
-        h.div
-          .class("ghd-codetab")
-          .attr("role", "tabpanel")
-          .attr("tabindex", "0")
-          .attr("id", tabs[index]?.panel)
-          .attr("aria-labelledby", tabs[index]?.id)
-          .attr("data-lang", tabs[index]?.value)
-          .attr("hidden", index === 0 ? undefined : "")
-          .children(childrenOf(h, panel, context))
-      )
-    )
-  ]
-}
+    return { value: language, label: display.codeTabLabel(language) }
+  },
+  valueAttribute: "data-lang",
+  focusable: true
+})
 
 // VS Codeのキー割り当て。読者のOSのキーを出す島にする。島が動くまでは、原文のサイトと同じく3つのOSのキーを並べる。
 const keybinding: Render = (h, node) => [
@@ -429,7 +436,7 @@ const setting: Render = (h, node, context) => {
         .children(
           h.a
             .class("setting-link-main")
-            .attr("href", settingUrl("stable", id))
+            .attr("href", display.settingUrl("stable", id))
             .attr("title", "VS Codeで設定を開く")
             .children(h.span.class("codicon codicon-settings-gear").attr("aria-hidden", "true"), childrenOf(h, node, context)),
           h.button
@@ -450,7 +457,7 @@ const setting: Render = (h, node, context) => {
             .attr("id", menu)
             .attr("popover", "")
             .attr("role", "menu")
-            .children(editionLinks(h, (edition) => settingUrl(edition, id), "menuitem"))
+            .children(editionLinks(h, (edition) => display.settingUrl(edition, id), "menuitem"))
         )
     )
   ]
@@ -463,7 +470,7 @@ const featureStatus: Render = (h, node, context) => {
   const label = textOf(node).trim()
   return [
     h.span
-      .class(classValue(attributeValue(node.properties["className"]) ?? "") ?? "")
+      .class(classValue(attributeValue(node.properties.className) ?? "") ?? "")
       .attr("data-feature", stringOf(node.properties, "dataFeature"))
       .attr("data-status", status)
       .children(

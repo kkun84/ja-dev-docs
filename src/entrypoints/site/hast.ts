@@ -36,6 +36,12 @@ export const toHast = (markdown: string): Promise<Root> => processor.run(process
 
 export const isElement = (node: RootContent | ElementContent): node is Element => node.type === "element"
 
+/** 要素のclassの並び。 */
+export const classesOf = (element: Element): ReadonlyArray<string> => {
+  const value = element.properties.className
+  return Array.isArray(value) ? value.map(String) : []
+}
+
 /** 木の中の要素を、文書の順にすべて返す。 */
 export const elements = (parent: Root | Element): ReadonlyArray<Element> =>
   parent.children.flatMap((child: RootContent | ElementContent) => (isElement(child) ? [child, ...elements(child)] : []))

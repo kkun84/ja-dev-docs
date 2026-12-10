@@ -3,7 +3,7 @@
 import { Context, Effect, Schema } from "effect"
 import { Command, Component, Mount, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { choosePlatform, chooseTool } from "../../src/entrypoints/site/display.ts"
+import { display } from "../../src/entrypoints/site/display.ts"
 
 const ScopeSchema = Schema.Literals(["platform", "tool"])
 
@@ -14,7 +14,7 @@ const SignalsSchema = Schema.Struct({
   /** 原文のサイトの`parseUserAgent`の規則で読んだOS。 */
   os: Schema.String
 })
-export type PickerSignals = typeof SignalsSchema.Type
+type PickerSignals = typeof SignalsSchema.Type
 
 /** URL、cookie、UAを読み、本文の表示を切り替える。本文は島の外にあるので、このサービスを通して触る。 */
 export class PickerPreference extends Context.Service<
@@ -55,7 +55,7 @@ const PickerProps = Schema.Struct({
   scope: ScopeSchema,
   choices: Schema.Array(ChoiceSchema),
   /** 前付けの`defaultPlatform`か`defaultTool`。 */
-  defaultValue: Schema.UndefinedOr(Schema.String)
+  defaultValue: Schema.optional(Schema.String)
 })
 
 const NAV_LABELS = { platform: "プラットフォーム", tool: "ツール" } as const
@@ -72,7 +72,9 @@ const PickerNoDeps = Html.component({
     ReadSignals: ($, { signals }) => {
       const { scope, choices, defaultValue } = $.props
       const value =
-        scope === "platform" ? choosePlatform(choices, { ...signals, defaultValue }) : chooseTool(choices, { ...signals, defaultValue })
+        scope === "platform"
+          ? display.choosePlatform(choices, { ...signals, defaultValue })
+          : display.chooseTool(choices, { ...signals, defaultValue })
       return $.evolve({ selected: value }).run(ShowValue.make({ scope, value, remember: false }))
     },
     ChoseValue: ($, { value }) => $.evolve({ selected: value }).run(ShowValue.make({ scope: $.props.scope, value, remember: true })),

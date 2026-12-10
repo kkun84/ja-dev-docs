@@ -3,7 +3,7 @@
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_146.md",
   "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
-  "translatedAt": "2026-12-10T20:13:19.841Z",
+  "translatedAt": "2026-12-10T20:37:22.928Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -65,229 +65,73 @@
       "sent": 193,
       "failed": [
         {
-          "id": 146,
+          "id": 11,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 147,
+          "id": 19,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 148,
+          "id": 27,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 149,
+          "id": 48,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 150,
+          "id": 75,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 151,
+          "id": 83,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 152,
+          "id": 96,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 154,
+          "id": 102,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 156,
+          "id": 106,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 157,
+          "id": 115,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 158,
+          "id": 118,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 159,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 160,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 161,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 163,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 164,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 165,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 167,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 168,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 169,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 170,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 172,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 173,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 174,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 175,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 176,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 177,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 178,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 179,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 180,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 181,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 182,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 183,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 184,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 186,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 187,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 188,
-          "errors": [
-            "untranslated"
-          ]
-        },
-        {
-          "id": 189,
+          "id": 120,
           "errors": [
             "untranslated"
           ]
@@ -297,735 +141,14 @@
           "errors": [
             "page structure"
           ]
-        },
-        {
-          "id": 1,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 2,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 3,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 4,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 5,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 6,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 7,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 8,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 9,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 10,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 11,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 12,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 13,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 14,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 15,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 16,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 17,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 18,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 19,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 20,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 21,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 22,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 23,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 24,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 25,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 26,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 27,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 28,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 29,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 30,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 31,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 32,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 33,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 34,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 35,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 36,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 37,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 38,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 39,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 40,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 41,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 42,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 43,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 44,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 45,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 46,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 47,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 48,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 49,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 50,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 51,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 52,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 53,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 54,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 55,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 56,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 57,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 58,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 59,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 60,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 61,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 62,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 63,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 64,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 65,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 66,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 67,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 68,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 69,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 70,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 71,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 72,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 73,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 74,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 75,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 76,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 77,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 78,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 79,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 80,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 81,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 82,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 83,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 84,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 85,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 86,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 87,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 88,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 89,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 90,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 91,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 92,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 93,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 94,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 95,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 96,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 97,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 98,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 99,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 100,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 101,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 102,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 103,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 104,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 105,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 106,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 107,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 108,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 109,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 110,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 111,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 112,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 113,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 114,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 115,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 116,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 117,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 118,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 119,
-          "errors": [
-            "request"
-          ]
-        },
-        {
-          "id": 120,
-          "errors": [
-            "request"
-          ]
         }
       ],
       "finishReason": "STOP",
-      "error": "request: HTTP 503",
-      "seconds": 250.092
+      "seconds": 31.528
     },
     {
       "spec": "gemini-3.5-flash-lite",
-      "sent": 159,
+      "sent": 13,
       "failed": [
         {
           "id": 191,
@@ -1035,7 +158,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 50.786
+      "seconds": 2.612
     },
     {
       "spec": "gemini-3.8-flash@low",
@@ -1044,12 +167,12 @@
         {
           "id": 191,
           "errors": [
-            "page structure"
+            "quota"
           ]
         }
       ],
-      "finishReason": "STOP",
-      "seconds": 70.455
+      "error": "quota",
+      "seconds": 0.347
     }
   ]
 }

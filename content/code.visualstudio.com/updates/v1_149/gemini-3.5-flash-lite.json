@@ -3,7 +3,7 @@
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_149.md",
   "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
-  "translatedAt": "2026-12-10T20:19:36.177Z",
+  "translatedAt": "2026-12-10T20:38:01.961Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -58,7 +58,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 137.017
+      "seconds": 18.54
     },
     {
       "spec": "gemini-3.5-flash-lite",
@@ -72,7 +72,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 5.931
+      "seconds": 39.418
     },
     {
       "spec": "gemini-3.8-flash@low",
@@ -81,12 +81,12 @@
         {
           "id": 115,
           "errors": [
-            "quota"
+            "page structure"
           ]
         }
       ],
-      "error": "quota",
-      "seconds": 0.4
+      "finishReason": "STOP",
+      "seconds": 41.206
     }
   ]
 }

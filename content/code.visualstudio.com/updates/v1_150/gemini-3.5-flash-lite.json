@@ -3,7 +3,7 @@
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_150.md",
   "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
-  "translatedAt": "2026-12-10T20:22:04.065Z",
+  "translatedAt": "2026-12-10T20:39:45.545Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -12,7 +12,8 @@
   ],
   "segments": 143,
   "segmentsByModel": {
-    "gemini-3.5-flash-lite": 142
+    "gemini-3.5-flash-lite": 139,
+    "gemini-3.8-flash": 3
   },
   "untranslated": [
     141
@@ -85,10 +86,42 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 25.705
+      "seconds": 25.169
     },
     {
       "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [
+        {
+          "id": 102,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 103,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 107,
+          "errors": [
+            "page structure"
+          ]
+        },
+        {
+          "id": 141,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 8.224
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
       "sent": 4,
       "failed": [
         {
@@ -99,21 +132,7 @@
         }
       ],
       "finishReason": "STOP",
-      "seconds": 11.299
-    },
-    {
-      "spec": "gemini-3.8-flash@low",
-      "sent": 1,
-      "failed": [
-        {
-          "id": 141,
-          "errors": [
-            "page structure"
-          ]
-        }
-      ],
-      "finishReason": "STOP",
-      "seconds": 34.899
+      "seconds": 30.179
     }
   ]
 }

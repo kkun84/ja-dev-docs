@@ -39,10 +39,10 @@ const ASCII_BACKTICK = "x"
 export type MaskMode = "markdown" | "typescript" | "yaml" | "shell" | "html" | "plain"
 
 /** Direction of a violation. */
-export type Direction = "jp-to-ascii" | "ascii-to-jp"
+type Direction = "jp-to-ascii" | "ascii-to-jp"
 
 /** A single forbidden space. */
-export interface Violation {
+interface Violation {
   /** Index of the U+0020 character in the input. */
   readonly index: number
   /** 1-based line number. */
@@ -57,7 +57,7 @@ export interface Violation {
 }
 
 /** Options for {@link detectJaSpace} and {@link fixJaSpace}. */
-export interface JaSpaceOptions {
+interface JaSpaceOptions {
   readonly mode: MaskMode
 }
 

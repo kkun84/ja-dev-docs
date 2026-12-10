@@ -7,7 +7,7 @@ const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 const Verdict = Schema.Struct({ success: Schema.Boolean })
 const decodeVerdict = Schema.decodeUnknownOption(Verdict)
 
-export interface TurnstileOptions {
+interface TurnstileOptions {
   readonly fetch: Fetch
   /** Turnstileの秘密鍵。登録されていなければ、リクエストを受け付けない。 */
   readonly secret: string | undefined

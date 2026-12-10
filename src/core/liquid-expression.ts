@@ -7,7 +7,7 @@
 
 /** 値を決められなかったことを表す。 */
 export const UNRESOLVED: unique symbol = Symbol("unresolved")
-export type Unresolved = typeof UNRESOLVED
+type Unresolved = typeof UNRESOLVED
 
 /** 原文のデータ(`data/tables/…`など)の途中までのパス。どこまでがファイルかは、使うときに決める。 */
 export interface DataPath {

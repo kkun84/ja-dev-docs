@@ -1,0 +1,92 @@
+{
+  "url": "https://code.visualstudio.com/updates/v1_149",
+  "repo": "microsoft/vscode-docs",
+  "file": "release-notes/v1_149.md",
+  "commit": "c5411d161772f16f9cd39356e168f5a155eec6c7",
+  "translatedAt": "2026-12-10T18:10:56.776Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 117,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 116
+  },
+  "untranslated": [
+    115
+  ],
+  "headings": [
+    "Visual Studio Code 1.149",
+    "Release highlights",
+    "Editor performance",
+    "Faster syntax highlighting with WebAssembly (Experimental)",
+    "GPU rendering in the editor (Experimental)",
+    "Agents",
+    "Agents in Dev Containers",
+    "Change the base branch for Branch Changes",
+    "Arrange sessions with the keyboard",
+    "Add pull request comments from the Agents window (Experimental)",
+    "Separate test files in the Changes view",
+    "Chat",
+    "Model router configuration editor (Experimental)",
+    "Detect secrets with security review (Preview)",
+    "Real-time chat response statistics (Experimental)",
+    "Editor experience",
+    "Preview PDF files",
+    "Duplicate integrated browser tabs",
+    "Keyboard shortcuts match your keyboard layout on Wayland",
+    "Deprecated features and settings",
+    "New deprecations in this release",
+    "Upcoming deprecations",
+    "Thank you",
+    "Issue tracking",
+    "<!-- RELEASE_THANK_YOU_END -->"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 117,
+      "failed": [
+        {
+          "id": 115,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 51.464
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 115,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 0.897
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 115,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 186.982
+    }
+  ]
+}

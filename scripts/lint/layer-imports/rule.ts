@@ -17,7 +17,7 @@ const PURE_PARSERS: ReadonlyArray<string> = [
 const SYNTAX_TREE_TYPES: ReadonlyArray<string> = ["mdast", "hast", "unist"]
 
 /** 層1つ。`prefix`で始まるファイル(テストを除く)に、`allow`の外のパッケージを読み込ませない。 */
-export interface Zone {
+interface Zone {
   readonly prefix: string
   readonly allow: ReadonlyArray<string>
   readonly typeOnly: ReadonlyArray<string>
@@ -41,7 +41,7 @@ const ZONES: ReadonlyArray<Zone> = [
 ]
 
 /** 読み込み1つ。 */
-export interface Import {
+interface Import {
   readonly specifier: string
   readonly typeOnly: boolean
   readonly index: number

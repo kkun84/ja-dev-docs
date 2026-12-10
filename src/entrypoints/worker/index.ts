@@ -4,6 +4,7 @@
 // - 訳がまだ無いページでは、翻訳をリクエストする画面(サイトのビルドが作った静的ファイル)を返す。
 // - /api/request: bot判定で確かめてから、順番待ちの列に入れ、翻訳のワークフローを起動する。
 // - /api/status: リクエストしたページの状態を返す。
+// - 定期実行: 順番待ちのページが残っていれば、翻訳のワークフローを起動する。
 //
 // 訳文やサイトの部品、Markdownの解析は読み込まない。Workerを小さく保ち、ページが増えてもデプロイの上限に届かないようにする。
 import { Effect, Option, Schema } from "effect"
@@ -11,8 +12,8 @@ import { fillRequestPage, REQUEST_PAGE_DIRECTORY } from "../../core/request-page
 import type { Env } from "../../layers/cloudflare/bindings.ts"
 import type { Fetch } from "../../layers/http/fetch.ts"
 import { describeCause } from "../../services/errors.ts"
-import { requestStatus, requestTranslation, resolvePage } from "../../services/request.ts"
-import { layerFor } from "./layer.ts"
+import { dispatchIfQueued, requestStatus, requestTranslation, resolvePage } from "../../services/request.ts"
+import { layerFor, scheduledLayerFor } from "./layer.ts"
 import { apiNotFound, json, notFound, redirect, rejection, requestPage, unexpected } from "./response.ts"
 
 // リクエストの本文。読者のブラウザから来るので、形を確かめてから使う。
@@ -78,6 +79,14 @@ export const createWorker = (fetch: Fetch) => ({
         Effect.provide(layerFor(request, env, fetch)),
         // 型付きのエラー(D1の障害など)も想定外の欠陥も、詳細はログにだけ残し、一般的な文言で答える。
         Effect.catchCause((cause) => Effect.logError("request failed", describeCause(cause)).pipe(Effect.as(unexpected())))
+      )
+    ),
+  scheduled: (_controller: unknown, env: Env): Promise<void> =>
+    Effect.runPromise(
+      dispatchIfQueued().pipe(
+        Effect.flatMap((queued) => Effect.logInfo(`scheduled: ${queued} queued`)),
+        Effect.provide(scheduledLayerFor(env, fetch)),
+        Effect.catchCause((cause) => Effect.logError("scheduled failed", describeCause(cause)))
       )
     )
 })

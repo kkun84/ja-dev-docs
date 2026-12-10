@@ -5,7 +5,7 @@ import { BotCheck, PublishedPages, RateLimiter, RequestQueue, WorkflowDispatcher
 import { sourceExists } from "./source-file.ts"
 
 /** 翻訳リクエストの入力。読者のブラウザから来るので、どれも信用しない。 */
-export interface TranslationRequest {
+interface TranslationRequest {
   /** 原文のURLか、このサイトでのページの場所。 */
   readonly page: string
   /** bot判定のトークン。 */
@@ -76,7 +76,7 @@ export const requestStatus = Effect.fn("requestStatus")(function* (page: string)
 })
 
 /** 訳が無いページのURLへの答え。 */
-export type PageReply =
+type PageReply =
   /** 対象外のURL。 */
   | { readonly kind: "not-found" }
   /** 正規の形(`https://`なし)以外で来た。正規の形へ移す。訳があれば静的ファイルが返る。 */
@@ -93,3 +93,16 @@ export const resolvePage = (pathname: string): PageReply => {
   const page = idOf(ref)
   return pathname === `/${page}` ? { kind: "untranslated", page } : { kind: "redirect", location: `/${page}` }
 }
+
+/**
+ * 順番待ちのページが残っていれば、翻訳のワークフローを起動する。Workerの定期実行から呼ぶ。
+ *
+ * リクエストのたびの起動が失敗したときや、GitHub Actionsの定期実行が遅れたときにも、列が止まらないようにする。
+ */
+export const dispatchIfQueued = Effect.fn("dispatchIfQueued")(function* () {
+  const queued = yield* (yield* RequestQueue).countQueued
+  if (queued > 0) {
+    yield* (yield* WorkflowDispatcher).dispatch
+  }
+  return queued
+})

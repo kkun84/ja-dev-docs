@@ -10,3 +10,4 @@ coverage/
 .rumdl_cache/
 test-results/
 playwright-report/
+.oracle-gaps-*/

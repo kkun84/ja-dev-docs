@@ -4,7 +4,7 @@
 //
 // ブランチごとのプレビュー(Worker Previews)は、同じWorkerの下に `cf previews deploy --prebuilt` で出す。
 // プレビューは本番の設定を引き継がないので、isPreviewのときの設定をここに書く。
-import { bindings, defineConfig } from "cf/config"
+import { bindings, defineConfig, triggers } from "cf/config"
 
 // TurnstileのサイトキーはHTMLに出る公開の値。デプロイ時に環境変数で本物を渡す。
 // 無ければ、Cloudflareが用意しているテスト用のキーを使う。
@@ -22,6 +22,11 @@ export default defineConfig({
     // プレビューのURL(<プレビュー名>-ja-dev-docs.<サブドメイン>.workers.dev)だけを有効にする。本番のデプロイで反映される。
     // workers.devのプレビューには、CloudflareがX-Robots-Tag: noindexを付ける。
     previewUrls: true,
+    // 順番待ちのページが残っていれば、15分ごとに翻訳のワークフローを起動する。GitHub Actionsの定期実行は
+    // 混んでいると何時間も遅れるため、こちらでも起こす。起動の失敗の理由を読めるよう、ログを残す。
+    // Cron Triggerは本番にしか効かないので、プレビューの設定には入れない。
+    ...(isPreview ? {} : { triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })] }),
+    observability: { enabled: true, logs: { enabled: true } },
     assets: {},
     env: {
       ASSETS: bindings.assets(),

@@ -13,7 +13,7 @@ import { lineColumnAt } from "../shared/text.ts"
 import { extname } from "node:path"
 
 /** A single suppression finding. */
-export interface Finding {
+interface Finding {
   readonly file: string
   readonly line: number
   readonly column: number

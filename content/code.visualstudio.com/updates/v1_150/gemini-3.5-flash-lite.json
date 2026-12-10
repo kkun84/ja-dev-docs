@@ -1,0 +1,101 @@
+{
+  "url": "https://code.visualstudio.com/updates/v1_150",
+  "repo": "microsoft/vscode-docs",
+  "file": "release-notes/v1_150.md",
+  "commit": "c5411d161772f16f9cd39356e168f5a155eec6c7",
+  "translatedAt": "2026-12-10T18:02:18.184Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 143,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 142
+  },
+  "untranslated": [
+    141
+  ],
+  "headings": [
+    "Visual Studio Code 1.150",
+    "Release highlights",
+    "Agents",
+    "Multi-root workspace support (Experimental)",
+    "Resume agent sessions after VS Code restarts",
+    "Use your own model keys on remote agent hosts (Experimental)",
+    "Model routers on remote agent hosts (Experimental)",
+    "Agent sessions",
+    "Continue sessions on the web or on your phone (Experimental)",
+    "Identify sessions that need follow-up (Preview)",
+    "Inbox priorities (Preview)",
+    "Mark inbox sessions as high priority (Experimental)",
+    "Inbox category tabs (Experimental)",
+    "Agent sandboxing",
+    "Repair missing sandbox dependencies on Linux agent hosts",
+    "Sandbox profiles for remote environments",
+    "Editor experience",
+    "Cards in the multi diff editor",
+    "Actions for new untitled files",
+    "Modern file icons in color",
+    "Find icons by meaning",
+    "Sharper GPU rendering on Windows (Experimental)",
+    "Source control",
+    "Support for SHA-256 repositories",
+    "Debugging",
+    "Add debug session context to chat",
+    "Extension authoring",
+    "Finalized workspace.isAgentManaged",
+    "Deprecated features and settings",
+    "New deprecations in this release",
+    "Upcoming deprecations",
+    "Thank you",
+    "Issue tracking",
+    "<!-- RELEASE_THANK_YOU_END -->"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 143,
+      "failed": [
+        {
+          "id": 141,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 220.168
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 141,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 1.399
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 141,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 292.388
+    }
+  ]
+}

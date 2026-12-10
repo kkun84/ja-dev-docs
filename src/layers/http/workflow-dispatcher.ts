@@ -2,7 +2,9 @@ import { Effect, Layer } from "effect"
 import { WorkflowDispatcher } from "../../services/ports.ts"
 import type { Fetch } from "./fetch.ts"
 
-export interface WorkflowOptions {
+const MAX_BODY = 300
+
+interface WorkflowOptions {
   readonly fetch: Fetch
   /** `owner/name`。 */
   readonly repo: string
@@ -31,9 +33,12 @@ export const workflowDispatcherLayer = (options: WorkflowOptions): Layer.Layer<W
       headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "ja-dev-docs" },
       body: JSON.stringify({ ref: options.ref })
     })
-    return response.status
+    return { status: response.status, body: response.status < 300 ? "" : (await response.text()).slice(0, MAX_BODY) }
   }).pipe(
-    Effect.flatMap((status) => (status < 300 ? Effect.void : Effect.logWarning(`workflow dispatch failed: HTTP ${status}`))),
+    // GitHubの答えの本文には、トークンの期限切れや権限の不足など、直すのに要る理由が書いてある。
+    Effect.flatMap(({ status, body }) =>
+      status < 300 ? Effect.void : Effect.logWarning(`workflow dispatch failed: HTTP ${status} ${body}`)
+    ),
     Effect.catch((error) => Effect.logWarning("workflow dispatch failed", error))
   )
   return Layer.succeed(WorkflowDispatcher, { dispatch })

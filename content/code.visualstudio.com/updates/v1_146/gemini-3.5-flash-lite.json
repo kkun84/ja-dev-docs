@@ -3,7 +3,7 @@
   "repo": "microsoft/vscode-docs",
   "file": "release-notes/v1_146.md",
   "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
-  "translatedAt": "2026-12-10T20:37:22.928Z",
+  "translatedAt": "2026-12-10T21:45:52.617Z",
   "model": "gemini-3.5-flash-lite",
   "chain": [
     "gemini-3.5-flash-lite",
@@ -12,11 +12,9 @@
   ],
   "segments": 193,
   "segmentsByModel": {
-    "gemini-3.5-flash-lite": 192
+    "gemini-3.5-flash-lite": 193
   },
-  "untranslated": [
-    191
-  ],
+  "untranslated": [],
   "headings": [
     "Visual Studio Code 1.146",
     "Release highlights",
@@ -65,114 +63,267 @@
       "sent": 193,
       "failed": [
         {
-          "id": 11,
+          "id": 123,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 19,
+          "id": 129,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 27,
+          "id": 130,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 48,
+          "id": 135,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 75,
+          "id": 146,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 83,
+          "id": 147,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 96,
+          "id": 148,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 102,
+          "id": 149,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 106,
+          "id": 150,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 115,
+          "id": 151,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 118,
+          "id": 152,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 120,
+          "id": 154,
           "errors": [
             "untranslated"
           ]
         },
         {
-          "id": 191,
+          "id": 156,
           "errors": [
-            "page structure"
+            "untranslated"
+          ]
+        },
+        {
+          "id": 157,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 158,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 159,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 160,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 161,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 163,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 164,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 165,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 167,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 168,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 169,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 170,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 172,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 173,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 174,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 175,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 176,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 177,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 178,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 179,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 180,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 181,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 182,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 183,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 184,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 186,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 187,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 188,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 189,
+          "errors": [
+            "untranslated"
           ]
         }
       ],
       "finishReason": "STOP",
-      "seconds": 31.528
+      "seconds": 58.581
     },
     {
       "spec": "gemini-3.5-flash-lite",
-      "sent": 13,
-      "failed": [
-        {
-          "id": 191,
-          "errors": [
-            "page structure"
-          ]
-        }
-      ],
+      "sent": 42,
+      "failed": [],
       "finishReason": "STOP",
-      "seconds": 2.612
-    },
-    {
-      "spec": "gemini-3.8-flash@low",
-      "sent": 1,
-      "failed": [
-        {
-          "id": 191,
-          "errors": [
-            "quota"
-          ]
-        }
-      ],
-      "error": "quota",
-      "seconds": 0.347
+      "seconds": 38.215
     }
   ]
 }

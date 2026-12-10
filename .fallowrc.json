@@ -10,6 +10,8 @@
     "cloudflare.config.ts",
     "src/entrypoints/node/nav.ts",
     "site/client.ts",
+    // scripts/document.tsが、ビルドして<head>に埋め込む。
+    "site/head.ts",
     // scripts/build-site.tsがdist/に写す。
     "site/styles/*.css"
   ],

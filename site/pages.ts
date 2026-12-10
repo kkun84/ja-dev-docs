@@ -1,15 +1,15 @@
-// このサイト独自の画面。トップ、訳したページの一覧、翻訳のリクエスト、開けないURL。
-// どれも枠と同じ面の上に、凹凸のある部品を並べる。原文のサイトの作りは、訳したページ(site/article.ts)の穴の中だけに出す。
+// このサイト独自の画面。トップ、訳したページの一覧(全体とサイトごと)、翻訳のリクエスト、開けないURL。
+// どれも枠と同じ地の上に、平らな部品を並べる。影を落とすのは、訳したページの縮小図だけ。
+//
+// 対応するサイトやページが増えても、画面の大きさが増えないようにする。トップに置くのは、件数の決まったもの
+// (入力欄、最近の翻訳、上位のサイト)だけにし、ページの一覧はサイトごとの画面に分ける。
 import { Schema } from "effect"
 import { Head, type View } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
 import type { SiteCatalogEntry as CatalogEntry, SiteCatalogHost as CatalogHost, SITES, usageOf } from "../src/entrypoints/site/pages.ts"
-import { icon, islandSlot, Plinth, SITE_NAME, SiteBar } from "./chrome.ts"
+import { icon, islandSlot, OwnChrome, REPOSITORY, Seal, SITE_NAME } from "./chrome.ts"
 
-const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, current: Parameters<typeof SiteBar>[1], name: string, children: C) =>
-  h.div
-    .class(`page page-own page-${name}`)
-    .children(SiteBar(h, current), h.main.class("own").attr("id", "main").children(children), Plinth(h, []))
+const SitePage = Html.component({ name: "SitePage", model: Schema.Struct({}), message: Schema.Never })
 
 const headOf = (title: string, description: string) => [
   Head.title(title),
@@ -17,222 +17,365 @@ const headOf = (title: string, description: string) => [
   HtmlHead.meta({ name: "description", content: description })
 ]
 
-const SitePage = Html.component({ name: "SitePage", model: Schema.Struct({}), message: Schema.Never })
+const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, page: Parameters<typeof OwnChrome>[1], name: string, children: C) =>
+  h.div.class(`page page-${name}`).children(OwnChrome(h, page), h.main.class("own").attr("id", "main").children(children))
 
-/** 原文のURLから開く、または訳したページを探す入力欄。トップと開けないURLの画面では、画面の主役として大きく出す。 */
-const Lookup = <M>(h: Html.H<M>) => islandSlot(h, "search", { autofocus: false })
+/** 原文のサイトの印と、縮小図の作り。知らないサイトは、ホスト名の頭の2文字と灰色にする。 */
+const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string; readonly thumb: string }> = new Map([
+  ["code.visualstudio.com", { mark: "VS", color: "#0078d4", thumb: "vscode" }],
+  ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }]
+])
+
+const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66", thumb: "plain" }
+
+const SiteIcon = <M>(h: Html.H<M>, host: string, large = false) =>
+  h.i
+    .class(large ? "site-icon site-icon-large" : "site-icon")
+    .attr("aria-hidden", "true")
+    .attr("style", `--site:${lookOf(host).color}`)
+    .children(lookOf(host).mark)
+
+const DAY = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric" })
+
+/** 訳した日。日本の日付で書く。 */
+const dayOf = (iso: string): string => (iso === "" ? "" : DAY.format(new Date(iso)))
+
+const hostOfPage = (id: string): string => id.split("/")[0] ?? ""
+
+const latestOf = (host: CatalogHost): string =>
+  host.sections.flatMap((section) => section.pages.map((page) => page.translatedAt)).reduce((latest, at) => (at > latest ? at : latest), "")
+
+/** 1つのサイトの、訳したページの一覧の場所。 */
+export const siteListPath = (host: string): string => `/list/${host}/`
+
+/** 原文のページの縮小図。頭、左の目次、題名、本文の行を線で描く。訳したページと同じく浮かせる。 */
+const Thumb = <M>(h: Html.H<M>, host: string) =>
+  h.span
+    .class(`thumb thumb-${lookOf(host).thumb}`)
+    .attr("aria-hidden", "true")
+    .children(
+      h.i.class("t-head"),
+      h.i.class("t-logo"),
+      h.i.class("t-button"),
+      [24, 30, 36, 42, 48].map((top) => h.i.class("t-nav").attr("style", `top:${top}%`)),
+      h.i.class("t-title"),
+      [
+        [38, 56],
+        [45, 50],
+        [52, 54],
+        [63, 44],
+        [70, 52],
+        [77, 38]
+      ].map(([top, width]) => h.i.class("t-line").attr("style", `top:${top}%;width:${width}%`))
+    )
+
+const PageCard = <M>(h: Html.H<M>, page: CatalogEntry, label: string) => {
+  const host = hostOfPage(page.id)
+  return h.li.children(
+    h.a
+      .class("card")
+      .attr("href", `/${page.id}/`)
+      .children(
+        Thumb(h, host),
+        h.span.class("card-title").children(page.title),
+        h.span.class("card-meta").children(SiteIcon(h, host), `${label}・${dayOf(page.translatedAt)}`)
+      )
+  )
+}
+
+const SiteRow = <M>(h: Html.H<M>, host: CatalogHost) =>
+  h.li.attr("data-filter-text", `${host.label} ${host.host}`).children(
+    h.a
+      .class("row")
+      .attr("href", siteListPath(host.host))
+      .children(
+        SiteIcon(h, host.host),
+        h.span.class("row-main").children(h.span.class("row-title").children(host.label), h.span.class("row-sub").children(host.host)),
+        h.span
+          .class("row-end")
+          .children(host.count === 0 ? "まだありません" : `${host.count.toLocaleString("ja-JP")}ページ・${dayOf(latestOf(host))}`)
+      )
+  )
+
+/** 一覧を絞り込む欄。site/client.tsが、`data-filter-text`を持つ項目を入力で絞る。 */
+const Filter = <M>(h: Html.H<M>, label: string, target: string) =>
+  h.label
+    .class("filter")
+    .children(
+      icon(h, "search"),
+      h.input
+        .attr("type", "search")
+        .attr("placeholder", label)
+        .attr("aria-label", label)
+        .attr("autocomplete", "off")
+        .attr("data-filter", target)
+    )
+
+/** これより多いサイトがあれば、絞り込みの欄を出す。 */
+const FILTER_FROM = 12
+
+/** トップに出すサイトの数。これを超える分は、一覧の画面で見る。 */
+const HOME_SITES = 12
 
 /** トップの画面に載せるもの。 */
-export interface Home {
+interface Home {
   readonly usage: ReturnType<typeof usageOf>
   readonly sites: typeof SITES
   readonly catalog: ReadonlyArray<CatalogHost>
   readonly recent: ReadonlyArray<CatalogEntry>
 }
 
-const pageLink = <M>(h: Html.H<M>, page: CatalogEntry, host: string) =>
-  h.a
-    .class("row")
-    .attr("href", `/${page.id}/`)
-    .children(h.span.class("row-title").children(page.title), h.span.class("row-path").children(page.id.slice(host.length)))
+const field = <M>(h: Html.H<M>, label: string, value: string) => h.div.children(h.dt.children(label), h.dd.children(h.code.children(value)))
 
-// 原文のサイトごとの札。訳したページの数と、最近訳したページを載せる。
-const SiteCard = <M>(h: Html.H<M>, host: CatalogHost, home: Home) => {
-  const recent = home.recent.filter((page) => page.id.startsWith(`${host.host}/`)).slice(0, 3)
-  return h.section
-    .class("card site-card")
-    .children(
-      h.header.children(
-        h.h3.children(host.label),
-        h.p.class("site-card-host").children(host.host),
-        h.p.class("count").children(h.span.class("count-number").children(String(host.count)), "ページ")
-      ),
-      recent.length === 0
-        ? h.p.class("empty").children("訳したページは、まだありません。原文のURLを貼ると、最初の1ページになります。")
-        : h.ul.class("rows").children(recent.map((page) => h.li.children(pageLink(h, page, host.host)))),
-      host.count === 0
-        ? null
-        : h.a.class("more").attr("href", `/list/#${host.host}`).children(`${host.label}の訳したページをすべて見る`, icon(h, "arrow"))
-    )
-}
-
-// 開き方の1つ。番号の付いた札。
-const Shortcut = <M, C extends View.Children<M, never>>(h: Html.H<M>, title: string, children: C) =>
-  h.li.class("card shortcut").children(h.h3.children(title), children)
-
-const field = <M>(h: Html.H<M>, label: string, value: string) =>
-  h.div.class("field").children(h.dt.children(label), h.dd.children(h.code.class("copyable").children(value)))
-
-// すばやく開く方法。原文を読んでいる途中から、このサイトを経ずに開く3つの道。
-const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"], example: string) =>
+// 原文を読んでいる途中から、このサイトを経ずに開く3つの道。
+const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
   h.section
-    .class("band")
+    .class("section")
     .attr("aria-labelledby", "shortcuts")
     .children(
-      h.h2.attr("id", "shortcuts").children("すばやく開く"),
-      h.p.class("band-lead").children("原文を読んでいる途中で、このサイトに来なくても日本語訳を開けます。"),
-      h.ol.class("shortcuts").children(
-        Shortcut(h, "URLの前に付ける", [
-          h.p
-            .class("address")
-            .attr("role", "img")
-            .attr("aria-label", `${usage.host}/${example}`)
+      h.div.class("section-head").children(h.h2.attr("id", "shortcuts").children("すばやく開く")),
+      h.ul
+        .class("shortcuts")
+        .children(
+          h.li
+            .class("shortcut")
             .children(
-              h.span.class("address-prefix").attr("aria-hidden", "true").children(`${usage.host}/`),
-              h.span.class("address-rest").attr("aria-hidden", "true").children(example)
+              h.h3.children("URLの前に付ける"),
+              h.p.children(
+                "アドレスバーで、原文のURLの前に ",
+                h.code.children(`${usage.host}/`),
+                " を付けます。",
+                h.code.children("https://"),
+                " は、あってもなくても開けます。"
+              )
             ),
-          h.p.children(
-            "アドレスバーで、原文のURLの前に ",
-            h.code.class("copyable").children(`${usage.host}/`),
-            " を付けます。",
-            h.code.children("https://"),
-            " は、あってもなくても開けます。"
-          )
-        ]),
-        Shortcut(h, "アドレスバーの検索に登録する", [
-          h.p.children("ChromeやEdgeの設定の「検索エンジン」にある「サイト内検索」に、次の内容で追加します。"),
-          h.dl.class("fields").children(field(h, "ショートカット", "ja"), field(h, "URL", `${usage.site}/%s`)),
-          h.p.children(
-            "アドレスバーに ",
-            h.kbd.children("ja"),
-            " と入れて ",
-            h.kbd.children("Tab"),
-            " を押し、原文のURLを貼って ",
-            h.kbd.children("Enter"),
-            " を押すと開けます。"
-          )
-        ]),
-        Shortcut(h, "ブックマークから開く", [
-          h.p.children("次のボタンを、ブックマークバーまでドラッグして登録します。"),
-          h.p.children(h.a.class("bookmarklet").attr("href", usage.bookmarklet).children("日本語訳で開く")),
-          h.p.children("原文のページを開いた状態で、登録したブックマークを押すと、そのページの日本語訳を開きます。")
-        ])
+          h.li
+            .class("shortcut")
+            .children(
+              h.h3.children("アドレスバーの検索に登録する"),
+              h.p.children("ChromeやEdgeの設定の「検索エンジン」にある「サイト内検索」に、次の内容で追加します。"),
+              h.dl.class("fields").children(field(h, "ショートカット", "ja"), field(h, "URL", `${usage.site}/%s`)),
+              h.p.children(
+                "アドレスバーに ",
+                h.kbd.children("ja"),
+                " と入れて ",
+                h.kbd.children("Tab"),
+                " を押し、原文のURLを貼って開きます。"
+              )
+            ),
+          h.li
+            .class("shortcut")
+            .children(
+              h.h3.children("ブックマークから開く"),
+              h.p.children(
+                "次のボタンを、ブックマークバーまでドラッグして登録します。原文のページで押すと、そのページの日本語訳を開きます。"
+              ),
+              h.a.class("bookmarklet").attr("href", usage.bookmarklet).children("日本語訳で開く")
+            )
+        )
+    )
+
+const Colophon = <M>(h: Html.H<M>) =>
+  h.footer
+    .class("colophon")
+    .children(
+      h.p.children(
+        `${SITE_NAME}は、開発者向けの公式ドキュメントを機械翻訳で読むための、非公式のサイトです。原文のサイトの運営者とは関係ありません。訳には誤りがありうるので、正確な内容は原文で確かめてください。`
+      ),
+      h.ul.children(
+        h.li.children(h.a.attr("href", "/").children("トップ")),
+        h.li.children(h.a.attr("href", "/list/").children("訳したページの一覧")),
+        h.li.children(h.a.attr("href", REPOSITORY).children("GitHub"))
       )
     )
 
-// しくみと、訳についての断り。
-const About = <M>(h: Html.H<M>) =>
-  h.section
-    .class("band")
-    .attr("aria-labelledby", "about")
-    .children(
-      h.h2.attr("id", "about").children("しくみ"),
-      h.ol
-        .class("steps")
-        .children(
-          h.li.children(
-            h.h3.children("開く"),
-            h.p.children("訳があるページは、すぐに表示します。原文のサイトと同じ作りのまま、日本語で読めます。")
-          ),
-          h.li.children(
-            h.h3.children("リクエストする"),
-            h.p.children(
-              "まだ訳が無いページは、ボタンを押すと翻訳の順番待ちに入ります。ふつうは数分でできあがり、待っている画面がそのまま日本語訳に切り替わります。"
-            )
-          ),
-          h.li.children(
-            h.h3.children("原文と行き来する"),
-            h.p.children("訳したページを囲む枠が、このサイトの部分です。枠の上の辺から、いつでも原文を開けます。")
-          )
-        ),
-      h.ul
-        .class("notes")
-        .children(
-          h.li.children("訳はすべて機械翻訳です。誤りがありうるので、正確な内容は原文で確認してください。"),
-          h.li.children("原文のサイトの運営者とは関係のない、非公式のサイトです。"),
-          h.li.children(
-            "原文のライセンスは、GitHub DocsがCC BY 4.0、VS CodeのドキュメントがCC BY 3.0 USです。訳したページの最後に、原文と翻訳の情報を載せています。"
-          )
-        )
-    )
+const byCount = (catalog: ReadonlyArray<CatalogHost>) =>
+  catalog.toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label))
 
-/** トップの画面。原文のURLを貼る入力欄を主役に、訳したページ、すばやく開く方法、しくみを載せる。 */
+/** トップの画面。入力欄を主役に、最近の翻訳、対応しているサイト、すばやく開く方法を載せる。 */
 export const homePage = (home: Home) => {
-  const { usage } = home
   const names = home.sites.map((site) => site.label).join("、")
-  const example = home.recent[0]?.id ?? "code.visualstudio.com/docs/editing/codebasics"
+  const total = home.catalog.reduce((sum, host) => sum + host.count, 0)
+  const example = "https://code.visualstudio.com/docs/editing/codebasics"
+  const sites = byCount(home.catalog)
   return SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
-    head: () => headOf(`${SITE_NAME}(非公式)`, `${names}の公式ドキュメントを、読みたいページから日本語の機械翻訳で読めるサイトです。`),
+    head: () => headOf(`${SITE_NAME}(非公式)`, `${names}の公式ドキュメントを、機械翻訳で日本語にして読めるサイトです。`),
     view: (h) =>
       ownPage(h, "home", "home", [
+        h.section.class("hero").children(
+          h.span.class("tag rise").attr("style", "--i:0").children(h.span.class("lamp").attr("aria-hidden", "true"), "非公式・機械翻訳"),
+          h.h1.class("rise").attr("style", "--i:1").children("開発者向けドキュメントを日本語で読めます"),
+          h.p
+            .class("hero-lead rise")
+            .attr("style", "--i:2")
+            .children(
+              `${names}の公式ドキュメントを、機械翻訳で日本語にしたものです。公式のサイトではありません。訳がまだ無いページは、原文のURLを入れると翻訳をリクエストできます。`
+            ),
+          h.div
+            .class("rise")
+            .attr("style", "--i:3;width:100%;display:grid;justify-items:center")
+            .children(islandSlot(h, "search", { autofocus: false })),
+          h.p
+            .class("hero-example rise")
+            .attr("style", "--i:4")
+            .children("例: ", h.a.attr("href", `/${example.replace("https://", "")}/`).children(example))
+        ),
+        home.recent.length === 0
+          ? null
+          : h.section
+              .class("section")
+              .attr("aria-labelledby", "recent")
+              .children(
+                h.div
+                  .class("section-head")
+                  .children(
+                    h.h2.attr("id", "recent").children("最近の翻訳"),
+                    h.p.children(`新しい順に${home.recent.length}件`),
+                    h.a.attr("href", "/list/").children(`すべて見る(${total.toLocaleString("ja-JP")}ページ)`)
+                  ),
+                h.ul
+                  .class("cards")
+                  .children(
+                    home.recent.map((page) =>
+                      PageCard(h, page, home.catalog.find((host) => host.host === hostOfPage(page.id))?.label ?? hostOfPage(page.id))
+                    )
+                  )
+              ),
         h.section
-          .class("hero")
+          .class("section")
+          .attr("aria-labelledby", "sites")
           .children(
-            h.h1.children(h.span.children("英語の公式ドキュメントを、"), h.span.children("日本語で読む")),
-            h.p
-              .class("hero-lead")
-              .children(`${names}のページを、読みたいところから機械翻訳します。原文のURLを貼るか、訳したページを言葉で探してください。`),
-            Lookup(h),
-            h.p.class("hero-example").children("たとえば ", h.a.attr("href", `/${example}/`).children(example))
+            h.div
+              .class("section-head")
+              .children(
+                h.h2.attr("id", "sites").children("対応しているサイト"),
+                h.p.children(`${sites.length}サイト・${total.toLocaleString("ja-JP")}ページ`),
+                sites.length > HOME_SITES ? h.a.attr("href", "/list/").children(`すべてのサイトを表示(${sites.length})`) : null
+              ),
+            h.ul.class("rows").children(sites.slice(0, HOME_SITES).map((host) => SiteRow(h, host)))
           ),
-        h.section
-          .class("band")
-          .attr("aria-labelledby", "pages")
-          .children(
-            h.h2.attr("id", "pages").children("訳したページ"),
-            h.div.class("site-cards").children(home.catalog.map((host) => SiteCard(h, host, home)))
-          ),
-        Shortcuts(h, usage, example),
-        About(h)
+        Shortcuts(h, home.usage),
+        Colophon(h)
       ])
   })
 }
 
-/** 訳したページの一覧の画面。原文のサイトごと、節ごとに並べる。 */
+/** 訳したページの一覧の入口。対応しているサイトを並べ、サイトごとの一覧へ案内する。 */
 export const listPage = (catalog: ReadonlyArray<CatalogHost>) => {
   const total = catalog.reduce((sum, host) => sum + host.count, 0)
+  const sites = byCount(catalog)
   return SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
-    head: () => headOf(`訳したページ | ${SITE_NAME}`, "日本語訳があるページの一覧です。"),
+    head: () => headOf(`訳したページの一覧 | ${SITE_NAME}`, "日本語訳がある原文のサイトと、ページの数の一覧です。"),
     view: (h) =>
       ownPage(h, "list", "list", [
-        h.header.class("page-head").children(
-          h.h1.children("訳したページ"),
-          h.p.children(`いま読める日本語訳は${total}ページです。ここに無いページも、原文のURLから開いて翻訳をリクエストできます。`),
-          catalog.length > 1
-            ? h.nav
-                .class("jump")
-                .attr("aria-label", "原文のサイト")
-                .children(
-                  catalog.map((host) =>
-                    h.a.attr("href", `#${host.host}`).children(host.label, h.span.class("jump-count").children(String(host.count)))
-                  )
-                )
-            : null
-        ),
-        ...catalog.map((host) =>
-          h.section
-            .class("band")
-            .attr("aria-labelledby", host.host)
-            .children(
-              h.h2.attr("id", host.host).children(host.label, h.span.class("heading-host").children(host.host)),
-              host.count === 0 ? h.p.class("empty").children("訳したページは、まだありません。") : null,
-              host.sections.map((section) =>
-                h.section.class("card listing").children(
-                  h.h3.children(section.name),
-                  h.ul.class("rows").children(
-                    section.pages.map((page) =>
-                      h.li.children(
-                        h.a
-                          .class("row")
-                          .attr("href", `/${page.id}/`)
-                          .children(
-                            h.span.class("row-title").children(page.title),
-                            h.span.class("row-path").children(page.id.slice(host.host.length + section.name.length + 1))
-                          )
-                      )
-                    )
-                  )
-                )
+        h.div
+          .class("site-head")
+          .children(
+            h.div.children(
+              h.h1.children("訳したページの一覧"),
+              h.p.children(
+                `${sites.length}サイトの、${total.toLocaleString("ja-JP")}ページを日本語で読めます。サイトを選ぶと、そのサイトの訳したページを節ごとに並べます。`
               )
             )
-        )
+          ),
+        sites.length > FILTER_FROM ? Filter(h, "サイトを絞り込む", "sites") : null,
+        h.ul
+          .class("rows")
+          .attr("data-filter-list", "sites")
+          .children(sites.map((host) => SiteRow(h, host))),
+        h.p.class("empty").attr("data-filter-empty", "sites").attr("hidden", "").children("合うサイトはありません。"),
+        Colophon(h)
       ])
   })
 }
+
+/** 節の中で、最初に見せる行の数。残りは「残りを表示」で開く。 */
+const SECTION_ROWS = 40
+
+const PageRow = <M>(h: Html.H<M>, page: CatalogEntry, host: string) =>
+  h.li.attr("data-filter-text", `${page.title} ${page.id}`).children(
+    h.a
+      .class("row")
+      .attr("href", `/${page.id}/`)
+      .children(
+        h.span
+          .class("row-main")
+          .children(h.span.class("row-title").children(page.title), h.span.class("row-sub").children(page.id.slice(host.length))),
+        h.span.class("row-end").children(dayOf(page.translatedAt))
+      )
+  )
+
+/**
+ * 一覧の章。ページが1つだけの節は、上の階層(docsやupdatesなど)にまとめる。
+ * リリースノートのように版ごとに節が分かれるものが、1ページずつの章として並ばないようにする。
+ */
+const chaptersOf = (host: CatalogHost): ReadonlyArray<{ readonly name: string; readonly pages: ReadonlyArray<CatalogEntry> }> => {
+  const chapters = new Map<string, Array<CatalogEntry>>()
+  for (const section of host.sections) {
+    const name = section.pages.length === 1 ? (section.name.split("/")[0] ?? section.name) : section.name
+    chapters.set(name, [...(chapters.get(name) ?? []), ...section.pages])
+  }
+  return [...chapters].map(([name, pages]) => ({ name, pages }))
+}
+
+/** 1つのサイトの、訳したページの一覧。節ごとに畳み、多い節は先頭だけを見せる。 */
+export const siteListPage = (host: CatalogHost, home: string | undefined) =>
+  SitePage.make({
+    init: () => ({}),
+    update: ($) => $.model,
+    head: () => headOf(`${host.label}の訳したページ | ${SITE_NAME}`, `${host.label}のドキュメントのうち、日本語訳があるページの一覧です。`),
+    view: (h) =>
+      ownPage(h, "list", "site", [
+        h.a.class("back").attr("href", "/list/").children(icon(h, "back"), "訳したページの一覧"),
+        h.div
+          .class("site-head")
+          .children(
+            SiteIcon(h, host.host, true),
+            h.div.children(
+              h.h1.children(host.label),
+              h.p.children(
+                home === undefined ? host.host : h.a.attr("href", home).children(host.host),
+                `・${host.count.toLocaleString("ja-JP")}ページを翻訳済み`,
+                host.count === 0 ? null : `・最終更新 ${dayOf(latestOf(host))}`
+              )
+            )
+          ),
+        ...(host.count === 0
+          ? [h.p.class("empty").children("訳したページは、まだありません。原文のURLをトップの入力欄に入れると、翻訳をリクエストできます。")]
+          : [
+              Filter(h, `${host.label}の訳したページを絞り込む`, "pages"),
+              h.div.attr("data-filter-list", "pages").children(
+                chaptersOf(host).map((section) =>
+                  h.details
+                    .class("chapter")
+                    .attr("open", "")
+                    .children(
+                      h.summary.children(
+                        icon(h, "chevron"),
+                        section.name,
+                        h.span.class("chapter-count").children(`${section.pages.length}ページ`)
+                      ),
+                      h.ul.class("rows").children(section.pages.slice(0, SECTION_ROWS).map((page) => PageRow(h, page, host.host))),
+                      section.pages.length > SECTION_ROWS
+                        ? h.details
+                            .class("more")
+                            .children(
+                              h.summary.children(`残りの${section.pages.length - SECTION_ROWS}ページを表示`),
+                              h.ul.class("rows").children(section.pages.slice(SECTION_ROWS).map((page) => PageRow(h, page, host.host)))
+                            )
+                        : null
+                    )
+                )
+              ),
+              h.p.class("empty").attr("data-filter-empty", "pages").attr("hidden", "").children("合うページはありません。")
+            ]),
+        Colophon(h)
+      ])
+  })
 
 /**
  * 訳がまだ無いページの画面。どのページでも同じものを1つだけ作り、Workerが返す。
@@ -248,8 +391,14 @@ export const requestPage = () =>
     ],
     view: (h) =>
       ownPage(h, "other", "request", [
-        h.header.class("page-head").children(h.h1.children("まだ日本語訳がありません")),
-        islandSlot(h, "request")
+        h.div
+          .class("notice")
+          .children(
+            Seal(h, null),
+            h.h1.children("まだ日本語訳がありません"),
+            h.p.children("このページは、まだ翻訳していません。リクエストすると翻訳を始め、終わるとこのURLで読めるようになります。"),
+            islandSlot(h, "request")
+          )
       ])
   })
 
@@ -264,15 +413,26 @@ export const notFoundPage = (sites: typeof SITES) =>
     ],
     view: (h) =>
       ownPage(h, "other", "not-found", [
-        h.header
-          .class("page-head")
-          .children(
-            h.h1.children("このURLは開けません"),
-            h.p.children("このサイトで日本語訳を開けるのは、次のサイトのドキュメントです。原文のURLを確かめて、もう一度入れてください。"),
-            h.ul
-              .class("supported")
-              .children(sites.map((site) => h.li.children(h.a.attr("href", site.home).children(site.label), h.span.children(site.host))))
+        h.div.class("notice").children(
+          Seal(h, null),
+          h.h1.children("このURLは開けません"),
+          h.p.children("日本語訳を開けるのは、次のサイトのドキュメントです。原文のURLを確かめて、もう一度入れてください。"),
+          h.ul.class("rows supported").children(
+            sites.map((site) =>
+              h.li.children(
+                h.a
+                  .class("row")
+                  .attr("href", site.home)
+                  .children(
+                    SiteIcon(h, site.host),
+                    h.span
+                      .class("row-main")
+                      .children(h.span.class("row-title").children(site.label), h.span.class("row-sub").children(site.host))
+                  )
+              )
+            )
           ),
-        Lookup(h)
+          islandSlot(h, "search", { autofocus: false })
+        )
       ])
   })

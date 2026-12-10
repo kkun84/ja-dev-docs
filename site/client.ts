@@ -8,6 +8,7 @@ import { ModelPreference, ModelSwitch } from "./islands/model-switch.ts"
 import { RequestPanel } from "./islands/request.ts"
 import { PageOpener, Search, SearchFailed, SiteIndex, type SearchHit } from "./islands/search.ts"
 import { browserRequestApi, browserTurnstile } from "./request-browser.ts"
+import { startPreferences } from "./preferences.ts"
 
 const MODEL_KEY = "model"
 
@@ -401,4 +402,5 @@ document.querySelector<HTMLAnchorElement>("a.source")?.addEventListener("click",
   }
 })
 
+startPreferences()
 Effect.runFork(main)

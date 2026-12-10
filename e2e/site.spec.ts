@@ -18,6 +18,11 @@ const openAbout = async (page: Page) => {
 // 「アクセス権限」で探した結果に、GitHub Docsのページが出ている。
 const expectFound = (page: Page) => expect(page.getByRole("status").getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
 
+// 画面が横にはみ出していない。
+const expectNoOverflow = async (page: Page) => {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
 // トップを開き、入力欄を返す。
 const openLookup = async (page: Page) => {
   await page.goto("/")
@@ -32,7 +37,8 @@ test.describe("訳したページの画面", () => {
 
     // 枠の上の辺に、非公式の機械翻訳であることと、原文への道をいつも出す。
     const bar = page.getByRole("banner")
-    await expect(bar.getByRole("link", { name: "訳したページ" })).toHaveAttribute("href", "/list/")
+    // 一覧への道は、そのサイトの訳したページの一覧へ向ける。
+    await expect(bar.getByRole("link", { name: "訳したページの一覧" })).toHaveAttribute("href", "/list/code.visualstudio.com/")
     await expect(bar.getByRole("button", { name: /非公式の機械翻訳/ })).toBeVisible()
     await expect(bar.getByRole("link", { name: /原文/ })).toHaveAttribute("href", "https://code.visualstudio.com/docs/editing/codebasics")
 
@@ -136,7 +142,7 @@ test.describe("訳したページを囲む枠", () => {
 
     await expect(topics.locator('[aria-current="page"]')).toBeVisible()
     // 穴の中のものは、狭い画面でも横にはみ出さない。
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expectNoOverflow(page)
   })
 })
 
@@ -180,13 +186,114 @@ test.describe("一覧とトップ", () => {
     await expect(page.getByRole("main").getByRole("link", { name: "GitHub Docs" })).toHaveAttribute("href", "https://docs.github.com/en")
   })
 
-  test("訳したページの一覧から、各ページを開ける", async ({ page }) => {
+  test("訳したページの一覧から、サイトを選び、そのサイトの各ページを開ける", async ({ page }) => {
     await page.goto("/list/")
 
-    await page.getByRole("main").getByRole("link", { name: "基本的な編集" }).click()
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /VS Code/ })
+      .click()
+    await expect(page).toHaveURL("/list/code.visualstudio.com/")
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /基本的な編集/ })
+      .click()
 
     await expect(page).toHaveURL(VSCODE_PAGE)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+  })
+})
+
+test.describe("サイトごとの一覧", () => {
+  const SITE_LIST = "/list/code.visualstudio.com/"
+
+  test("絞り込みの欄に入れた言葉を含むページだけを残し、合うものが無ければそう伝える", async ({ page }) => {
+    await page.goto(SITE_LIST)
+    const main = page.getByRole("main")
+    const field = main.getByRole("searchbox", { name: /絞り込む/ })
+    const target = main.getByRole("link", { name: /基本的な編集/ })
+    const other = main.getByRole("link", { name: /Visual Studio Code 1\.146/ })
+    await expect(other).toBeVisible()
+
+    await field.fill("基本的")
+    await expect(target).toBeVisible()
+    await expect(other).toBeHidden()
+
+    await field.fill("e2e-存在しない言葉")
+    await expect(main.getByText("合うページはありません。")).toBeVisible()
+
+    await field.fill("")
+    await expect(other).toBeVisible()
+    await expect(main.getByText("合うページはありません。")).toBeHidden()
+  })
+})
+
+// 設定を書く<html>。
+const html = (page: Page) => page.locator("html")
+
+test.describe("帯の設定", () => {
+  test("見た目の窓で選んだ見た目を、帯のボタンに出し、次に開いたページでも使う", async ({ page }) => {
+    await page.goto("/")
+    const bar = page.getByRole("banner")
+
+    await bar.getByRole("button", { name: /見た目/ }).click()
+    await page.locator("#skins").getByRole("button", { name: "黒曜" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
+    await expect(bar.getByRole("button", { name: "見た目: 黒曜" })).toBeVisible()
+    await expect(page.locator("#skins").getByRole("button", { name: "黒曜" })).toHaveAttribute("aria-pressed", "true")
+
+    await page.goto(VSCODE_PAGE)
+    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
+  })
+
+  test("ランダムは、今と違う見た目を選ぶ", async ({ page }) => {
+    await page.goto("/")
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: /見た目/ })
+      .click()
+
+    await page.locator("#skins").getByRole("button", { name: "ランダム" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", /^(?!aurora$)/)
+  })
+
+  test("配色と動きの切り替えは、押すたびに状態を変え、次に開いたページでも使う", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
+    await page.goto("/list/")
+    const bar = page.getByRole("banner")
+    const theme = bar.getByRole("switch", { name: "ダークモード" })
+    const motion = bar.getByRole("switch", { name: "動き" })
+    await expect(theme).toHaveAttribute("aria-checked", "false")
+    await expect(motion).toHaveAttribute("aria-checked", "true")
+
+    await theme.click()
+    await motion.click()
+
+    await expect(theme).toHaveAttribute("aria-checked", "true")
+    await expect(motion).toHaveAttribute("aria-checked", "false")
+    await page.reload()
+    await expect(html(page)).toHaveAttribute("data-theme", "dark")
+    await expect(html(page)).toHaveAttribute("data-motion", "off")
+    await expect(theme).toHaveAttribute("aria-checked", "true")
+  })
+
+  test("狭い画面では、見た目と配色と動きを1つの窓にまとめる", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: "light" })
+    await page.goto(VSCODE_PAGE)
+    const bar = page.getByRole("banner")
+    await expect(bar.getByRole("button", { name: /見た目:/ })).toBeHidden()
+
+    await bar.getByRole("button", { name: "見た目と配色と動き" }).click()
+    const settings = page.locator("#settings")
+    await settings.getByRole("button", { name: "方眼" }).click()
+    await settings.getByRole("switch", { name: "ダークモード" }).click()
+
+    await expect(html(page)).toHaveAttribute("data-skin", "grid")
+    await expect(html(page)).toHaveAttribute("data-theme", "dark")
+    await expectNoOverflow(page)
   })
 })
 
@@ -232,12 +339,36 @@ test.describe("アクセシビリティ", () => {
     })
   }
 
+  const skins = ["obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const
+  for (const skin of skins) {
+    for (const theme of ["light", "dark"] as const) {
+      for (const [name, path] of [
+        ["トップ", "/"],
+        ["訳したページ", VSCODE_PAGE]
+      ] as const) {
+        test(`見た目「${skin}」の${theme === "light" ? "明るい" : "暗い"}配色でも、${name}に違反が無い`, async ({ page }) => {
+          await page.addInitScript(
+            ([s, t]) => {
+              localStorage.setItem("skin", s)
+              localStorage.setItem("theme", t)
+            },
+            [skin, theme] as const
+          )
+          await page.goto(path)
+          await expect(page.locator("html")).toHaveAttribute("data-skin", skin)
+
+          expect(await axeViolations(page)).toStrictEqual([])
+        })
+      }
+    }
+  }
+
   test("訳についての窓と検索の窓を開いた状態でも、違反が無い", async ({ page }) => {
     await openAbout(page)
     expect(await axeViolations(page)).toStrictEqual([])
 
     await page.keyboard.press("Escape")
-    await page.getByRole("banner").getByRole("button", { name: "検索" }).click()
+    await page.getByRole("banner").getByRole("button", { name: "訳したページを探す" }).click()
     expect(await axeViolations(page)).toStrictEqual([])
   })
 })

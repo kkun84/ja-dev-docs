@@ -7,37 +7,47 @@ import { Head, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { RenderedMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
-import { ArticleBar, Hole, HoleFoot, icon, islandSlot, Plinth, SITE_NAME } from "./chrome.ts"
+import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
 import { GithubHeader, VscodeHeader } from "./origin-header.ts"
+import { siteListPath } from "./pages.ts"
 
 type Variant = Article["variants"][number]
 
 const commitLink = <M>(h: Html.H<M>, { attribution }: Variant) =>
   attribution.commit === undefined ? "不明" : h.a.attr("href", attribution.commit.url).children(attribution.commit.short)
 
-// 帰属表示。ページの最後の台座に、訳ごとに出す。見せるのは表示中の訳のものだけで、切り替えは島(ModelSwitch)が行う。
+// 帰属表示。訳したページの最後に、このサイトの注記として訳ごとに出す。見せるのは表示中の訳のものだけで、切り替えは島(ModelSwitch)が行う。
 const Attributions = <M>(h: Html.H<M>, article: Article) =>
-  article.variants.map((variant, index) => {
-    const { attribution } = variant
-    return h.div
-      .class("attribution")
-      .attr("data-model", variant.model)
-      .attr("hidden", index > 0 ? "" : undefined)
-      .children(
-        h.p.children(
-          "このページは、",
-          h.a.attr("href", attribution.url).children(attribution.url),
-          " を日本語に機械翻訳したものです。原著者は",
-          attribution.license.author,
-          "、ライセンスは",
-          h.a.attr("href", attribution.license.url).children(attribution.license.name),
-          "です。"
-        ),
-        h.p.children(`翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `, commitLink(h, variant), "。")
+  h.footer
+    .class("attribution-block")
+    .attr("data-pagefind-ignore", "all")
+    .children(
+      Seal(h, null),
+      h.div.children(
+        article.variants.map((variant, index) => {
+          const { attribution } = variant
+          return h.div
+            .class("attribution")
+            .attr("data-model", variant.model)
+            .attr("hidden", index > 0 ? "" : undefined)
+            .children(
+              h.p.children(
+                "このページは、",
+                h.a.attr("href", attribution.url).children(attribution.url),
+                " を日本語に機械翻訳したものです。原著者は",
+                attribution.license.author,
+                "、ライセンスは",
+                h.a.attr("href", attribution.license.url).children(attribution.license.name),
+                "です。"
+              ),
+              h.p.children(`翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `, commitLink(h, variant), "。")
+            )
+        }),
+        h.p.children(`${SITE_NAME}は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
       )
-  })
+    )
 
 // 上の帯の「非公式の機械翻訳」を押すと開く説明。原文への道と、訳したモデルの切り替えもここに置く。
 const About = <M>(h: Html.H<M>, article: Article) => [
@@ -45,7 +55,9 @@ const About = <M>(h: Html.H<M>, article: Article) => [
   h.p.children(
     `${article.source}のページを機械翻訳した、非公式の日本語訳です。原文のサイトの運営者とは関係ありません。誤りがありうるので、正確な内容は原文を確認してください。`
   ),
-  h.a.class("button").attr("href", article.url).children("原文(英語)を開く", icon(h, "external")),
+  h.div
+    .class("actions")
+    .children(h.a.class("button button-primary").attr("href", article.url).children("原文(英語)を開く", icon(h, "external"))),
   article.variants.length > 1 ? islandSlot(h, "model-switch") : null,
   ...article.variants.map((variant, index) =>
     h.dl
@@ -332,22 +344,15 @@ export const articlePage = (article: Article) =>
       ...(article.description === undefined ? [] : [HtmlHead.meta({ name: "description", content: article.description })])
     ],
     view: (h) =>
-      h.div
-        .class("page page-article")
-        .children(
-          ArticleBar(
-            h,
-            { url: article.url, label: article.source, models: article.variants.map(({ model, label }) => ({ model, label })) },
-            About(h, article)
-          ),
-          Hole(h),
-          h.div
-            .class(`well well-${article.flavor}`)
-            .children(
-              article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
-              article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
-              HoleFoot(h)
-            ),
-          Plinth(h, Attributions(h, article))
-        )
+      h.div.class("page page-article").children(
+        ArticleChrome(h, { url: article.url, list: siteListPath(new URL(article.url).host) }, About(h, article)),
+        h.div
+          .class(`sheet well well-${article.flavor}`)
+          .attr("id", "sheet")
+          .children(
+            article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
+            article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
+            Attributions(h, article)
+          )
+      )
   })

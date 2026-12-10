@@ -14,7 +14,7 @@ import {
 } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
 import { renderModelSwitch, type Island } from "../site/islands/server.ts"
-import { homePage, listPage, notFoundPage, requestPage } from "../site/pages.ts"
+import { homePage, listPage, notFoundPage, requestPage, siteListPage, siteListPath } from "../site/pages.ts"
 import { writeAssets } from "./assets.ts"
 import { CODICONS, documentOf } from "./document.ts"
 
@@ -49,7 +49,7 @@ const program = Effect.gen(function* () {
   }
 
   const catalog = catalogFor(site.pages)
-  const RECENT = 12
+  const RECENT = 8
   const home = yield* HtmlServer.renderToHtml(
     homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, recent: recentFor(site.pages, RECENT) }),
     {},
@@ -60,6 +60,16 @@ const program = Effect.gen(function* () {
   const list = yield* HtmlServer.renderToHtml(listPage(catalog), {}, { static: true })
   const listHtml = yield* documentOf(list, common)
   yield* Effect.promise(() => write("list", listHtml))
+  // 原文のサイトごとの一覧。ページが増えても、トップと一覧の入口の大きさは変わらない。
+  for (const host of catalog) {
+    const rendered = yield* HtmlServer.renderToHtml(
+      siteListPage(host, SITES.find((entry) => entry.host === host.host)?.home),
+      {},
+      { static: true }
+    )
+    const html = yield* documentOf(rendered, common)
+    yield* Effect.promise(() => write(siteListPath(host.host).slice(1, -1), html))
+  }
   // 訳がまだ無いページの画面。Workerが読んで返す(src/core/request-page.ts)。
   const request = yield* HtmlServer.renderToHtml(requestPage(), {}, { static: true })
   const requestHtml = yield* documentOf(request, common)

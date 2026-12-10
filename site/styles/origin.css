@@ -4,45 +4,25 @@
  */
 
 .well {
-  --bg: #fff;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --border: #d1d9e0;
-  --subtle: #f6f8fa;
-  --link: #0969da;
+  --bg: light-dark(#fff, #0d1117);
+  --fg: light-dark(#1f2328, #f0f6fc);
+  --muted: light-dark(#59636e, #9198a1);
+  --border: light-dark(#d1d9e0, #3d444d);
+  --subtle: light-dark(#f6f8fa, #151b23);
+  --link: light-dark(#0969da, #4493f8);
   background: var(--bg);
   color: var(--fg);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", "Hiragino Sans", "Helvetica Neue", Arial, sans-serif;
   line-height: 1.7;
 }
 
-@media (prefers-color-scheme: dark) {
-  .well {
-    --bg: #0d1117;
-    --fg: #f0f6fc;
-    --muted: #9198a1;
-    --border: #3d444d;
-    --subtle: #151b23;
-    --link: #4493f8;
-  }
-}
-
 /* GitHub Docsは、白と黒の地に、緑がかった灰色の線と文字。 */
 .well-github {
-  --fg: #000;
-  --muted: #58635b;
-  --border: #e4ebe6;
-  --subtle: #f3f6f4;
-}
-
-@media (prefers-color-scheme: dark) {
-  .well-github {
-    --bg: #000;
-    --fg: #fff;
-    --muted: #a4aea6;
-    --border: #2a312c;
-    --subtle: #151a17;
-  }
+  --bg: light-dark(#fff, #000);
+  --fg: light-dark(#000, #fff);
+  --muted: light-dark(#58635b, #a4aea6);
+  --border: light-dark(#e4ebe6, #2a312c);
+  --subtle: light-dark(#f3f6f4, #151a17);
 }
 
 .well a {
@@ -278,16 +258,8 @@
 
 .shiki,
 .shiki span {
-  color: var(--shiki-light);
-  background-color: var(--shiki-light-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  .shiki,
-  .shiki span {
-    color: var(--shiki-dark) !important;
-    background-color: var(--shiki-dark-bg) !important;
-  }
+  color: light-dark(var(--shiki-light), var(--shiki-dark));
+  background-color: light-dark(var(--shiki-light-bg), var(--shiki-dark-bg));
 }
 
 .callout {
@@ -447,16 +419,9 @@
 
 /* VS Code: 左のトピック、本文、右の「このページの内容」。 */
 .well-vscode {
-  --link: #0066b8;
-  --vscode-accent: #0066b8;
+  --link: light-dark(#0066b8, #3794ff);
+  --vscode-accent: light-dark(#0066b8, #3794ff);
   font-family: "Segoe WPC", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans JP", "Hiragino Sans", sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  .well-vscode {
-    --link: #3794ff;
-    --vscode-accent: #3794ff;
-  }
 }
 
 .layout-vscode {
@@ -514,17 +479,9 @@
 .layout-vscode .markdown-body :not(pre) > code,
 .layout-vscode .markdown-body kbd {
   border: 0;
-  background: #eef4fc;
-  color: #0066b8;
+  background: light-dark(#eef4fc, #1d2733);
+  color: light-dark(#0066b8, #6cb6ff);
   font-size: 0.9em;
-}
-
-@media (prefers-color-scheme: dark) {
-  .layout-vscode .markdown-body :not(pre) > code,
-  .layout-vscode .markdown-body kbd {
-    background: #1d2733;
-    color: #6cb6ff;
-  }
 }
 
 .layout-vscode .callout {
@@ -967,18 +924,11 @@
 .keybinding {
   padding: 0.1em 0.35em;
   border-radius: 0.25rem;
-  background: #eef4fc;
-  color: #0066b8;
+  background: light-dark(#eef4fc, #1d2733);
+  color: light-dark(#0066b8, #6cb6ff);
   font-family: var(--mono);
   font-size: 0.9em;
   white-space: nowrap;
-}
-
-@media (prefers-color-scheme: dark) {
-  .keybinding {
-    background: #1d2733;
-    color: #6cb6ff;
-  }
 }
 
 .dynamic-keybinding.keybinding[title] {

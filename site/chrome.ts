@@ -1,18 +1,16 @@
-// このサイト独自の部品。画面を囲む枠(上の帯、台座)と、その中に置く印や道具。
-// 訳したページでは、枠に開いた穴の奥に原文のサイトと同じ作りの本文を置く。枠の上にあるものが、このサイトのもの。
+// このサイト独自の部品。画面を囲む枠、上の帯の道具、帯から開く窓。
+// 枠の上にあるものが、このサイトのもの。訳したページは、枠に開いた穴の中に浮かせる(site/article.ts)。
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { SKINS } from "./skins.ts"
 
 export const SITE_NAME = "開発者ドキュメント日本語訳"
 
-/** サイトのリポジトリ。台座から案内する。 */
-const REPOSITORY = "https://github.com/kkun84/ja-dev-docs"
+/** サイトのリポジトリ。 */
+export const REPOSITORY = "https://github.com/kkun84/ja-dev-docs"
 
-/** 検索の窓(popover)のID。上の帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
-const SEARCH_POPOVER = "search"
-
-/** 訳についての説明の窓(popover)のID。 */
-const ABOUT_POPOVER = "about"
+/** 帯から開く窓(popover)のID。帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
+const POPOVERS = { search: "search", about: "about", skins: "skins", settings: "settings" } as const
 
 /**
  * 島(ブラウザで動かす部品)を置く場所。ビルドのときに、島をサーバーで描画した結果を差し込む。
@@ -30,11 +28,37 @@ const ICONS = {
   external: ["M8 7h9v9", "M17 7 6.5 17.5"],
   list: ["M8.5 6.5h11", "M8.5 12h11", "M8.5 17.5h11", "M4.5 6.5h.01", "M4.5 12h.01", "M4.5 17.5h.01"],
   chevron: ["m7 10 5 5 5-5"],
-  arrow: ["M5 12h14", "m13 6 6 6-6 6"]
+  back: ["m14 6-6 6 6 6"],
+  arrow: ["M5 12h14", "m13 6 6 6-6 6"],
+  sun: [
+    "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+    "M12 2.5v2",
+    "M12 19.5v2",
+    "M4.6 4.6 6 6",
+    "M18 18l1.4 1.4",
+    "M2.5 12h2",
+    "M19.5 12h2",
+    "M4.6 19.4 6 18",
+    "M18 6l1.4-1.4"
+  ],
+  moon: ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"],
+  still: ["M5 12h14"],
+  wave: ["M3 12c2.2-4.5 4.4-4.5 6.6 0s4.4 4.5 6.6 0 2.9-3 4.8-1.6"],
+  dice: [
+    "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z",
+    "M8.5 8.5h.01",
+    "M15.5 8.5h.01",
+    "M12 12h.01",
+    "M8.5 15.5h.01",
+    "M15.5 15.5h.01"
+  ],
+  sliders: ["M4 7h10", "M18 7h2", "M4 17h2", "M10 17h10", "M16 5v4", "M8 15v4"]
 } as const
 
+type IconName = keyof typeof ICONS
+
 /** 線で描く絵。飾りなので、支援技術には読ませない。 */
-export const icon = <M>(h: Html.H<M>, name: keyof typeof ICONS, className = "icon") =>
+export const icon = <M>(h: Html.H<M>, name: IconName, className = "icon") =>
   h
     .el("svg")
     .attr("class", className)
@@ -49,144 +73,172 @@ export const icon = <M>(h: Html.H<M>, name: keyof typeof ICONS, className = "ico
     .attr("aria-hidden", "true")
     .children(ICONS[name].map((d) => h.el("path").attr("d", d)))
 
-/** サイトの印。朱肉で押した「訳」の判。トップへ戻る。 */
-const Mark = <M>(h: Html.H<M>, withName: boolean) =>
-  h.a
-    .class("mark")
-    .attr("href", "/")
-    .attr("aria-label", withName ? undefined : `${SITE_NAME}のトップへ`)
-    .children(
-      h.span.class("mark-seal").attr("aria-hidden", "true").children("訳"),
-      withName ? h.span.class("mark-name").children(SITE_NAME) : null
-    )
+/** サイトの印。「訳」の判。トップへ戻る。 */
+export const Seal = <M>(h: Html.H<M>, label: string | null = `${SITE_NAME}のトップへ`) =>
+  label === null
+    ? h.span.class("seal").attr("aria-hidden", "true").children("訳")
+    : h.a.class("seal").attr("href", "/").attr("aria-label", label).children("訳")
 
-/** 検索の窓を開くボタン。 */
+/** 探す窓を開くボタン。 */
 const SearchButton = <M>(h: Html.H<M>) =>
   h.button
-    .class("tool tool-search")
-    .attr("type", "button")
-    .attr("popovertarget", SEARCH_POPOVER)
-    .attr("aria-keyshortcuts", "/ Control+K Meta+K")
-    .children(icon(h, "search"), h.span.class("tool-label").children("検索"), h.kbd.attr("aria-hidden", "true").children("/"))
-
-/** 検索の窓。開くと入力欄にフォーカスが移る。 */
-const SearchPopover = <M>(h: Html.H<M>) =>
-  h.div
-    .class("pop pop-search")
-    .attr("id", SEARCH_POPOVER)
-    .attr("popover", "")
-    .attr("aria-label", "原文のURLから開く、または訳したページを探す")
-    .children(islandSlot(h, "search", { autofocus: true }))
-
-/** 上の帯から行ける、このサイトの場所。 */
-const SiteLinks = <M>(h: Html.H<M>, current: "home" | "list" | "other") =>
-  h.a
     .class("tool")
-    .attr("href", "/list/")
-    .attr("aria-current", current === "list" ? "page" : undefined)
-    .children(icon(h, "list"), h.span.class("tool-label").children("訳したページ"))
+    .attr("type", "button")
+    .attr("popovertarget", POPOVERS.search)
+    .attr("aria-label", "訳したページを探す")
+    .attr("aria-keyshortcuts", "/ Control+K Meta+K")
+    .children(icon(h, "search"), h.kbd.class("wide-only").attr("aria-hidden", "true").children("/"))
 
-/**
- * このサイト独自のページ(トップ、一覧、翻訳のリクエスト)の上の帯。
- * トップは入力欄が画面の主役なので、検索のボタンを置かない。
- */
-export const SiteBar = <M>(h: Html.H<M>, current: "home" | "list" | "other") => [
-  h.header.class("bar bar-own").children(
-    Mark(h, true),
-    h.nav
-      .class("bar-tools")
-      .attr("aria-label", "サイト")
-      .children(SiteLinks(h, current), current === "home" ? null : SearchButton(h))
-  ),
-  current === "home" ? null : SearchPopover(h)
+/** 2つの絵のどちらかを選ぶ切り替え。`pref`は、site/head.tsが<html>に書く設定の名前。 */
+const Switch = <M>(h: Html.H<M>, pref: "motion" | "theme", label: string, off: IconName, on: IconName) =>
+  h.button
+    .class("switch")
+    .attr("type", "button")
+    .attr("role", "switch")
+    .attr("aria-checked", "false")
+    .attr("aria-label", label)
+    .attr("title", label)
+    .attr("data-pref", pref)
+    .children(h.span.class("switch-side").children(icon(h, off)), h.span.class("switch-side").children(icon(h, on)))
+
+const MotionSwitch = <M>(h: Html.H<M>) => Switch(h, "motion", "動き", "still", "wave")
+const ThemeSwitch = <M>(h: Html.H<M>) => Switch(h, "theme", "ダークモード", "sun", "moon")
+
+/** 見た目の色見本を並べる。最後にランダム。押すと、site/client.tsが見た目を変える。 */
+const SkinGrid = <M>(h: Html.H<M>) =>
+  h.ul.class("skin-grid").children(
+    SKINS.map((skin) =>
+      h.li.children(
+        h.button
+          .class("skin")
+          .attr("type", "button")
+          .attr("data-skin-choice", skin.id)
+          .attr("aria-pressed", "false")
+          .children(h.span.class("skin-preview").attr("data-preview", skin.id), skin.label)
+      )
+    ),
+    h.li.children(
+      h.button
+        .class("skin skin-random")
+        .attr("type", "button")
+        .attr("data-skin-choice", "random")
+        .children(h.span.class("skin-preview").children(icon(h, "dice")), "ランダム")
+    )
+  )
+
+const skinsHeading = <M>(h: Html.H<M>) => h.h2.children("見た目", h.small.children("この端末に保存します"))
+
+/** 見た目を選ぶボタン。今の見た目の色見本と名前を出す。名前はsite/client.tsが書く。 */
+const SkinButton = <M>(h: Html.H<M>) =>
+  h.button
+    .class("tool wide-only")
+    .attr("type", "button")
+    .attr("popovertarget", POPOVERS.skins)
+    .children(
+      h.span.class("swatch").attr("aria-hidden", "true"),
+      h.span.class("visually-hidden").children("見た目: "),
+      h.span.class("skin-name").children(SKINS[0]?.label ?? "")
+    )
+
+/** 帯の右の道具。狭い画面では、見た目と配色と動きを設定の窓へ移す。 */
+const Tools = <M>(h: Html.H<M>, options: { readonly search: boolean; readonly list: string }) =>
+  h.nav
+    .class("bar-tools")
+    .attr("aria-label", "サイト")
+    .children(
+      options.search ? SearchButton(h) : null,
+      h.a
+        .class("tool tool-list")
+        .attr("href", options.list)
+        .attr("aria-label", "訳したページの一覧")
+        .children(icon(h, "list"), h.span.class("tool-text wide-only").children("一覧")),
+      SkinButton(h),
+      h.span.class("wide-only").children(MotionSwitch(h)),
+      h.span.class("wide-only").children(ThemeSwitch(h)),
+      h.button
+        .class("tool narrow-only")
+        .attr("type", "button")
+        .attr("popovertarget", POPOVERS.settings)
+        .attr("aria-label", "見た目と配色と動き")
+        .children(icon(h, "sliders"))
+    )
+
+/** 帯から開く窓。 */
+const Pop = <M, C extends View.Children<M, never>>(h: Html.H<M>, id: string, label: string, className: string, children: C) =>
+  h.div.class(`pop ${className}`).attr("id", id).attr("popover", "").attr("role", "dialog").attr("aria-label", label).children(children)
+
+/** どの画面にもある窓。見た目と、狭い画面の設定。探す窓は、トップには無い(入力欄が画面にある)。 */
+const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
+  search
+    ? Pop(h, POPOVERS.search, "原文のURLから開く、または訳したページを探す", "pop-search", [islandSlot(h, "search", { autofocus: true })])
+    : null,
+  Pop(h, POPOVERS.skins, "見た目", "skins", [skinsHeading(h), SkinGrid(h)]),
+  Pop(h, POPOVERS.settings, "見た目と配色と動き", "skins", [
+    skinsHeading(h),
+    SkinGrid(h),
+    h.div
+      .class("settings-rows")
+      .children(
+        h.div.class("settings-row").children(h.span.children("ダークモード"), ThemeSwitch(h)),
+        h.div.class("settings-row").children(h.span.children("動き"), MotionSwitch(h))
+      )
+  ])
 ]
 
-/** 訳したページの上の帯に出す、原文と訳の情報。 */
-export interface BarSource {
+/** 画面に固定する地と、帯の下に入った中身を隠す面。 */
+const Ground = <M>(h: Html.H<M>) => [h.div.class("backdrop").attr("aria-hidden", "true"), h.div.class("frame").attr("aria-hidden", "true")]
+
+/** このサイトの画面(トップ、一覧、翻訳のリクエスト、開けないURL)の枠と帯。トップには探すボタンを置かない。 */
+export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
+  ...Ground(h),
+  h.header
+    .class("bar")
+    .children(
+      Seal(h, page === "home" ? null : `${SITE_NAME}のトップへ`),
+      h.a.class("bar-name").attr("href", "/").children(SITE_NAME),
+      h.span.class("bar-gap"),
+      Tools(h, { search: page !== "home", list: "/list/" })
+    ),
+  ...CommonPops(h, page !== "home")
+]
+
+/** 訳したページの帯に出す、原文の情報。 */
+interface Source {
   /** 原文のURL。 */
   readonly url: string
-  /** 原文のサイトの名前。 */
-  readonly label: string
-  /** 訳したモデル。既定の訳を先頭にする。 */
-  readonly models: ReadonlyArray<{ readonly model: string; readonly label: string }>
+  /** 訳したページの一覧(そのサイトのもの)。 */
+  readonly list: string
 }
 
 /**
- * 訳したページの上の帯。枠の上の辺を少し太くして、非公式の機械翻訳であることと、原文への道を置く。
- * `about`は、訳についての説明の窓の中身。
+ * 訳したページの枠と帯。帯には「非公式の機械翻訳 | 原文の場所」の一文と、原文への道を置く。
+ * 一文を押すと、この訳についての窓(`about`)が開く。
  */
-export const ArticleBar = <M, C extends View.Children<M, never>>(h: Html.H<M>, source: BarSource, about: C) => {
-  const address = source.url.replace(/^https:\/\//, "")
+export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>, source: Source, about: C) => {
+  const { host, pathname } = new URL(source.url)
   return [
-    h.header.class("bar bar-article").children(
-      Mark(h, false),
+    ...Ground(h),
+    h.div.class("rim").attr("aria-hidden", "true"),
+    h.header.class("bar").children(
+      Seal(h),
       h.button
-        .class("notice")
+        .class("label")
         .attr("type", "button")
-        .attr("popovertarget", ABOUT_POPOVER)
+        .attr("popovertarget", POPOVERS.about)
         .children(
-          h.span.class("notice-lamp").attr("aria-hidden", "true"),
-          h.span.class("notice-text").children("非公式の機械翻訳"),
-          source.models.map(({ model, label }, index) =>
-            h.span
-              .class("notice-model")
-              .attr("data-model", model)
-              .attr("hidden", index > 0 ? "" : undefined)
-              .children(label)
-          ),
-          icon(h, "chevron")
+          h.span.class("label-notice").children(h.span.class("lamp").attr("aria-hidden", "true"), "非公式の機械翻訳"),
+          h.span.class("label-rule").attr("aria-hidden", "true"),
+          h.span.class("label-address").children(h.b.children(host), pathname)
         ),
       h.a
-        .class("source")
+        .class("tool source")
         .attr("href", source.url)
-        .children(h.span.class("source-label").children("原文"), h.span.class("source-address").children(address), icon(h, "external")),
-      h.nav.class("bar-tools").attr("aria-label", "サイト").children(SiteLinks(h, "other"), SearchButton(h)),
-      h.div.class("bar-progress").attr("aria-hidden", "true")
+        .attr("aria-label", "原文(英語)を開く")
+        .children(h.span.class("tool-text").children("原文"), icon(h, "external")),
+      h.span.class("bar-gap"),
+      Tools(h, { search: true, list: source.list })
     ),
-    h.div.class("pop pop-about").attr("id", ABOUT_POPOVER).attr("popover", "").attr("aria-label", "この訳について").children(about),
-    SearchPopover(h)
+    Pop(h, POPOVERS.about, "この訳について", "pop-about", about),
+    ...CommonPops(h, true)
   ]
 }
-
-/**
- * 穴の角1つ。円弧ではなく、直線から曲率が連続して変わる曲線(スクワークル)で、枠の面を角の形に埋める。
- * `border-radius`では描けない形なので、角ごとに置いた要素をSVGのマスクで切り抜く。
- */
-const Corner = <M>(h: Html.H<M>, at: "tl" | "tr" | "bl" | "br") => h.span.class(`corner corner-${at}`)
-
-/** 枠に開いた穴。画面に固定し、枠の面と穴の縁を本文の上に描く。持つのは四隅の角だけ。 */
-export const Hole = <M>(h: Html.H<M>) =>
-  h.div.class("hole").attr("aria-hidden", "true").children(Corner(h, "tl"), Corner(h, "tr"), Corner(h, "bl"), Corner(h, "br"))
-
-/** 穴の下の縁。ページの最後で、台座の上の辺と穴の下の角になる。穴の奥(`.well`)の最後に置く。 */
-export const HoleFoot = <M>(h: Html.H<M>) => h.div.class("hole-foot").attr("aria-hidden", "true").children(Corner(h, "bl"), Corner(h, "br"))
-
-/**
- * 台座。ページの最後で枠の下の辺が広がり、このサイトとして伝えることを載せる。
- * `children`は、ページごとに足す内容(訳したページの帰属表示)。
- */
-export const Plinth = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
-  h.footer
-    .class("plinth")
-    .attr("data-pagefind-ignore", "all")
-    .children(
-      h.div
-        .class("plinth-inner")
-        .children(
-          children,
-          h.div
-            .class("plinth-site")
-            .children(
-              h.p.children(
-                h.span.class("mark-seal mark-seal-small").attr("aria-hidden", "true").children("訳"),
-                `${SITE_NAME}は、開発者向けの公式ドキュメントを機械翻訳で読むための、非公式のサイトです。原文のサイトの運営者とは関係ありません。誤りがありうるので、正確な内容は原文を確認してください。`
-              ),
-              h.ul.children(
-                h.li.children(h.a.attr("href", "/").children("トップ")),
-                h.li.children(h.a.attr("href", "/list/").children("訳したページ")),
-                h.li.children(h.a.attr("href", "/#shortcuts").children("すばやく開く")),
-                h.li.children(h.a.attr("href", REPOSITORY).children("GitHub"))
-              )
-            )
-        )
-    )

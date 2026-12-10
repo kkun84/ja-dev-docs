@@ -31,6 +31,7 @@ Workerは小さく保ちます。訳文やMarkdownの解析(`src/core`の`page.t
 - 原文の写しは`test/fixtures`にあります。整形もlintもしません。
 - `src/services`のテストは`src/layers/test`の層を使います。順番待ちの列は、本番と同じSQLを、マイグレーションを当てたメモリ上のSQLiteに実行します。
 - 待ち時間のある手順は、`src/layers/test/time.ts`の`passTime`でテストの時計を進めて動かします。
+- 本番のコードの法則は、TanStack Oraclesのオラクル(`*.oracle.test.ts`)で、独立した小さなモデルと突き合わせます。法則(`law`)は人が決めるもので、足したり変えたりするときは提案して承認を得ます。オラクルを弱めてはいけません(履歴や`runs`を減らす、期待を緩める、`skip`する)。`pnpm test:oracles`がgap checkを動かし、どのオラクルにも気づかれない変異が残れば失敗します。オラクルが`owns`に書いたファイルを変えたら実行します。新しいオラクルの`owns`は`scripts/oracle-gaps.sh`にも足します。
 - E2Eテストは`e2e/`にあり、Playwrightで動かします。ビルドしたサイトとWorkerを`scripts/local-worker.ts`が手元のworkerdで動かし、Workerが外へ出すfetchにはテストが答えます。Workerかサイトを変えたら、`pnpm build`と`pnpm build:worker`の後に`pnpm test:e2e`を実行します。CIでは別のジョブで動きます。
 
 ## 守ること

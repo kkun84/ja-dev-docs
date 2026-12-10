@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { passTime } from "../test/time.ts"
-import { BotCheckNotConfigured, ModelRequestFailed, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
+import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
 import { BotCheck, SourceRepository, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
@@ -211,6 +212,44 @@ describe("workflowDispatcherLayer", () => {
     Effect.gen(function* () {
       yield* dispatch(fakeFetch(text("forbidden", 403)).fetch, "token")
       yield* dispatch(fakeFetch().fetch, "token")
+    })
+  )
+})
+
+describe("d1RestClient", () => {
+  const DATABASES = json({ success: true, errors: [], result: [{ uuid: "db-1", name: "ja-dev-docs" }] })
+  const options = (fetch: Fetch) => ({ fetch, accountId: "acct", apiToken: "token", database: "ja-dev-docs" })
+
+  it.effect("名前からIDを1回だけ引き、値を埋め込んだSQLを送って、行を返す", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(DATABASES, json({ success: true, errors: [], result: [{ results: [{ page: "a" }] }] }))
+      const client = yield* d1RestClient(options(fetch))
+
+      expect(yield* client.query("SELECT * FROM q WHERE page = ?1 AND n > ?2", ["it's", 3])).toStrictEqual([{ page: "a" }])
+      expect(yield* client.query("SELECT 1", [])).toStrictEqual([{ page: "a" }])
+      expect(sent.map((request) => request.url)).toStrictEqual([
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database?name=ja-dev-docs",
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-1/query",
+        "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-1/query"
+      ])
+      expect(sent[1]?.init?.body).toBe(JSON.stringify({ sql: "SELECT * FROM q WHERE page = 'it''s' AND n > 3" }))
+      expect(headerOf(sent[1], "authorization")).toBe("Bearer token")
+    })
+  )
+
+  it.effect("データベースが無いとき、APIが失敗を返したとき、形の違う応答のときは、QueueUnavailable", () =>
+    Effect.gen(function* () {
+      const missing = yield* d1RestClient(options(fakeFetch(json({ success: true, errors: [], result: [] })).fetch))
+      const refused = yield* d1RestClient(
+        options(fakeFetch(DATABASES, json({ success: false, errors: [{ code: 7500, message: "no such table: q" }] })).fetch)
+      )
+      const garbled = yield* d1RestClient(options(fakeFetch(DATABASES, text("<html>")).fetch))
+      const offline = yield* d1RestClient(options(fakeFetch().fetch))
+
+      expect(yield* Effect.flip(missing.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
+      expect((yield* Effect.flip(refused.query("SELECT 1", []))).detail).toContain("no such table: q")
+      expect(yield* Effect.flip(garbled.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
+      expect(yield* Effect.flip(offline.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
     })
   )
 })

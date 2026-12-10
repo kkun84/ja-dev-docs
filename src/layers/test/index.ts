@@ -108,6 +108,15 @@ const sourceLayer = (options: TestOptions, record: Ref.Ref<TestRecord>) =>
           ? Effect.fail(new SourceUnavailable({ url: `${repo}/${revision}/${file}`, detail: "test" }))
           : Effect.succeed(Option.fromUndefinedOr(options.files?.[key]))
       return Ref.update(record, (current) => ({ ...current, reads: [...current.reads, `${key}@${revision}`] })).pipe(Effect.andThen(result))
+    },
+    // `files`のキーのうち、ディレクトリの直下にあるファイルの名前。
+    list: (repo, _revision, directory) => {
+      const prefix = `${repo}:${directory}/`
+      return Effect.succeed(
+        Object.keys(options.files ?? {})
+          .filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/"))
+          .map((key) => key.slice(prefix.length))
+      )
     }
   })
 

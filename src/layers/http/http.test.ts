@@ -62,6 +62,30 @@ describe("sourceRepositoryLayer", () => {
     })
   )
 
+  it.effect("ディレクトリの直下のファイルの名前を、contents APIから取得する", () =>
+    Effect.gen(function* () {
+      const entries = [
+        { name: "v1_147.md", type: "file" },
+        { name: "images", type: "dir" }
+      ]
+      const { fetch, sent } = fakeFetch(json(entries))
+      const repository = yield* repositoryOf({ fetch })
+
+      expect(yield* repository.list("microsoft/vscode-docs", "main", "release-notes")).toStrictEqual(["v1_147.md"])
+      expect(sent[0]?.url).toBe("https://api.github.com/repos/microsoft/vscode-docs/contents/release-notes?ref=main")
+    })
+  )
+
+  it.effect("ディレクトリを取得できないときと、応答が決まった形でないときは、SourceUnavailableにする", () =>
+    Effect.gen(function* () {
+      const failing = yield* repositoryOf({ fetch: fakeFetch(json({ message: "Not Found" }, 404)).fetch })
+      const malformed = yield* repositoryOf({ fetch: fakeFetch(json({ name: "v1_147.md" })).fetch })
+
+      expect(yield* Effect.flip(failing.list("microsoft/vscode-docs", "main", "release-notes"))).toMatchObject({ detail: "HTTP 404" })
+      expect(yield* Effect.flip(malformed.list("microsoft/vscode-docs", "main", "release-notes"))).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+
   it.effect("ブランチの最新のコミットを、トークンを付けて取得する", () =>
     Effect.gen(function* () {
       const { fetch, sent } = fakeFetch(json({ sha: "abc123", commit: {} }))

@@ -21,6 +21,8 @@ export class SourceRepository extends Context.Service<
     readonly latestCommit: (repo: string, branch: string) => Effect.Effect<Option.Option<string>>
     /** ファイルの中身。ファイルが無ければ`None`。`revision`はブランチ名かコミット。 */
     readonly read: (repo: string, revision: string, file: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
+    /** ディレクトリの直下にあるファイルの名前。`revision`はブランチ名かコミット。 */
+    readonly list: (repo: string, revision: string, directory: string) => Effect.Effect<ReadonlyArray<string>, SourceUnavailable>
   }
 >()("ja-dev-docs/SourceRepository") {}
 

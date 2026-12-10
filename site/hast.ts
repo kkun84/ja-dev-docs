@@ -241,7 +241,7 @@ const stringOf = (properties: Properties, name: string): string => attributeValu
 
 const classesOf = (properties: Properties): ReadonlyArray<string> => (attributeValue(properties.className) ?? "").split(/\s+/)
 
-export interface HastViewOptions {
+interface HastViewOptions {
   /** 見出しの`id`を`data-id`にする。1ページに入れる、既定以外の訳に使う。IDが重複しないように。 */
   readonly stashIds: boolean
   /** 原文のサイトの種類。部品の見た目を原文のサイトに合わせる。 */

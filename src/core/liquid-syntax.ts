@@ -6,13 +6,13 @@
  */
 
 /** 文字。 */
-export interface TextNode {
+interface TextNode {
   readonly kind: "text"
   readonly text: string
 }
 
 /** `{% raw %}`の中身。展開しない。 */
-export interface RawNode {
+interface RawNode {
   readonly kind: "raw"
   readonly text: string
 }
@@ -35,7 +35,7 @@ export interface OutputNode {
 }
 
 /** 囲みのタグの枝。先頭の枝は開始タグ、続く枝は`elsif`、`else`、`when`など。 */
-export interface Branch {
+interface Branch {
   readonly name: string
   readonly args: string
   readonly children: ReadonlyArray<LiquidNode>

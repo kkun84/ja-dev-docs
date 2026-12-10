@@ -10,12 +10,12 @@ import { elements, toHast } from "./hast.ts"
 import { highlight } from "./highlight.ts"
 import { octicons, type Icon } from "./octicons.ts"
 
-export type { Flavor, Picker } from "./enhance.ts"
+export type { Flavor } from "./enhance.ts"
 export type { Icon } from "./octicons.ts"
 export { textOf } from "./hast.ts"
 
 /** 目次の1項目。 */
-export interface TocEntry {
+interface TocEntry {
   readonly id: string
   readonly text: string
 }

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process"
 import { Effect } from "effect"
 
 /** 外部のコマンドの失敗。 */
-export interface CommandFailure {
+interface CommandFailure {
   readonly command: string
   readonly detail: string
 }

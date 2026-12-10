@@ -48,7 +48,7 @@ const RESPONSE_SCHEMA = {
 } as const
 
 /** Geminiへ送るHTTPの要求。APIキーは含まない。 */
-export interface GeminiRequest {
+interface GeminiRequest {
   readonly url: string
   readonly body: string
 }
@@ -125,7 +125,7 @@ export const parseGeminiResponse = (body: string): ModelOutput => {
 }
 
 /** Geminiが要求を拒んだときに、次にどうするか。 */
-export type GeminiFailure =
+type GeminiFailure =
   /** その日の無料枠を使い切った。日付が変わるまで呼ばない。 */
   | { readonly kind: "quota" }
   /** 少し待てば通る見込みがある。`delaySeconds`はGeminiが指定した待ち時間。 */

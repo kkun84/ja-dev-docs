@@ -3,7 +3,7 @@ import { PublishFailed } from "../../services/errors.ts"
 import { Publisher } from "../../services/ports.ts"
 import { runCommand } from "./process.ts"
 
-export interface PublisherOptions {
+interface PublisherOptions {
   /** コミットするディレクトリ。 */
   readonly directory: string
   /** pushする先のブランチ。 */

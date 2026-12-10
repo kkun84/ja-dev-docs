@@ -5,7 +5,7 @@ import { createRequire } from "node:module"
 import { Schema } from "effect"
 
 /** アイコンの図形の1つ。 */
-export interface IconPath {
+interface IconPath {
   readonly d: string
   readonly fillRule: string | undefined
   readonly clipRule: string | undefined

@@ -5,7 +5,7 @@ import { BotCheck, PublishedPages, RateLimiter, RequestQueue, WorkflowDispatcher
 import { sourceExists } from "./source-file.ts"
 
 /** 翻訳リクエストの入力。読者のブラウザから来るので、どれも信用しない。 */
-export interface TranslationRequest {
+interface TranslationRequest {
   /** 原文のURLか、このサイトでのページの場所。 */
   readonly page: string
   /** bot判定のトークン。 */
@@ -76,7 +76,7 @@ export const requestStatus = Effect.fn("requestStatus")(function* (page: string)
 })
 
 /** 訳が無いページのURLへの答え。 */
-export type PageReply =
+type PageReply =
   /** 対象外のURL。 */
   | { readonly kind: "not-found" }
   /** 正規の形(`https://`なし)以外で来た。正規の形へ移す。訳があれば静的ファイルが返る。 */

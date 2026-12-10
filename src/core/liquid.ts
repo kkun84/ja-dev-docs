@@ -50,7 +50,7 @@ export interface LiquidNeeds {
 }
 
 /** 展開の結果。 */
-export interface Expanded {
+interface Expanded {
   readonly text: string
   readonly needs: LiquidNeeds
   /** 展開できずに字面のまま残したタグ。タグの名前か、`data reusables.…`、`{{ 式 }}`の形。 */

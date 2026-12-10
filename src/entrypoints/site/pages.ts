@@ -29,7 +29,7 @@ export type SiteNavItem = NavItem
 export type SiteNavTree = NavTree
 
 /** 1ページの、モデルごとの訳の1つのデータ。 */
-export interface VariantData {
+interface VariantData {
   /** ページの場所。 */
   readonly page: string
   readonly title: string
@@ -43,7 +43,7 @@ export interface VariantData {
 }
 
 /** 本文の周りに出す、Markdownで書かれた短い文。 */
-export interface Snippets {
+interface Snippets {
   /** 題名の下の導入文。 */
   readonly lead: RenderedMarkdown | undefined
   /** GitHub Docsの「Who can use this feature?」の、使える人と製品。 */
@@ -54,16 +54,16 @@ export interface Snippets {
 }
 
 /** 1ページの、モデルごとの訳の1つ。 */
-export interface Variant {
+interface Variant {
   readonly data: VariantData
   readonly rendered: RenderedMarkdown
   readonly snippets: Snippets
 }
 
-export type SitePage = Page<Variant>
+type SitePage = Page<Variant>
 
 /** サイトに載せるもの。 */
-export interface Site {
+interface Site {
   readonly pages: ReadonlyArray<SitePage>
   /** 原文のサイトのナビゲーション。訳があるページは訳の題名にしてある。 */
   readonly navs: ReadonlyArray<NavTree>
@@ -146,7 +146,7 @@ const navOf = (site: Site, page: string): NavTree =>
 const trailOf = (nav: NavTree, page: string): ReadonlyArray<NavItem> => pathTo(nav.items, page)
 
 /** 帰属表示に出す内容。 */
-export interface Attribution {
+interface Attribution {
   readonly url: string
   readonly license: License
   readonly model: string
@@ -174,9 +174,6 @@ export const usageOf = (origin: string): { readonly site: string; readonly host:
   const site = origin.replace(/\/$/, "")
   return { site, host: new URL(site).host, bookmarklet: bookmarklet(site) }
 }
-
-/** 原文のサイトの種類。画面の作りを原文のサイトに合わせて変える。 */
-export type { Flavor }
 
 /** 1ページの画面に要るもの。 */
 export interface Article {

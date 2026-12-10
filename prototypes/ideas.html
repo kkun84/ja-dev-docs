@@ -371,35 +371,28 @@
       html[data-idea="e"] .app::before,
       html[data-idea="e"] .app::after {
         inset: -30%;
-        filter: blur(70px);
         opacity: light-dark(0.85, 0.6);
+        contain: strict;
       }
       html[data-idea="e"] .app::before {
         background:
-          radial-gradient(28% 32% at 22% 30%, oklch(0.8 0.16 350), transparent 70%),
-          radial-gradient(30% 34% at 76% 26%, oklch(0.8 0.14 235), transparent 70%);
-        animation: drift calc(var(--k)*28s) ease-in-out infinite alternate;
+          radial-gradient(28% 32% at 22% 30%, oklch(0.8 0.16 350), transparent 100%),
+          radial-gradient(30% 34% at 76% 26%, oklch(0.8 0.14 235), transparent 100%);
       }
       html[data-idea="e"] .app::after {
         background:
-          radial-gradient(30% 34% at 60% 74%, oklch(0.84 0.15 150), transparent 70%),
-          radial-gradient(26% 30% at 24% 78%, oklch(0.82 0.15 80), transparent 70%);
-        animation: drift calc(var(--k)*36s) ease-in-out infinite alternate-reverse;
+          radial-gradient(30% 34% at 60% 74%, oklch(0.84 0.15 150), transparent 100%),
+          radial-gradient(26% 30% at 24% 78%, oklch(0.82 0.15 80), transparent 100%);
       }
-      @keyframes drift {
-        from {
-          transform: translate(-6%, -4%) rotate(-8deg);
-        }
-        to {
-          transform: translate(7%, 5%) rotate(10deg) scale(1.15);
-        }
-      }
-      html[data-idea="e"] :is(.ib, .sw, .tile, .card .mini, .tag, .pop, .pal, .side, .lrow, .trow, .filt) {
+      html[data-idea="e"] :is(.pop, .pal, .side) {
         backdrop-filter: var(--blur);
+      }
+      html[data-idea="e"] :is(.ib, .sw, .tile, .card .mini, .tag, .lrow, .trow, .filt) {
+        background-color: light-dark(rgb(255 255 255/0.62), rgb(30 26 48/0.6));
       }
       html[data-idea="a"] .app::before {
         inset: 0;
-        background: radial-gradient(60% 50% at 50% -12%, color-mix(in oklch, var(--accent) 16%, transparent), transparent 70%);
+        background: radial-gradient(60% 50% at 50% -12%, color-mix(in oklch, var(--accent) 16%, transparent), transparent 100%);
       }
       html[data-idea="b"] .app::before {
         inset: 0;
@@ -767,7 +760,6 @@
         z-index: 5;
         display: none;
         view-transition-name: hole;
-        transition: left calc(var(--k)*0.75s) var(--spring);
       }
       [data-view="article"] .hole {
         display: block;
@@ -803,14 +795,12 @@
       }
       .pg {
         transition:
-          opacity calc(var(--k)*0.16s) var(--out),
-          translate calc(var(--k)*0.4s) var(--out),
-          filter calc(var(--k)*0.2s);
+          opacity calc(var(--k)*0.14s) var(--out),
+          translate calc(var(--k)*0.3s) var(--out);
       }
       .pg.leave {
         opacity: 0;
-        translate: 0 8px;
-        filter: blur(3px);
+        translate: 0 6px;
       }
 
       /* 原文風の中身(試作用の仮のもの) */
@@ -979,9 +969,7 @@
         opacity: 0;
         translate: -28px 0;
         pointer-events: none;
-        transition:
-          opacity calc(var(--k)*0.22s),
-          translate calc(var(--k)*0.75s) var(--spring);
+        view-transition-name: side;
       }
       @media (min-width: 721px) {
         html[data-side="open"][data-view="article"] {
@@ -1208,8 +1196,7 @@
       @keyframes rise {
         from {
           opacity: 0;
-          translate: 0 14px;
-          filter: blur(6px);
+          translate: 0 12px;
         }
       }
       .hero {
@@ -1825,19 +1812,16 @@
         0%,
         36% {
           opacity: 0;
-          filter: blur(6px);
           translate: 0 6px;
         }
         46%,
         90% {
           opacity: 1;
-          filter: blur(0);
           translate: 0 0;
         }
         97%,
         100% {
           opacity: 0;
-          filter: blur(6px);
           translate: 0 6px;
         }
       }
@@ -1845,19 +1829,16 @@
         0%,
         36% {
           opacity: 1;
-          filter: blur(0);
           translate: 0 0;
         }
         46%,
         90% {
           opacity: 0;
-          filter: blur(6px);
           translate: 0 -6px;
         }
         97%,
         100% {
           opacity: 1;
-          filter: blur(0);
           translate: 0 0;
         }
       }
@@ -2472,11 +2453,11 @@
 
       /* ===================== 画面の移り変わり ===================== */
       ::view-transition-group(*) {
-        animation-duration: 0.45s;
+        animation-duration: 0.36s;
         animation-timing-function: var(--out);
       }
       html:is([data-vt="open"], [data-vt="close"])::view-transition-group(hole) {
-        animation-duration: 0.58s;
+        animation-duration: 0.42s;
         animation-timing-function: cubic-bezier(0.2, 0.9, 0.1, 1);
         overflow: clip;
         border-radius: var(--hr);
@@ -2489,22 +2470,22 @@
         object-position: 50% 0;
       }
       html[data-vt="open"]::view-transition-old(hole) {
-        animation: vt-out 0.2s var(--out) both;
+        animation: vt-out 0.14s var(--out) both;
       }
       html[data-vt="open"]::view-transition-new(hole) {
-        animation: vt-in 0.34s 0.06s var(--out) both;
+        animation: vt-in 0.22s 0.04s var(--out) both;
       }
       html[data-vt="close"]::view-transition-old(hole) {
-        animation: vt-out 0.3s 0.14s var(--out) both;
+        animation: vt-out 0.2s 0.1s var(--out) both;
       }
       html[data-vt="close"]::view-transition-new(hole) {
-        animation: vt-in 0.2s var(--out) both;
+        animation: vt-in 0.16s var(--out) both;
       }
       html[data-vt="close"]::view-transition-old(hole):only-child {
         animation: hole-out 0.34s var(--out) both;
       }
       html[data-vt="open"]::view-transition-old(root) {
-        animation: recede 0.44s var(--out) both;
+        animation: recede 0.32s var(--out) both;
         z-index: 2;
       }
       html[data-vt="open"]::view-transition-new(root) {
@@ -2515,28 +2496,67 @@
         animation: none;
       }
       html[data-vt="close"]::view-transition-new(root) {
-        animation: emerge 0.5s 0.06s var(--out) both;
+        animation: emerge 0.36s 0.04s var(--out) both;
       }
       html[data-vt="push"]::view-transition-old(root) {
-        animation: push-out 0.28s var(--out) both;
+        animation: push-out 0.2s var(--out) both;
       }
       html[data-vt="push"]::view-transition-new(root) {
-        animation: push-in 0.45s 0.05s var(--out) both;
+        animation: push-in 0.32s 0.03s var(--out) both;
       }
       html[data-vt="pop"]::view-transition-old(root) {
-        animation: pop-out 0.28s var(--out) both;
+        animation: pop-out 0.2s var(--out) both;
       }
       html[data-vt="pop"]::view-transition-new(root) {
-        animation: pop-in 0.45s 0.05s var(--out) both;
+        animation: pop-in 0.32s 0.03s var(--out) both;
       }
       html[data-vt="reveal"]::view-transition-old(root) {
         animation: none;
       }
       html[data-vt="reveal"]::view-transition-new(root) {
-        animation: reveal 0.65s var(--io) both;
+        animation: reveal 0.5s var(--io) both;
       }
       html[data-vt="reveal"] :is(.bar, .hole) {
         view-transition-name: none;
+      }
+      html[data-vt="side"]::view-transition-old(root),
+      html[data-vt="side"]::view-transition-new(root) {
+        animation: none;
+      }
+      html[data-vt="side"]::view-transition-group(hole) {
+        animation-duration: 0.4s;
+        animation-timing-function: cubic-bezier(0.2, 0.9, 0.1, 1);
+        overflow: clip;
+        border-radius: var(--hr);
+      }
+      html[data-vt="side"]::view-transition-old(hole),
+      html[data-vt="side"]::view-transition-new(hole) {
+        height: 100%;
+        width: auto;
+        object-fit: none;
+        object-position: 0 0;
+        animation: none;
+      }
+      html[data-vt="side"]::view-transition-old(hole) {
+        animation: vt-out 0.12s var(--out) both;
+      }
+      html[data-vt="side"]::view-transition-new(side):only-child {
+        animation: side-in 0.4s cubic-bezier(0.2, 0.9, 0.1, 1) both;
+      }
+      html[data-vt="side"]::view-transition-old(side):only-child {
+        animation: side-out 0.22s var(--out) both;
+      }
+      @keyframes side-in {
+        from {
+          opacity: 0;
+          translate: -24px 0;
+        }
+      }
+      @keyframes side-out {
+        to {
+          opacity: 0;
+          translate: -24px 0;
+        }
       }
       @keyframes vt-in {
         from {
@@ -2551,15 +2571,13 @@
       @keyframes recede {
         to {
           opacity: 0;
-          scale: 0.965;
-          filter: blur(8px);
+          scale: 0.97;
         }
       }
       @keyframes emerge {
         from {
           opacity: 0;
-          scale: 1.025;
-          filter: blur(8px);
+          scale: 1.02;
         }
       }
       @keyframes hole-out {
@@ -3644,9 +3662,14 @@
       $("#find").onclick = openPal
       $("#sideb").onclick = () => {
         closePops()
-        D.side = D.side === "open" ? "" : "open"
-        if (D.side === "open") renderSide()
-        sync()
+        const next = D.side === "open" ? "" : "open"
+        if (next) renderSide()
+        const go = () => {
+          D.side = next
+          sync()
+        }
+        if (D.view === "article" && matchMedia("(min-width:721px)").matches) vt("side", go)
+        else go()
       }
       $("#scrim").onclick = () => closeAll()
       $("#well").addEventListener(

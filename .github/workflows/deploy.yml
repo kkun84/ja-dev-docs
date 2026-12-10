@@ -15,11 +15,13 @@ on:
         content/**,
         migrations/**,
         astro.config.ts,
-        wrangler.jsonc,
+        cloudflare.config.ts,
+        budgets.json,
         package.json,
         pnpm-lock.yaml,
         pnpm-workspace.yaml,
-        scripts/deploy.sh
+        scripts/deploy.sh,
+        scripts/build-worker.ts
       ]
 
 permissions:

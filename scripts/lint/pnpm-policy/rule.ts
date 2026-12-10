@@ -14,7 +14,7 @@ const MINIMUM_RELEASE_AGE = 10_080
  * 版を固定した`名前@版`だけを認める。期限を過ぎたら検査が落ちるので、そのときに例外を消す。
  * 足すときはREADME.mdに理由を書く。
  */
-export const RELEASE_AGE_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
+const RELEASE_AGE_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
   ["cf@1.0.0", "2026-12-17"],
   ["@cloudflare/config@1.0.0", "2026-12-17"],
   ["@cloudflare/build-output-utils@1.0.0", "2026-12-17"],

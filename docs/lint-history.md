@@ -30,6 +30,14 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ## fallow（[.fallowrc.json](../.fallowrc.json)）
 
+### `entry`: Workerの入口と`cloudflare.config.ts`
+
+以前はfallowのwranglerの対応が`wrangler.jsonc`の`main`からWorkerの入口を見つけていました。CloudflareのCLIを`cf`に替えたので、Workerの入口(`src/entrypoints/worker/index.ts`)と、`cf`が読む`cloudflare.config.ts`を、手で入口に加えました。
+
+### `boundaries`: `layers-http`から`layers-d1`へ
+
+翻訳のジョブは、D1の列をCloudflareのREST APIで読み書きします(`src/layers/http/d1-rest.ts`)。REST APIの呼び出しはfetchの実装なので`layers-http`に置き、`layers-d1`の`D1Client`の形と、値をSQLのリテラルにする関数を使います。`layers-cloudflare`と`layers-node`が`layers-d1`を使えるのと同じ理由で、`layers-http`にも許しました。
+
 ### `ignoreDependencies`
 
 `@effect/language-service`と`@effect/tsgo`を入れています。前者はtsconfigのプラグイン、後者は`scripts/typecheck.ts`が実行ファイルとして呼ぶので、importの解析では使用を検出できません。

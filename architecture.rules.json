@@ -189,7 +189,7 @@
         "node:worker_threads",
         "node:zlib",
         "undici",
-        "wrangler",
+        "miniflare",
         "astro",
         "astro:content",
         "@astrojs/*",
@@ -289,7 +289,7 @@
         "node:worker_threads",
         "node:zlib",
         "undici",
-        "wrangler"
+        "miniflare"
       ],
       "message": "this code runs in the Cloudflare Worker too: do not import Node.js built-in modules. Node-only code belongs in src/layers/node.",
       "severity": "error"
@@ -306,7 +306,7 @@
         "astro:content",
         "cloudflare:workers",
         "undici",
-        "wrangler",
+        "miniflare",
         "vitest",
         "typescript",
         "fallow",

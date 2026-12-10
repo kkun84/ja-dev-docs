@@ -12,7 +12,7 @@ const SKIP_DIRS: ReadonlySet<string> = new Set([
   ".fallow",
   ".rumdl_cache",
   ".astro",
-  ".wrangler",
+  ".cloudflare",
   "content"
 ])
 

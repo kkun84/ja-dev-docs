@@ -5,6 +5,8 @@
     "src/entrypoints/node/translate.ts",
     "src/entrypoints/node/job.ts",
     "src/entrypoints/node/published.ts",
+    "src/entrypoints/worker/index.ts",
+    "cloudflare.config.ts",
     "astro.config.ts",
     "site/content.config.ts",
     "site/content/**/*.mdx",
@@ -12,7 +14,7 @@
   ],
   // リポジトリの道具。ビルドやlintのスクリプトと、テスト。
   "supportEntry": ["scripts/*.ts", "scripts/lint/*/cli.ts", "vitest.config.ts", "src/**/*.test.ts", "scripts/**/*.test.ts"],
-  "ignorePatterns": [".astro/**", ".wrangler/**"],
+  "ignorePatterns": [".astro/**", ".cloudflare/**"],
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   "ignoreDependencies": ["@effect/language-service", "@effect/tsgo"],
@@ -47,7 +49,7 @@
       { "from": "core", "allow": ["core"] },
       { "from": "services", "allow": ["core", "services"] },
       { "from": "layers-d1", "allow": ["services", "core", "layers-d1"] },
-      { "from": "layers-http", "allow": ["services", "core", "layers-http"] },
+      { "from": "layers-http", "allow": ["services", "core", "layers-d1", "layers-http"] },
       { "from": "layers-shared", "allow": ["services", "core", "layers-shared"] },
       { "from": "layers-cloudflare", "allow": ["services", "core", "layers-d1", "layers-cloudflare"] },
       { "from": "layers-node", "allow": ["services", "core", "layers-d1", "layers-node"] },

@@ -36,7 +36,7 @@ pnpm install
 pnpm check          # lint、型検査、テストとカバレッジ、サイトのビルド、Workerの大きさの上限
 pnpm test           # テストだけ
 pnpm build          # サイトのビルド
-pnpm preview        # ビルドしてローカルのWorkerで動かす(先にpnpm exec wrangler d1 migrations apply ja-dev-docs --local)
+pnpm preview        # ビルドしてローカルのworkerd(Miniflare)で動かす。D1にはマイグレーションを当てる
 GEMINI_API_KEY=... pnpm translate https://code.visualstudio.com/docs/editing/codebasics
 ```
 

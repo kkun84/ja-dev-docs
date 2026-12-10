@@ -50,6 +50,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # mainへのpushではCIの結果を待たずに動くので、テストが落ちるコードは出さない。
+      - run: pnpm test
       # ビルドには秘密を渡さない。
       - run: pnpm build
       - name: Deploy

@@ -107,6 +107,7 @@ describe("displayPage", () => {
       description: "It's here",
       release: undefined,
       approved: undefined,
+      shortTitle: undefined,
       markdown: "## 節\n\n本文\n",
       headings: ["Section"]
     })
@@ -120,6 +121,7 @@ describe("displayPage", () => {
       description: "説明",
       release: undefined,
       approved: undefined,
+      shortTitle: undefined,
       markdown: "\n## 節\n",
       headings: ["Section"]
     })
@@ -133,6 +135,10 @@ describe("displayPage", () => {
 
     expect(page.release).toStrictEqual({ date: "November 11, 2026", edition: "Stable", version: "1.146.0" })
     expect(page.approved).toBe("11/11/2026")
+  })
+
+  it("GitHub Docsの短い題名を読む", () => {
+    expect(displayPage("---\nshortTitle: 短い題名\n---\n本文\n", []).shortTitle).toBe("短い題名")
   })
 
   it("題名にする見出しから、入れ子や閉じていないHTMLコメントも除く", () => {

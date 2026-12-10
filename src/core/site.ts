@@ -171,6 +171,8 @@ export interface DisplayPage {
   readonly release: Release | undefined
   /** VS Codeの文書の、本文の最後に原文のサイトが出す日付(`DateApproved`)。 */
   readonly approved: string | undefined
+  /** GitHub Docsのパンくずリストの最後に出す、短い題名(`shortTitle`)。 */
+  readonly shortTitle: string | undefined
   /** 描画するMarkdown。フロントマターと、題名にした先頭の見出しは除いてある。 */
   readonly markdown: string
   /** 描画するMarkdownの見出しに対応する、原文の見出し。 */
@@ -256,6 +258,7 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
     description: fields.get("intro") ?? fields.get("MetaDescription"),
     release: releaseOf(fields),
     approved: fields.get("DateApproved"),
+    shortTitle: fields.get("shortTitle"),
     markdown: alertsToCallouts(displayInline(markdown)),
     headings: h1 === null ? originalHeadings : originalHeadings.slice(1),
     ...githubFields(fields)

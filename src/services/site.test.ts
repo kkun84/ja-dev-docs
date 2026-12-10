@@ -36,6 +36,7 @@ describe("loadTranslations", () => {
             description: undefined,
             release: undefined,
             approved: undefined,
+            shortTitle: undefined,
             markdown: "\n## 節\n\n本文\n",
             headings: ["Section"]
           }

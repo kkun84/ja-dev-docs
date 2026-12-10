@@ -4,9 +4,10 @@ import { Schema } from "effect"
 import { HtmlHead } from "effect/ui/html"
 import { Head } from "effect/ui"
 import { Html } from "effect/ui/html"
+import type { RenderedMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
 import { islandSlot, SITE_NAME, SiteFooter, SiteHeader } from "./chrome.ts"
-import { hastView } from "./hast.ts"
+import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
 import { GithubHeader, VscodeHeader } from "./origin-header.ts"
 
@@ -40,8 +41,20 @@ const Variants = <M>(h: Html.H<M>, article: Article) =>
       .attr("data-model", variant.model)
       .attr("data-pagefind-ignore", index > 0 ? "all" : undefined)
       .attr("hidden", index > 0 ? "" : undefined)
-      .children(hastView(h, variant.rendered.tree.children, { stashIds: index > 0 }), Attribution(h, variant))
+      .children(
+        hastView(h, variant.rendered.tree.children, {
+          stashIds: index > 0,
+          flavor: article.flavor,
+          prefix: `v${index}`,
+          icons: variant.rendered.icons
+        }),
+        Attribution(h, variant)
+      )
   )
+
+/** 本文の周りに出す短い文。既定の訳の本文と同じ部品で描く。 */
+const snippetView = <M>(h: Html.H<M>, article: Article, rendered: RenderedMarkdown, prefix: string) =>
+  hastView(h, rendered.tree.children, { stashIds: false, flavor: article.flavor, prefix, icons: rendered.icons })
 
 const ModelSlot = <M>(h: Html.H<M>, article: Article) => (article.variants.length > 1 ? islandSlot(h, "model-switch") : null)
 
@@ -61,33 +74,54 @@ const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string
 const OriginalLink = <M>(h: Html.H<M>, article: Article) =>
   h.p.class("original-link").children(h.a.attr("href", article.url).children("原文(英語)を読む"))
 
-// 原文のサイトと同じく、リリースノートの題名の下に日付とエディション、ダウンロードの一覧を出す。文言とリンクは原文のまま。
-const DOWNLOADS: ReadonlyArray<{ readonly platform: string; readonly links: ReadonlyArray<readonly [string, string]> }> = [
+// 原文のサイトと同じく、リリースノートの題名の下に日付とエディション、ダウンロードの一覧を出す。文言、リンク、aria-labelは原文のまま。
+// `target`がURLなら、版によらないそのURLへのリンク(Linuxで使うArmの説明)。
+interface Download {
+  readonly label: string
+  readonly target: string
+  /** 原文のサイトのaria-labelの、版の後ろ。 */
+  readonly describe: string
+}
+
+const DOWNLOADS: ReadonlyArray<{ readonly platform: string; readonly links: ReadonlyArray<Download> }> = [
   {
     platform: "Windows",
     links: [
-      ["x64", "win32-x64-user"],
-      ["Arm64", "win32-arm64-user"]
+      { label: "x64", target: "win32-x64-user", describe: "for 64-bit Windows" },
+      { label: "Arm64", target: "win32-arm64-user", describe: "for Arm64 Windows" }
     ]
   },
   {
     platform: "macOS",
     links: [
-      ["Universal", "darwin-universal-dmg"],
-      ["Intel", "darwin-x64-dmg"],
-      ["Apple silicon", "darwin-arm64-dmg"]
+      { label: "Universal", target: "darwin-universal-dmg", describe: "Universal for macOS" },
+      { label: "Intel", target: "darwin-x64-dmg", describe: "for macOS on Intel" },
+      { label: "Apple silicon", target: "darwin-arm64-dmg", describe: "for macOS on Apple silicon" }
     ]
   },
   {
     platform: "Linux",
     links: [
-      [".deb", "linux-deb-x64"],
-      [".rpm", "linux-rpm-x64"],
-      [".tar.gz", "linux-x64"],
-      ["Snap", "linux-snap-x64"]
+      { label: ".deb", target: "linux-deb-x64", describe: "for 64-bit Linux as a deb package" },
+      { label: ".rpm", target: "linux-rpm-x64", describe: "for 64-bit Linux as an rpm package" },
+      { label: ".tar.gz", target: "linux-x64", describe: "for 64-bit Linux as a tarball" },
+      {
+        label: "Arm instructions",
+        target: "https://code.visualstudio.com/docs/supporting/faq#_previous-release-versions",
+        describe: "Linux Arm download instructions"
+      },
+      { label: "Snap", target: "linux-snap-x64", describe: "for 64-bit Linux as a Snap package" }
     ]
   }
 ]
+
+const downloadLink = <M>(h: Html.H<M>, version: string, { label, target, describe }: Download) =>
+  target.startsWith("https://")
+    ? h.a.attr("href", target).attr("aria-label", `View ${describe} for VS Code ${version}`).children(label)
+    : h.a
+        .attr("href", `https://update.code.visualstudio.com/${version}/${target}/stable`)
+        .attr("aria-label", `Download VS Code ${version} ${describe}`)
+        .children(label)
 
 const ReleaseInfo = <M>(h: Html.H<M>, article: Article) => {
   const { release } = article
@@ -106,21 +140,15 @@ const ReleaseInfo = <M>(h: Html.H<M>, article: Article) => {
       ? null
       : h.details
           .class("release-downloads")
+          .attr("aria-labelledby", "release-downloads-heading")
           .attr("data-pagefind-ignore", "all")
           .children(
-            h.summary.children(`Downloads for ${version}`),
+            h.summary.children(h.h2.attr("id", "release-downloads-heading").children(`Downloads for ${version}`)),
             h.dl.children(
               DOWNLOADS.map(({ platform, links }) =>
                 h.div
                   .class("release-downloads-platform")
-                  .children(
-                    h.dt.children(platform),
-                    h.dd.children(
-                      links.map(([label, target]) =>
-                        h.a.attr("href", `https://update.code.visualstudio.com/${version}/${target}/stable`).children(label)
-                      )
-                    )
-                  )
+                  .children(h.dt.children(platform), h.dd.children(links.map((link) => downloadLink(h, version, link))))
               )
             )
           )
@@ -172,15 +200,60 @@ const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
         h.li.children(h.a.attr("href", "/list/").children("ホーム")),
         crumbs.map((item) => {
           const href = hrefOf(item)
+          const current = item.page === article.id
+          // 原文のサイトと同じく、今のページは短い題名(shortTitle)で出す。
+          const title = current ? (article.shortTitle ?? item.title) : item.title
           return h.li.children(
-            href === undefined || item.page === article.id
-              ? h.span.attr("aria-current", item.page === article.id ? "page" : undefined).children(item.title)
-              : h.a.attr("href", href).children(item.title)
+            href === undefined || current
+              ? h.span.attr("aria-current", current ? "page" : undefined).children(title)
+              : h.a.attr("href", href).children(title)
           )
         })
       )
     )
 }
+
+// GitHub Docsの「Who can use this feature?」。原文のサイトと同じく、導入文の下に使える人と製品を囲んで出す。
+const PermissionsCallout = <M>(h: Html.H<M>, article: Article) => {
+  const { permissions, product } = article.snippets
+  const icons: RenderedMarkdown["icons"] = article.variants[0]?.rendered.icons ?? new Map()
+  const statement = (className: string, icon: string, rendered: RenderedMarkdown | undefined) =>
+    rendered === undefined
+      ? null
+      : h.div
+          .class(className)
+          .attr("data-testid", className)
+          .children(octiconView(h, icons.get(icon), icon, ""), h.div.children(snippetView(h, article, rendered, className)))
+  return permissions === undefined && product === undefined
+    ? null
+    : h.div
+        .class("permissions-callout")
+        .attr("data-testid", "permissions-callout")
+        .children(
+          h.h2.children("この機能を使用できるユーザー"),
+          statement("permissions-statement", "person", permissions),
+          statement("product-statement", "briefcase", product)
+        )
+}
+
+// GitHub Docsのプラットフォームとツールの切り替え。本文にあるものだけを、原文のサイトと同じく本文の上に並べる。
+const Pickers = <M>(h: Html.H<M>, article: Article) =>
+  (article.variants[0]?.rendered.pickers ?? []).map((picker) =>
+    islandSlot(h, "picker", {
+      scope: picker.scope,
+      choices: picker.choices,
+      defaultValue: picker.scope === "platform" ? article.defaults.platform : article.defaults.tool
+    })
+  )
+
+// GitHub Docsのカテゴリのページの、下のページの一覧。原文のサイトと同じく、本文の後ろに題名のリンクと導入文を並べる。
+const ChildPages = <M>(h: Html.H<M>, article: Article) =>
+  article.snippets.children === undefined
+    ? null
+    : h.div
+        .class("table-of-contents")
+        .attr("data-testid", "table-of-contents")
+        .children(snippetView(h, article, article.snippets.children, "children"))
 
 const githubView = <M>(h: Html.H<M>, article: Article) => {
   const navTitleHref = article.nav.page === undefined ? undefined : `/${article.nav.page}/`
@@ -204,19 +277,24 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
       .attr("id", "main")
       .children(
         h.article.attr("data-pagefind-body", "").children(
-          h.div
-            .class("article-head")
-            .children(
-              h.h1.children(article.title),
-              article.description === undefined ? null : h.p.class("lead").children(article.description),
-              h.div.class("article-tools").attr("data-pagefind-ignore", "all").children(ModelSlot(h, article), OriginalLink(h, article))
-            ),
+          h.div.class("article-head").children(
+            h.h1.children(article.title),
+            article.snippets.lead === undefined
+              ? null
+              : h.div
+                  .class("lead")
+                  .attr("data-testid", "lead")
+                  .children(snippetView(h, article, article.snippets.lead, "lead")),
+            PermissionsCallout(h, article),
+            h.div.class("article-tools").attr("data-pagefind-ignore", "all").children(ModelSlot(h, article), OriginalLink(h, article)),
+            Pickers(h, article)
+          ),
           h.div.class("article-grid").children(
             h.div
               .class("article-toc")
               .attr("data-pagefind-ignore", "all")
               .children(Toc(h, article, "この記事の内容", "toc")),
-            h.div.class("article-body").children(Variants(h, article))
+            h.div.class("article-body").children(Variants(h, article), ChildPages(h, article))
           )
         )
       )

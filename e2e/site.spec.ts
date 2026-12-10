@@ -1,5 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
-import { expect, test } from "./fixtures.ts"
+import { axeViolations, expect, test } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
@@ -39,7 +38,8 @@ test.describe("訳したページの画面", () => {
 
     const crumbs = page.getByRole("navigation", { name: "パンくずリスト" })
     await expect(crumbs.getByRole("link", { name: "ホーム" })).toHaveAttribute("href", "/list/")
-    await expect(crumbs.locator('[aria-current="page"]')).toHaveText("GitHubでのアクセス権限")
+    // 原文のサイトと同じく、今のページは短い題名(shortTitle)で出す。
+    await expect(crumbs.locator('[aria-current="page"]')).toHaveText("アクセス権限")
     await expect(page.locator(".lead")).not.toBeEmpty()
 
     const nav = page.getByRole("navigation", { name: "製品のナビゲーション" })
@@ -116,9 +116,7 @@ test.describe("アクセシビリティ", () => {
     test(`${name}にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
       await page.goto(path)
 
-      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
-
-      expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target.join(" ")) }))).toStrictEqual([])
+      expect(await axeViolations(page)).toStrictEqual([])
     })
   }
 })

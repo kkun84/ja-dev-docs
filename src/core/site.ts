@@ -29,7 +29,7 @@ export const sectionOf = (id: string): string => id.split("/").slice(0, 3).join(
 export interface VariantLike {
   /** ページの場所。 */
   readonly page: string
-  readonly record: Pick<TranslationRecord, "model" | "untranslated">
+  readonly record: Pick<TranslationRecord, "model" | "untranslated" | "flagged">
 }
 
 /** 1ページと、その訳。 */
@@ -40,17 +40,19 @@ export interface Page<V> {
   readonly primary: V
 }
 
+const weakSegments = (record: VariantLike["record"]): number => record.untranslated.length + (record.flagged?.length ?? 0)
+
 const rank = (model: string): number => {
   const index = MODEL_ORDER.indexOf(model)
   return index === -1 ? MODEL_ORDER.length : index
 }
 
-/** 訳をページごとにまとめる。既定の訳は、訳せなかった断片が少ないものを選び、同じなら`MODEL_ORDER`の順。 */
+/** 訳をページごとにまとめる。既定の訳は、訳せなかった断片と中身の検査の問題が残った断片が少ないものを選び、同じなら`MODEL_ORDER`の順。 */
 export const groupPages = <V>(variants: ReadonlyArray<V>, describe: (variant: V) => VariantLike): ReadonlyArray<Page<V>> =>
   [...Map.groupBy(variants, (variant) => describe(variant).page)].flatMap(([id, group]) => {
     const sorted = group.toSorted((left, right) => {
       const [a, b] = [describe(left).record, describe(right).record]
-      return a.untranslated.length - b.untranslated.length || rank(a.model) - rank(b.model)
+      return weakSegments(a) - weakSegments(b) || rank(a.model) - rank(b.model)
     })
     const [primary] = sorted
     return primary === undefined ? [] : [{ id, variants: sorted, primary }]

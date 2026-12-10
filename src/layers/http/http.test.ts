@@ -5,7 +5,9 @@ import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExcee
 import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
 import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
-import { geminiTranslatorLayer } from "./gemini.ts"
+import { routedTranslatorLayer } from "../shared/routed-translator.ts"
+import { geminiTranslator, geminiTranslatorLayer } from "./gemini.ts"
+import { plamoTranslator } from "./plamo.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
 import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
@@ -321,6 +323,87 @@ describe("d1RestClient", () => {
       expect((yield* Effect.flip(refused.query("SELECT 1", []))).detail).toContain("no such table: q")
       expect(yield* Effect.flip(garbled.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
       expect(yield* Effect.flip(offline.query("SELECT 1", []))).toBeInstanceOf(QueueUnavailable)
+    })
+  )
+})
+
+describe("plamoTranslator", () => {
+  const NO_GUIDE = { document: "", terms: [] }
+  const answer =
+    (content: string, headers: Record<string, string> = {}, status = 200) =>
+    () =>
+      new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: "stop" }] }), { status, headers })
+  const segments = [
+    { id: 1, text: "One." },
+    { id: 2, text: "Two." }
+  ]
+  const translate = (fetch: Fetch) =>
+    passTime(plamoTranslator({ apiKey: "key", fetch }).translate("plamo-3.0-translate-trial", segments, {}, NO_GUIDE))
+
+  it.effect("APIキーをBearerで送り、まとめて訳す", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(answer("一つ。\n\n二つ。"))
+      const output = yield* translate(fetch)
+
+      expect([...output.translations]).toStrictEqual([
+        [1, "一つ。"],
+        [2, "二つ。"]
+      ])
+      expect(headerOf(sent[0], "authorization")).toBe("Bearer key")
+      expect(sent).toHaveLength(1)
+    })
+  )
+
+  it.effect("訳の数が合わなければ1つずつ送り直し、それでも合わない断片は訳が無いものにする", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(answer("一つ。二つ。"), answer("一つ。"), answer(""))
+      const output = yield* translate(fetch)
+
+      expect([...output.translations]).toStrictEqual([
+        [1, "一つ。"],
+        [2, ""]
+      ])
+      expect(sent).toHaveLength(3)
+    })
+  )
+
+  it.effect("上限と一時的な障害はRetry-Afterの秒数か決めた秒数だけ待ってやり直し、要求の誤りはやり直さない", () =>
+    Effect.gen(function* () {
+      const busy = fakeFetch(answer("", { "retry-after": "3" }, 429), answer("", {}, 503), answer("一つ。\n\n二つ。"))
+
+      expect((yield* translate(busy.fetch)).translations.size).toBe(2)
+      expect(busy.sent).toHaveLength(3)
+
+      const rejected = fakeFetch(text("bad", 400))
+
+      expect(yield* Effect.flip(translate(rejected.fetch))).toStrictEqual(
+        new ModelRequestFailed({ spec: "plamo-3.0-translate-trial", status: 400, detail: "HTTP 400: bad" })
+      )
+      expect(yield* Effect.flip(translate(fakeFetch(text("down", 503)).fetch))).toMatchObject({ status: 503 })
+      expect(yield* Effect.flip(translate(fakeFetch().fetch))).toMatchObject({ status: undefined })
+    })
+  )
+})
+
+describe("routedTranslatorLayer", () => {
+  it.effect("指定の先頭で訳すサービスを選び、どれにも当たらなければ既定のサービスで訳す", () =>
+    Effect.gen(function* () {
+      const gemini = fakeFetch(
+        json({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ translations: [{ id: 1, text: "G" }] }) }] }, finishReason: "STOP" }]
+        })
+      )
+      const plamo = fakeFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: "P" } }] })))
+      const layer = routedTranslatorLayer(geminiTranslator({ apiKey: "g", fetch: gemini.fetch }), [
+        ["plamo-", plamoTranslator({ apiKey: "p", fetch: plamo.fetch })]
+      ])
+      const call = (spec: string) =>
+        Translator.use((translator) => translator.translate(spec, [{ id: 1, text: "x" }], {}, { document: "", terms: [] })).pipe(
+          Effect.provide(layer)
+        )
+
+      expect([...(yield* call("plamo-3.0-translate-trial")).translations]).toStrictEqual([[1, "P"]])
+      expect([...(yield* call("gemini-3.5-flash-lite")).translations]).toStrictEqual([[1, "G"]])
     })
   )
 })

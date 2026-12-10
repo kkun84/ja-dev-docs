@@ -18,7 +18,9 @@ const run = (url: string, options: TestOptions, chain: ReadonlyArray<string> = D
   Effect.gen(function* () {
     yield* TestClock.setTime(NOW)
     const ref = parsePageUrl(url)
-    const exit = yield* Effect.exit(ref === undefined ? Effect.die("unsupported URL in the test") : translatePage(ref, chain))
+    const exit = yield* Effect.exit(
+      ref === undefined ? Effect.die("unsupported URL in the test") : translatePage(ref, [chain]).pipe(Effect.map(([summary]) => summary))
+    )
     return { exit, record: yield* (yield* TestRecorder).read }
   }).pipe(Effect.provide(testLayer(options)))
 
@@ -446,6 +448,64 @@ describe("translatePage: 訳の品質", () => {
           { spec: "c", flagged: [{ id: 1, errors: ["number:30", "number:5", "style"] }] }
         ]
       })
+    })
+  )
+})
+
+describe("translatePage: モデルごとの訳", () => {
+  const url = "code.visualstudio.com/docs/a"
+  const files = { [`${VSCODE}:docs/a.md`]: "First sentence here.\n\nSecond sentence here.\n" }
+  const runVariants = (options: TestOptions, variants: ReadonlyArray<ReadonlyArray<string>>) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW)
+      const ref = parsePageUrl(url)
+      const exit = yield* Effect.exit(ref === undefined ? Effect.die("unsupported URL in the test") : translatePage(ref, variants))
+      return { exit, record: yield* (yield* TestRecorder).read }
+    }).pipe(Effect.provide(testLayer(options)))
+
+  it.effect("訳す順ごとに別々に訳し、それぞれの訳文を書く", () =>
+    Effect.gen(function* () {
+      const { exit, record } = yield* runVariants({ files }, [["a"], ["plamo-3.0-translate-trial"]])
+
+      expect(Exit.isSuccess(exit) ? exit.value.map((summary) => summary.model) : undefined).toStrictEqual([
+        "a",
+        "plamo-3.0-translate-trial"
+      ])
+      expect([...record.written.keys()]).toStrictEqual([
+        "code.visualstudio.com/docs/a/a",
+        "code.visualstudio.com/docs/a/plamo-3.0-translate-trial"
+      ])
+    })
+  )
+
+  it.effect("1つの訳す順で訳せなくても、ほかの訳す順の訳文は書く", () =>
+    Effect.gen(function* () {
+      const translate = (spec: string, segments: ReadonlyArray<Segment>) =>
+        spec === "b"
+          ? Effect.fail(new ModelRequestFailed({ spec, status: 503, detail: "down" }))
+          : Effect.succeed(fakeTranslation(segments))
+      const { exit, record } = yield* runVariants({ files, translate }, [["b"], ["a"]])
+
+      expect(Exit.isSuccess(exit) ? exit.value.map((summary) => summary.model) : undefined).toStrictEqual(["a"])
+      expect([...record.written.keys()]).toStrictEqual(["code.visualstudio.com/docs/a/a"])
+    })
+  )
+
+  it.effect("どの訳す順でも訳せなければ、どれかがやり直せる失敗ならやり直せる失敗にする", () =>
+    Effect.gen(function* () {
+      const translate = (spec: string, segments: ReadonlyArray<Segment>) =>
+        spec === "b" ? Effect.fail(new ModelRequestFailed({ spec, status: 503, detail: "down" })) : constant("")(spec, segments)
+      const { exit } = yield* runVariants({ files, translate }, [["a"], ["b"]])
+
+      expect(failureOf(exit)).toStrictEqual(new PageNotPublishable({ reason: "2 of 2 segments untranslated", retry: true }))
+    })
+  )
+
+  it.effect("訳す順が無ければ、やり直さない失敗にする", () =>
+    Effect.gen(function* () {
+      const { exit } = yield* runVariants({ files }, [])
+
+      expect(failureOf(exit)).toStrictEqual(new PageNotPublishable({ reason: "no model available", retry: false }))
     })
   )
 })

@@ -111,6 +111,12 @@ export interface ModelOutput {
   readonly finishReason: string | undefined
 }
 
+/** 分けて送った要求ごとの訳を1つにする。生成が止まった理由は、`STOP`以外があればそれにする */
+export const mergeOutputs = (outputs: ReadonlyArray<ModelOutput>): ModelOutput => ({
+  translations: new Map(outputs.flatMap((output) => [...output.translations])),
+  finishReason: outputs.map((output) => output.finishReason).find((reason) => reason !== "STOP") ?? "STOP"
+})
+
 const Response = Schema.Struct({
   candidates: Schema.optional(
     Schema.Array(

@@ -1,4 +1,5 @@
 import { Cause, Clock, Effect, Option } from "effect"
+import { freeAt } from "../core/model.ts"
 import type { Outcome } from "../core/queue.ts"
 import { parsePageUrl } from "../core/source.ts"
 import { describeCause, type TranslatePageError } from "./errors.ts"
@@ -9,7 +10,8 @@ import { translatePage } from "./translate-page.ts"
 interface JobOptions {
   /** 列とは別に訳すページのURL。空なら列を処理する。 */
   readonly urls: ReadonlyArray<string>
-  readonly chain: ReadonlyArray<string>
+  /** 訳す順ごとに、別々の訳を作る */
+  readonly variants: ReadonlyArray<ReadonlyArray<string>>
 }
 
 // 1回の実行で訳すページの数。
@@ -34,13 +36,16 @@ const outcomeOf = (error: TranslatePageError): Outcome => {
   return error._tag === "SourceNotFound" ? { kind: "failed", reason: "source file not found" } : { kind: "requeue", reason: "error" }
 }
 
-const translateOne = Effect.fn("translateOne")(function* (page: string, chain: ReadonlyArray<string>) {
+const translateOne = Effect.fn("translateOne")(function* (page: string, variants: ReadonlyArray<ReadonlyArray<string>>) {
   const ref = parsePageUrl(page)
   if (ref === undefined) {
     yield* Effect.logWarning(`unsupported URL: ${page}`)
     return { kind: "failed", reason: "unsupported URL" } satisfies Outcome
   }
-  return yield* translatePage(ref, chain).pipe(
+  // 無料で使える期限を過ぎたモデルで始まる訳す順は使わない
+  const now = yield* Clock.currentTimeMillis
+  const usable = variants.filter(([first]) => first !== undefined && freeAt(first, now))
+  return yield* translatePage(ref, usable).pipe(
     Effect.tap((summary) => Effect.logInfo(JSON.stringify(summary))),
     Effect.as<Outcome>({ kind: "translated" }),
     Effect.catchCause((cause) => {
@@ -55,14 +60,17 @@ const translateOne = Effect.fn("translateOne")(function* (page: string, chain: R
 })
 
 /** ページを順に訳し、ページごとの結果を返す。1ページが失敗しても、残りのページを続ける。 */
-export const translatePages = Effect.fn("translatePages")(function* (pages: ReadonlyArray<string>, chain: ReadonlyArray<string>) {
+export const translatePages = Effect.fn("translatePages")(function* (
+  pages: ReadonlyArray<string>,
+  variants: ReadonlyArray<ReadonlyArray<string>>
+) {
   const deadline = (yield* Clock.currentTimeMillis) + BUDGET_MILLIS
   const results: PageResult[] = []
   for (const page of pages) {
     if ((yield* Clock.currentTimeMillis) > deadline) {
       results.push({ page, outcome: { kind: "requeue", reason: "deadline" } })
     } else {
-      results.push({ page, outcome: yield* translateOne(page, chain) })
+      results.push({ page, outcome: yield* translateOne(page, variants) })
       yield* Effect.sleep(PAUSE_BETWEEN_PAGES)
     }
   }
@@ -96,7 +104,7 @@ export const runJob = Effect.fn("runJob")(function* (options: JobOptions) {
   const manual = options.urls.length > 0
   const pages = manual ? options.urls : yield* queue.takeNext(BATCH)
 
-  const translated = yield* translatePages(pages, options.chain)
+  const translated = yield* translatePages(pages, options.variants)
   // ナビゲーションは訳文を見せるための添え物なので、取り込めなくても訳文は公開する。前回のものが残る。
   if (translated.some((result) => result.outcome.kind === "translated")) {
     yield* refreshNavs().pipe(Effect.catch((error) => Effect.logWarning("could not refresh navigation", describeCause(Cause.fail(error)))))

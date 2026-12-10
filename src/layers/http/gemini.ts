@@ -17,7 +17,11 @@ interface GeminiOptions {
 }
 
 /** Geminiを翻訳モデルとして使う。1分の上限と一時的な障害は、待ってやり直す。 */
-export const geminiTranslatorLayer = (options: GeminiOptions): Layer.Layer<Translator> => {
+export const geminiTranslatorLayer = (options: GeminiOptions): Layer.Layer<Translator> =>
+  Layer.succeed(Translator, geminiTranslator(options))
+
+/** Geminiで訳すサービス。ほかのモデルと切り替えて使うときは、これを`routedTranslatorLayer`に渡す */
+export const geminiTranslator = (options: GeminiOptions): Translator["Service"] => {
   const send = (spec: string, url: string, body: string) =>
     Effect.tryPromise({
       try: async () => {
@@ -52,10 +56,10 @@ export const geminiTranslatorLayer = (options: GeminiOptions): Layer.Layer<Trans
       })
     )
 
-  return Layer.succeed(Translator, {
+  return {
     translate: (spec, segments, legend, guide) => {
       const { url, body } = geminiRequest(spec, segments, legend, guide)
       return attempt(spec, url, body, 0)
     }
-  })
+  }
 }

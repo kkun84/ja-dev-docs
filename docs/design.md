@@ -56,7 +56,14 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 - 日本語訳が無いページと、翻訳リクエストと投票のAPIは、上の小さなWorkerで返します。日本語訳が無いページの画面は、サイトのビルドが`/_request/`に1つだけ作り、Workerはどのページかとbot判定のサイトキーを埋めて返します。画面の中のリクエストの部分は、ブラウザで島(`site/islands/request.ts`)が動かします。
 - ブラウザで動く部分(モデルの切り替え、検索)は、`site/islands`の部品を島として埋め込み、描画の状態と一緒に渡して`site/client.ts`が引き継ぎます。既定以外の訳文は、検索の索引から外します。
 - 検索はPagefindです。日本語の分割に対応しています。
-- GitHub Docsの独自のLiquidタグは、ビルドの前に自前のスクリプトで展開します。
+- GitHub DocsのLiquidは、翻訳のジョブが訳す前に、読者の版(fpt)で展開します(`src/core/liquid.ts`)。原文のサイトの描画(github/docsの`src/content-render/liquid`)に合わせます。
+  - `{% ifversion %}`、`{% if %}`、`{% for %}`、`{% assign %}`、`{% case %}`、`{{ }}`は、原文のリポジトリの`data/`(`data/tables/`、`data/glossaries/`など)とREST APIの版の設定で評価します。
+  - 再利用部品は本文に埋め込み、ページ全体を同じ文脈で訳せるようにします。`{% data variables.… %}`は残し、訳すときに目印にします。
+  - `[AUTOTITLE](/path)`は、リンク先の題名にします。原文のリポジトリに無いページは、移動したページなので、原文のサイトの転送先(`redirect_from`から作られる)をHEADで問い合わせて引き直します(`SourceSite`)。
+  - ツールとプラットフォームの切り替え、コードのタブ、プロンプト、行見出しの表、アイコンは、サイトが描画するHTMLの囲み(`ghd-tool`、`ghd-codetab`など)にします。囲みはMarkdownの断片の外に出るので、訳しても残ります。
+  - フロントマターの題名、導入文、「Who can use this feature?」の`permissions`と`product`も展開します。導入文、`permissions`、`product`はMarkdownとして断片に分けて訳します。
+  - 分類のページ(`children`のあるページ)には、読者の版にある下のページの題名と導入文の一覧を、フロントマターの`childPages`にMarkdownのリストとして足し、本文と一緒に訳します。
+  - 展開できなかったタグは原文の字面のまま残し、訳文の記録の`unresolvedLiquid`に残します。
 - 訳文はunifiedでhastにし、`site/hast.ts`が決めたタグと属性だけをeffect/uiの要素に組み直します。effect/uiには生のHTMLを差し込む口が無く、訳文は翻訳モデルの出力なので、通すものを絞ります。コードの色付けはshikiです。
 - ページ内のリンクの書き換えは、描画した後のhastの`a`、`img`、`video`、`audio`、`source`の属性に対して行います。Markdownの文字列に対して行うと、コードブロックの中の文字まで書き換えてしまうためです。
 - VS Codeの画像と動画は、原文のリポジトリではGit LFSに入っていて`raw.githubusercontent.com`からは取れません。原文のサイトの配信元(`code.visualstudio.com/assets/...`)から読みます。

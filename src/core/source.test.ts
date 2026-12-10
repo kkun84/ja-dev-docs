@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { latestReleaseNotes, pageId, pageUrl, parsePageUrl, parseSitePath, rawUrl, sourceOf } from "./source.ts"
+import { githubContentPath, latestReleaseNotes, pageId, pageUrl, parsePageUrl, parseSitePath, rawUrl, sourceOf } from "./source.ts"
 
 describe("parsePageUrl", () => {
   it.each([
@@ -79,5 +79,14 @@ describe("latestReleaseNotes", () => {
 
   it("リリースノートが無ければundefined", () => {
     expect(latestReleaseNotes(["README.md", "v1_147.txt"])).toBeUndefined()
+  })
+})
+
+describe("githubContentPath", () => {
+  it("言語と版を除いた、原文のリポジトリでのパスにする", () => {
+    expect(githubContentPath("/en/get-started/start-your-journey/")).toBe("get-started/start-your-journey")
+    expect(githubContentPath("/enterprise-cloud@latest/admin/overview")).toBe("admin/overview")
+    expect(githubContentPath("/en/enterprise-server@3.18/admin")).toBe("admin")
+    expect(githubContentPath("/free-pro-team@latest")).toBe("")
   })
 })

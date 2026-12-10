@@ -202,6 +202,20 @@ describe("translatePage: GitHub Docsのページ", () => {
       expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["unknowntag"])
     })
   )
+
+  it.effect("値を決められない変数も記録に残す", () =>
+    Effect.gen(function* () {
+      const { record } = yield* run("docs.github.com/en/x", {
+        files: {
+          [`${GITHUB}:content/x.md`]: "Use {% data variables.product.missing %} here.\n",
+          [`${GITHUB}:data/variables/product.yml`]: "other: Other\n"
+        }
+      })
+      const written = record.written.get("docs.github.com/en/x/gemini-3.5-flash-lite")
+
+      expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["data variables.product.missing"])
+    })
+  )
 })
 
 describe("translatePage: 訳し直し", () => {

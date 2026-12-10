@@ -55,6 +55,13 @@ const github: Source = {
   }
 }
 
+/**
+ * GitHub Docsの本文のリンク(`/enterprise-cloud@latest/admin/…`、`/en/get-started/…`)から、
+ * 原文のリポジトリでの`content/`からのパスを作る。版はどれも同じファイルを指すので除く。
+ */
+export const githubContentPath = (href: string): string =>
+  stripLanguage(href.replaceAll(/^\/+|\/+$/g, "")).replace(/^(?:free-pro-team|enterprise-cloud|enterprise-server)@[^/]+(?:\/|$)/, "")
+
 const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github].map((source) => [source.host, source]))
 
 /** ホスト名から原文のサイトを引く。対象外のホストは`undefined`。 */

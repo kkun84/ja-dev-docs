@@ -35,8 +35,8 @@ interface PageSummary {
 export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef, chain: ReadonlyArray<string>) {
   const { source } = ref
   const fetched = yield* fetchSource(ref)
-  const isGithub = source.host === "docs.github.com"
-  const text = isGithub ? yield* expandGithubLiquid(fetched.text, source, fetched.revision) : fetched.text
+  const expanded = source.host === "docs.github.com" ? yield* expandGithubLiquid(fetched.text, ref, fetched.revision) : undefined
+  const text = expanded?.text ?? fetched.text
   const variables = yield* loadVariables(text, source, fetched.revision)
   const keybinding = source.host === "code.visualstudio.com" ? yield* loadKeybindings(source, fetched.revision) : undefined
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)
@@ -64,7 +64,8 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     segmentsByModel: countByModel(usedModel),
     untranslated,
     headings: plan.body.headings,
-    unresolvedLiquid: unresolvedLiquid(text),
+    // GitHub Docsは展開で残したタグ、VS Codeは原文に残るタグ。
+    unresolvedLiquid: unresolvedLiquid(text, variables, expanded?.unresolved),
     steps
   }
   const markdown = renderPage(plan, done, { glossary: yield* loadGlossary(source.host), keybinding })

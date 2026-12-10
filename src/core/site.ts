@@ -2,7 +2,10 @@
  * サイトの表示のための純関数。訳文を表示用に整え、ページをまとめ、見出しのIDと帰属表示を作る。
  */
 import GithubSlugger from "github-slugger"
+import type { Nodes } from "mdast"
+import { toString } from "mdast-util-to-string"
 import { displayInline } from "./inline.ts"
+import { parseMarkdown } from "./markdown.ts"
 import { MODEL_ORDER } from "./model.ts"
 import { splitFrontMatter } from "./page.ts"
 import type { TranslationRecord } from "./record.ts"
@@ -172,6 +175,63 @@ export interface DisplayPage {
   readonly markdown: string
   /** 描画するMarkdownの見出しに対応する、原文の見出し。 */
   readonly headings: ReadonlyArray<string>
+  /** GitHub Docsのプラットフォームの切り替え(`ghd-tool mac`など)で、原文が既定にするプラットフォーム。 */
+  readonly defaultPlatform?: string | undefined
+  /** GitHub Docsのツールの切り替え(`ghd-tool webui`など)で、原文が既定にするツール。 */
+  readonly defaultTool?: string | undefined
+  /** GitHub Docsの「Who can use this feature?」の囲みの、使える人(Markdown)。 */
+  readonly permissions?: string | undefined
+  /** GitHub Docsの「Who can use this feature?」の囲みの、使える製品(Markdown)。 */
+  readonly product?: string | undefined
+  /** GitHub Docsの分類のページの、下のページの一覧。原文の目次(`table-of-contents`)と同じ並び。 */
+  readonly children?: ReadonlyArray<ChildEntry> | undefined
+}
+
+/** 分類のページの、下のページ1つ。 */
+export interface ChildEntry {
+  /** 原文のサイトでのパス(`/get-started/learning-about-github/githubs-plans`)。サイトのリンクと同じく書き換えて使う。 */
+  readonly path: string
+  readonly title: string
+  /** 導入文(Markdown)。無ければ`undefined`。 */
+  readonly intro: string | undefined
+}
+
+const markdownOf = (source: string, node: Nodes | undefined): string | undefined => {
+  const start = node?.position?.start.offset
+  const end = node?.position?.end.offset
+  return start === undefined || end === undefined ? undefined : source.slice(start, end)
+}
+
+// 下のページの一覧のMarkdown(`* [題名](パス)`と、字下げした導入文の段落)を読む。
+const childEntries = (markdown: string | undefined): ReadonlyArray<ChildEntry> | undefined => {
+  if (markdown === undefined) {
+    return undefined
+  }
+  const list = parseMarkdown(markdown).children.find((node) => node.type === "list")
+  return (list?.children ?? []).flatMap((item) => {
+    const [first, second] = item.children
+    const link = first?.type === "paragraph" ? first.children.find((node) => node.type === "link") : undefined
+    if (link === undefined) {
+      return []
+    }
+    return [{ path: link.url, title: toString(link), intro: markdownOf(markdown, second)?.replaceAll(/\n {2}/g, "\n") }]
+  })
+}
+
+// GitHub Docsだけにあるフロントマターの値。無いものはキーごと除く。
+const githubFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage> => {
+  const text = (key: "defaultPlatform" | "defaultTool" | "permissions" | "product"): Partial<DisplayPage> => {
+    const value = fields.get(key)
+    return value === undefined ? {} : { [key]: value }
+  }
+  const children = childEntries(fields.get("childPages"))
+  return {
+    ...text("defaultPlatform"),
+    ...text("defaultTool"),
+    ...text("permissions"),
+    ...text("product"),
+    ...(children === undefined ? {} : { children })
+  }
 }
 
 const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => {
@@ -197,7 +257,8 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
     release: releaseOf(fields),
     approved: fields.get("DateApproved"),
     markdown: alertsToCallouts(displayInline(markdown)),
-    headings: h1 === null ? originalHeadings : originalHeadings.slice(1)
+    headings: h1 === null ? originalHeadings : originalHeadings.slice(1),
+    ...githubFields(fields)
   }
 }
 

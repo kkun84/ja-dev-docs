@@ -58,9 +58,24 @@ describe("renderMarkdown", () => {
     const { tree } = await render("```ts\nconst a = 1\n```\n\n```nolang\nplain\n```\n")
     const [colored, plain] = elements(tree).filter((element) => element.tagName === "pre")
 
-    expect(JSON.stringify(colored?.properties)).toContain("shiki")
+    expect(colored?.properties.className).toContain("shiki")
     expect(toString(colored ?? { type: "root", children: [] })).toBe("const a = 1")
     expect(plain?.properties.className).toBeUndefined()
+  })
+
+  // 色は配色ごとのCSS変数だけにし、どちらの色を使うかはCSSに選ばせる。変数でない色があると、暗い配色でも明るい色のまま出る。
+  it("色付けした色は、明るい配色と暗い配色の変数だけで書く", async () => {
+    const { tree } = await render('```json\n{ "a": 1 }\n```\n')
+    const styles = elements(tree).flatMap((element) => {
+      const style = element.properties.style
+      return typeof style === "string" ? [style] : []
+    })
+    const names = styles.flatMap((style) => style.split(";").map((declaration) => declaration.split(":")[0]?.trim() ?? ""))
+
+    expect(styles.length).toBeGreaterThan(1)
+    expect(new Set(names.filter((name) => name !== ""))).toStrictEqual(
+      new Set(["--shiki-light", "--shiki-dark", "--shiki-light-bg", "--shiki-dark-bg"])
+    )
   })
 
   it("コードブロックは、色付けの有無によらずキーボードで選べる", async () => {
@@ -103,5 +118,24 @@ describe("Mermaidのページ", () => {
     const { toc } = await renderMermaid("## 1. はじめに\n", ["1. Getting Started"])
 
     expect(toc).toStrictEqual([{ id: "_1-getting-started", text: "1. はじめに" }])
+  })
+})
+
+describe("VS Codeのリリースノート", () => {
+  const release = parsePageUrl("https://code.visualstudio.com/updates/v1_146")
+  if (release === undefined) {
+    throw new Error("原文のURLを解釈できない")
+  }
+  const renderRelease = (markdown: string) =>
+    renderMarkdown(markdown, { origin: { page: release, file: "release-notes/v1_146.md" }, originalHeadings: [], translated: new Set() })
+
+  it("原文の末尾にある、先頭へ戻るボタンを出さない", async () => {
+    const { tree } = await renderRelease(
+      '## Agents\n\n本文\n\n<a id="scroll-to-top" role="button" title="Scroll to top" aria-label="scroll to top" href="#"><span class="icon"></span></a>\n<link rel="stylesheet" type="text/css" href="css/inproduct_releasenotes.css"/>\n'
+    )
+
+    expect(elements(tree).filter((element) => element.tagName === "a" && element.properties.id === "scroll-to-top")).toStrictEqual([])
+    expect(elements(tree).filter((element) => element.tagName === "p" && toString(element).trim() === "")).toStrictEqual([])
+    expect(toString(tree)).toContain("本文")
   })
 })

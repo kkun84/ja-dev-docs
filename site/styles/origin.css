@@ -1096,13 +1096,27 @@
 
 .setting-dropdown-menu,
 .docs-feature-lifecycle-popover {
-  margin: 0;
   padding: 0.4rem;
   border: 1px solid var(--border);
   border-radius: 0.375rem;
   background: var(--bg);
   color: var(--fg);
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+/* 開いたボタンの下に出す。popovertargetで開いたボタンが、位置を決める基準(暗黙のアンカー)になる。
+   下や右に入らなければ、上や左に出す。アンカーで位置を決められないブラウザでは、画面の中央に出す(popoverの既定)。 */
+@supports (position-area: block-end) {
+  .setting-dropdown-menu,
+  .docs-feature-lifecycle-popover {
+    inset: auto;
+    margin: 0.25rem 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
 }
 
 .setting-dropdown-menu:popover-open {

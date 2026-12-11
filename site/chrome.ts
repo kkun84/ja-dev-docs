@@ -77,18 +77,30 @@ const SEAL_GLYPH =
 const sealGlyph = <M>(h: Html.H<M>) =>
   h.el("svg").attr("viewBox", "0 0 64 64").attr("aria-hidden", "true").children(h.el("path").attr("d", SEAL_GLYPH))
 
-/** サイトの印。オレンジの角丸から白い「あ」がはみ出す。トップへ戻る。 */
-export const Seal = <M>(h: Html.H<M>, label: string | null = `「${SITE_NAME}」のトップへ`) =>
-  label === null
-    ? h.span.class("seal").attr("aria-hidden", "true").children(sealGlyph(h))
-    : h.a.class("seal").attr("href", "/").children(sealGlyph(h), h.span.class("visually-hidden").children(label))
+/** サイトの印。オレンジの角丸から白い「あ」がはみ出す。飾りなので、名前は隣の文字や、囲むリンクが持つ。 */
+export const Seal = <M>(h: Html.H<M>) => h.span.class("seal").attr("aria-hidden", "true").children(sealGlyph(h))
 
-/** 探す窓を開くボタン。 */
-const SearchButton = <M>(h: Html.H<M>) =>
+/**
+ * 帯の左端の名乗り。印とサイトの名前を1つのリンクにして、どの画面でも同じ形で置く。
+ * 狭い画面では名前を<wbr>の所で2行に折る。訳したページでは、一文に場所を譲って名前を見た目から省く(site/styles/own.css)。
+ */
+const Brand = <M>(h: Html.H<M>, current: boolean) =>
+  h.a
+    .class("brand")
+    .attr("href", "/")
+    .attr("aria-current", current ? "page" : undefined)
+    .children(Seal(h), h.span.class("brand-name").children(h.span.children("ドキュメントを", h.el("wbr"), "和訳します！")))
+
+/**
+ * 探すボタン。どの画面でも帯の同じ場所に置く。
+ * トップでは入力欄が本文にあるので、窓を開かずに、その入力欄へ移る(site/client.ts)。
+ */
+const SearchButton = <M>(h: Html.H<M>, inPage: boolean) =>
   h.button
     .class("tool")
     .attr("type", "button")
-    .attr("popovertarget", POPOVERS.search)
+    .attr("popovertarget", inPage ? undefined : POPOVERS.search)
+    .attr("data-search-in-page", inPage ? "" : undefined)
     .attr("aria-label", "訳したページを探す")
     .attr("aria-keyshortcuts", "/ Control+K Meta+K")
     .children(icon(h, "search"))
@@ -144,13 +156,13 @@ const SkinButton = <M>(h: Html.H<M>) =>
       h.span.class("skin-name").children(SKINS[0]?.label ?? "")
     )
 
-/** 帯の右の道具。狭い画面では、見た目と配色と動きを設定の窓へ移す。 */
-const Tools = <M>(h: Html.H<M>, search: boolean) =>
+/** 帯の右の道具。どの画面でも同じものを同じ順に置く。狭い画面では、見た目と配色と動きを設定の窓へ移す。 */
+const Tools = <M>(h: Html.H<M>, searchInPage: boolean) =>
   h.nav
     .class("bar-tools")
     .attr("aria-label", "サイト")
     .children(
-      search ? SearchButton(h) : null,
+      SearchButton(h, searchInPage),
       SkinButton(h),
       h.span.class("wide-only").children(MotionSwitch(h)),
       h.span.class("wide-only").children(ThemeSwitch(h)),
@@ -195,20 +207,11 @@ const SkipLink = <M>(h: Html.H<M>) => h.a.class("skip").attr("href", "#main").ch
 /** 画面に固定する地と、帯の下に入った中身を隠す面。 */
 const Ground = <M>(h: Html.H<M>) => [h.div.class("backdrop").attr("aria-hidden", "true"), h.div.class("frame").attr("aria-hidden", "true")]
 
-/** このサイトの画面(トップ、一覧、翻訳のリクエスト、開けないURL)の枠と帯。トップには探すボタンを置かない。 */
+/** このサイトの画面(トップ、一覧、翻訳のリクエスト、開けないURL)の枠と帯。 */
 export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
   SkipLink(h),
   ...Ground(h),
-  h.header.class("bar").children(
-    Seal(h, page === "home" ? null : `「${SITE_NAME}」のトップへ`),
-    // 狭い画面では、<wbr>の所で2行に折る(site/styles/own.css)。読み上げの名前は1語のまま。
-    h.a
-      .class("bar-name")
-      .attr("href", "/")
-      .children(h.span.children("ドキュメントを", h.el("wbr"), "和訳します！")),
-    h.span.class("bar-gap"),
-    Tools(h, page !== "home")
-  ),
+  h.header.class("bar").children(Brand(h, page === "home"), h.div.class("bar-end").children(Tools(h, page === "home"))),
   ...CommonPops(h, page !== "home")
 ]
 
@@ -229,7 +232,7 @@ export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>
     ...Ground(h),
     h.div.class("rim").attr("aria-hidden", "true"),
     h.header.class("bar").children(
-      Seal(h),
+      Brand(h, false),
       h.button
         .class("label")
         .attr("type", "button")
@@ -239,13 +242,17 @@ export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>
           h.span.class("label-rule").attr("aria-hidden", "true"),
           h.span.class("label-address").children(h.b.children(host), pathname)
         ),
-      h.a
-        .class("tool source")
-        .attr("href", source.url)
-        .attr("aria-label", "原文(英語)を開く")
-        .children(h.span.class("tool-text").children("原文"), icon(h, "external")),
-      h.span.class("bar-gap"),
-      Tools(h, true)
+      // 原文への道は、ページによって変わる唯一の道具。右の道具の手前に置き、ほかの道具の位置をずらさない。
+      h.div
+        .class("bar-end")
+        .children(
+          h.a
+            .class("tool source")
+            .attr("href", source.url)
+            .attr("aria-label", "原文(英語)を開く")
+            .children(h.span.class("tool-text").children("原文"), icon(h, "external")),
+          Tools(h, false)
+        )
     ),
     Pop(h, POPOVERS.about, "この訳について", "pop-about", about),
     ...CommonPops(h, true)

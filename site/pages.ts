@@ -403,7 +403,7 @@ export const requestPage = () =>
         h.div
           .class("notice")
           .children(
-            Seal(h, null),
+            Seal(h),
             h.h1.children("まだ日本語訳がありません"),
             h.p.children("このページは、まだ翻訳していません。リクエストすると翻訳を始め、終わるとこのURLで読めるようになります。"),
             islandSlot(h, "request")
@@ -423,7 +423,7 @@ export const notFoundPage = (sites: typeof SITES) =>
     view: (h) =>
       ownPage(h, "other", "not-found", [
         h.div.class("notice").children(
-          Seal(h, null),
+          Seal(h),
           h.h1.children("このURLは開けません"),
           h.p.children("日本語訳を開けるのは、次のサイトのドキュメントです。原文のURLを確かめて、もう一度入れてください。"),
           h.ul.class("rows supported").children(

@@ -151,7 +151,6 @@
 
 @media (max-width: 45rem) {
   :root {
-    --bar: 3.5rem;
     --bezel: var(--bezel-narrow);
     --hole-radius: var(--hole-narrow);
   }

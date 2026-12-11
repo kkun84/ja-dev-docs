@@ -4,7 +4,7 @@ import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { SKINS } from "./skins.ts"
 
-export const SITE_NAME = "ドキュメント日本語訳"
+export const SITE_NAME = "ドキュメントを和訳します！"
 
 /** 帯から開く窓(popover)のID。帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
 const POPOVERS = { search: "search", about: "about", skins: "skins", settings: "settings" } as const
@@ -69,14 +69,19 @@ export const icon = <M>(h: Html.H<M>, name: IconName, className = "icon") =>
     .attr("aria-hidden", "true")
     .children(ICONS[name].map((d) => h.el("path").attr("d", d)))
 
-/** サイトの印。「訳」の判。トップへ戻る。 */
-export const Seal = <M>(h: Html.H<M>, label: string | null = `${SITE_NAME}のトップへ`) =>
+/** 印の「あ」の形。Zen Maru Gothic Blackの字形を、64四方の枠からはみ出す大きさと位置で写した。 */
+const SEAL_GLYPH =
+  "M51.84 76.8Q49.39 77.37 47.06 76.31Q44.73 75.25 44.08 72.8Q43.43 70.43 44.73 68.31Q46.04 66.19 48.41 65.53Q54.69 63.66 57.63 60.31Q60.57 56.96 60.57 51.49Q60.57 47.66 58.41 44.72Q56.25 41.78 51.92 40.23Q50.61 46.02 48.12 51.25Q45.63 56.47 42.29 60.8Q42.45 61.04 42.61 61.29Q42.78 61.53 42.86 61.78Q44.24 63.82 43.8 66.31Q43.35 68.8 41.22 70.19Q39.43 71.33 37.31 71.09Q35.18 70.84 33.71 69.37Q29.96 72.15 25.96 73.7Q21.96 75.25 17.88 75.25Q11.59 75.25 7.67 71.82Q3.75 68.39 3.75 60.55Q3.75 54.43 6.37 49.13Q8.98 43.82 13.51 39.66Q18.04 35.49 23.67 32.72Q23.67 29.04 23.92 25.13Q17.14 25.53 11.43 25.37Q9.06 25.37 7.43 23.53Q5.8 21.7 5.88 19.33Q6.04 16.88 7.84 15.29Q9.63 13.7 12 13.78Q15.1 13.86 18.41 13.78Q21.71 13.7 25.14 13.62Q25.39 12.15 25.67 10.72Q25.96 9.29 26.29 7.82Q26.78 5.37 28.82 3.98Q30.86 2.6 33.31 3.17Q35.84 3.66 37.14 5.78Q38.45 7.9 37.88 10.35Q37.8 10.92 37.67 11.49Q37.55 12.06 37.39 12.72Q40.49 12.39 43.39 12.02Q46.29 11.66 48.82 11.33Q51.18 10.92 53.18 12.27Q55.18 13.62 55.59 15.98Q56 18.35 54.61 20.39Q53.22 22.43 50.86 22.76Q43.92 23.74 35.59 24.39Q35.51 25.53 35.43 26.64Q35.35 27.74 35.27 28.88Q39.1 28.15 43.02 28.15Q52.65 28.15 59.14 31.13Q65.63 34.11 68.94 39.37Q72.25 44.64 72.25 51.49Q72.25 61.21 67.35 67.82Q62.45 74.43 51.84 76.8ZM19.02 63.98Q21.14 63.98 23.59 62.76Q26.04 61.53 28.49 59.41Q27.18 56.07 26.24 52.31Q25.31 48.55 24.65 44.55Q20.33 47.58 17.8 51.74Q15.27 55.9 15.27 60.23Q15.35 62.51 16.16 63.25Q16.98 63.98 19.02 63.98ZM36.98 48.47Q39.51 43.98 40.82 39Q39.43 39.09 38.08 39.29Q36.73 39.49 35.43 39.82Q35.67 42.11 36.04 44.23Q36.41 46.35 36.98 48.47Z"
+
+/** 印の絵。枠の外にはみ出した所は、.sealの角丸で切る(site/styles/own.css)。 */
+const sealGlyph = <M>(h: Html.H<M>) =>
+  h.el("svg").attr("viewBox", "0 0 64 64").attr("aria-hidden", "true").children(h.el("path").attr("d", SEAL_GLYPH))
+
+/** サイトの印。オレンジの角丸から白い「あ」がはみ出す。トップへ戻る。 */
+export const Seal = <M>(h: Html.H<M>, label: string | null = `「${SITE_NAME}」のトップへ`) =>
   label === null
-    ? h.span.class("seal").attr("aria-hidden", "true").children("訳")
-    : h.a
-        .class("seal")
-        .attr("href", "/")
-        .children(h.span.attr("aria-hidden", "true").children("訳"), h.span.class("visually-hidden").children(label))
+    ? h.span.class("seal").attr("aria-hidden", "true").children(sealGlyph(h))
+    : h.a.class("seal").attr("href", "/").children(sealGlyph(h), h.span.class("visually-hidden").children(label))
 
 /** 探す窓を開くボタン。 */
 const SearchButton = <M>(h: Html.H<M>) =>
@@ -195,12 +200,12 @@ export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
   SkipLink(h),
   ...Ground(h),
   h.header.class("bar").children(
-    Seal(h, page === "home" ? null : `${SITE_NAME}のトップへ`),
+    Seal(h, page === "home" ? null : `「${SITE_NAME}」のトップへ`),
     // 狭い画面では、<wbr>の所で2行に折る(site/styles/own.css)。読み上げの名前は1語のまま。
     h.a
       .class("bar-name")
       .attr("href", "/")
-      .children(h.span.children("ドキュメント", h.el("wbr"), "日本語訳")),
+      .children(h.span.children("ドキュメントを", h.el("wbr"), "和訳します！")),
     h.span.class("bar-gap"),
     Tools(h, page !== "home")
   ),

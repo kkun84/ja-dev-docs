@@ -44,7 +44,7 @@ const Attributions = <M>(h: Html.H<M>, article: Article) =>
               h.p.children(`翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `, commitLink(h, variant), "。")
             )
         }),
-        h.p.children(`${SITE_NAME}は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
+        h.p.children(`「${SITE_NAME}」は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
       )
     )
 

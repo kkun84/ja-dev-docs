@@ -23,7 +23,8 @@ const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, page: Param
 /** 原文のサイトの印と、縮小図の作り。知らないサイトは、ホスト名の頭の2文字と灰色にする。 */
 const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string; readonly thumb: string }> = new Map([
   ["code.visualstudio.com", { mark: "VS", color: "#0078d4", thumb: "vscode" }],
-  ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }]
+  ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }],
+  ["mermaid.js.org", { mark: "MM", color: "#d6245f", thumb: "mermaid" }]
 ])
 
 const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66", thumb: "plain" }

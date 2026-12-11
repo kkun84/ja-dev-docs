@@ -25,7 +25,11 @@ describe("parsePageUrl", () => {
     ["docs.github.com/free-pro-team@latest/copilot", "docs.github.com", "en/copilot", "content/copilot.md"],
     ["docs.github.com/copilot/", "docs.github.com", "en/copilot", "content/copilot.md"],
     ["docs.github.com", "docs.github.com", "en", "content/index.md"],
-    ["code.visualstudio.com/release-notes/v1_147", "code.visualstudio.com", "updates/v1_147", "release-notes/v1_147.md"]
+    ["code.visualstudio.com/release-notes/v1_147", "code.visualstudio.com", "updates/v1_147", "release-notes/v1_147.md"],
+    ["https://mermaid.js.org/syntax/flowchart.html", "mermaid.js.org", "syntax/flowchart", "docs/syntax/flowchart.md"],
+    ["mermaid.js.org/syntax/flowchart", "mermaid.js.org", "syntax/flowchart", "docs/syntax/flowchart.md"],
+    ["https://mermaid.js.org/intro/", "mermaid.js.org", "intro", "docs/intro.md"],
+    ["https://mermaid.js.org/config/setup/README.html", "mermaid.js.org", "config/setup/README", "docs/config/setup/README.md"]
   ])("%sを正規化する", (input, host, path, file) => {
     const ref = parsePageUrl(input)
 
@@ -41,7 +45,9 @@ describe("parsePageUrl", () => {
     ["使えない文字", "code.visualstudio.com/docs/a b"],
     ["不正なURLエンコード", "code.visualstudio.com/docs/%E0%A4%A"],
     ["不正なURLエンコードで始まるURL", "https%3A%E0%A4%A"],
-    ["長すぎるパス", `code.visualstudio.com/${"a".repeat(301)}`]
+    ["長すぎるパス", `code.visualstudio.com/${"a".repeat(301)}`],
+    ["Mermaidの表紙", "https://mermaid.js.org/"],
+    ["Mermaidの表紙のindex.html", "https://mermaid.js.org/index.html"]
   ])("%sは受け付けない", (_name, input) => {
     expect(parsePageUrl(input)).toBeUndefined()
   })
@@ -101,6 +107,7 @@ describe("ページの名前とURL", () => {
       "https://raw.githubusercontent.com/microsoft/vscode-docs/abc/docs/a.md"
     )
     expect(sourceOf("code.visualstudio.com")?.candidates("docs/a")).toStrictEqual(["docs/a.md", "docs/a/index.md"])
+    expect(sourceOf("mermaid.js.org")?.candidates("intro")).toStrictEqual(["docs/intro.md", "docs/intro/index.md", "docs/intro/README.md"])
     expect(sourceOf("example.com")).toBeUndefined()
   })
 })

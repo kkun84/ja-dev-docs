@@ -5,12 +5,12 @@ import { toString } from "hast-util-to-string"
 import { rewriteLink, type LinkOrigin } from "../../core/links.ts"
 import { releaseMinor } from "../../core/presentation.ts"
 import { headingId, headingIds } from "../../core/site.ts"
-import { enhance, FOOTNOTE_LABEL, octiconNames, pickersOf, type Flavor, type Picker } from "./enhance.ts"
+import { enhance, flavorOf, FOOTNOTE_LABEL, markDiagrams, octiconNames, pickersOf, type Picker } from "./enhance.ts"
 import { elements, toHast } from "./hast.ts"
 import { highlight } from "./highlight.ts"
 import { octicons, type Icon } from "./octicons.ts"
 
-export type { Flavor } from "./enhance.ts"
+export { DIAGRAM_CLASS, flavorOf, type Flavor } from "./enhance.ts"
 export type { Icon } from "./octicons.ts"
 export { textOf } from "./hast.ts"
 
@@ -90,9 +90,12 @@ export const renderMarkdown = async (
 ): Promise<RenderedMarkdown> => {
   const tree = await toHast(markdown)
   const { source, path } = options.origin.page
-  const flavor: Flavor = source.host === "docs.github.com" ? "github" : "vscode"
+  const flavor = flavorOf(source.host)
   rewriteLinks(tree, options.origin, options.translated)
   const toc = setHeadingIds(tree, options.originalHeadings, source.host)
+  if (flavor === "mermaid") {
+    markDiagrams(tree)
+  }
   await highlight(tree, flavor)
   enhance(tree, { flavor, releaseNotes: releaseMinor(`${source.host}/${path}`) !== undefined })
   // 横にスクロールするコードブロックを、キーボードでも動かせるようにする。

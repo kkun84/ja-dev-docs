@@ -143,7 +143,7 @@ test.describe("読み上げ", () => {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - link "開発者ドキュメント日本語訳のトップへ"
+        - link "ドキュメント日本語訳のトップへ"
         - button "非公式の機械翻訳 code.visualstudio.com/docs/editing/codebasics"
         - link "原文(英語)を開く"
         - navigation "サイト":
@@ -160,7 +160,7 @@ test.describe("読み上げ", () => {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - link "開発者ドキュメント日本語訳"
+        - link "ドキュメント日本語訳"
         - navigation "サイト":
           - link "訳したページの一覧"
           - button /見た目:/

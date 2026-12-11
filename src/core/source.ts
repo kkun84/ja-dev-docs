@@ -3,6 +3,7 @@
  *
  * 同じページを別の名前で列に入れられないよう、URLの表記の揺れはここで1つにまとめる。
  */
+import { prepareMermaid } from "./mermaid.ts"
 
 /** 原文のサイト1つ分の決まり。 */
 export interface Source {
@@ -13,6 +14,8 @@ export interface Source {
   readonly canonical: (path: string) => string | undefined
   /** 正規化したパスから、候補になるリポジトリ内のファイルを返す。先に見つかったものを使う。 */
   readonly candidates: (path: string) => ReadonlyArray<string>
+  /** 取得した原文を、訳す前に整える。サイトに出ない注記を除き、原文のサイトの書き方をこのサイトの書き方にそろえる。 */
+  readonly prepare: (markdown: string) => string
 }
 
 /** 原文のページ1つ。 */
@@ -31,7 +34,8 @@ const vscode: Source = {
   candidates: (path) => {
     const updates = /^updates\/(v\d+_\d+)$/.exec(path)
     return updates === null ? [`${path}.md`, `${path}/index.md`] : [`release-notes/${updates[1]}.md`]
-  }
+  },
+  prepare: (markdown) => markdown
 }
 
 const stripLanguage = (path: string): string => path.replace(/^en(?:\/|$)/, "")
@@ -52,7 +56,25 @@ const github: Source = {
   candidates: (path) => {
     const page = stripLanguage(path)
     return page === "" ? ["content/index.md"] : [`content/${page}.md`, `content/${page}/index.md`]
-  }
+  },
+  prepare: (markdown) => markdown
+}
+
+const mermaid: Source = {
+  host: "mermaid.js.org",
+  repo: "mermaid-js/mermaid",
+  // サイトはmasterから作られる(developは次の版の作業場所)。
+  branch: "master",
+  // サイトのURLは`syntax/flowchart.html`と`intro/`の形。`.html`と末尾の`index`を除いて1つにまとめる。
+  // トップページは文書ではない(VitePressの表紙)ので受け付けない。
+  canonical: (path) => {
+    const page = path.replace(/\.(?:html|md)$/, "").replace(/(?:^|\/)index$/, "")
+    return page === "" ? undefined : page
+  },
+  // 原文は、リポジトリのdocs/にある、GitHubで読める形に変換したMarkdown。
+  // サイトの元(packages/mermaid/src/docs/)は独自の書き方を含むので、変換済みのほうを訳す。
+  candidates: (path) => [`docs/${path}.md`, `docs/${path}/index.md`, `docs/${path}/README.md`],
+  prepare: prepareMermaid
 }
 
 /**
@@ -62,7 +84,7 @@ const github: Source = {
 export const githubContentPath = (href: string): string =>
   stripLanguage(href.replaceAll(/^\/+|\/+$/g, "")).replace(/^(?:free-pro-team|enterprise-cloud|enterprise-server)@[^/]+(?:\/|$)/, "")
 
-const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github].map((source) => [source.host, source]))
+const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github, mermaid].map((source) => [source.host, source]))
 
 /** ホスト名から原文のサイトを引く。対象外のホストは`undefined`。 */
 export const sourceOf = (host: string): Source | undefined => SOURCES.get(host)

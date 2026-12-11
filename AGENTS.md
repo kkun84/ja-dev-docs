@@ -17,7 +17,7 @@ VS CodeとGitHubの公式ドキュメントを日本語で読めるようにす�
 - `src/core`: 純粋な関数。原文のURLの解釈、Markdownの断片化、訳の検査、Liquidの展開、リンクの書き換えなど。Node.jsにもEffectのサービスにも依存しない
 - `src/services`: 手順。1ページの翻訳、翻訳のジョブ、リクエストの受付。外部とのやりとりは`ports.ts`のサービスを通す
 - `src/entrypoints`: 入口。環境変数や引数を読み、層を組み立てて、手順を動かすだけにする。`node`は翻訳のCLIとジョブ、`worker`はCloudflare Worker、`site`はサイトのビルドから使う関数
-- `site`: effect/uiの画面と部品。表示だけを書き、計算は`src/entrypoints/site`を通して`src/core`に任せる。`scripts/build-site.ts`がサーバーで描画して静的なHTMLにし、ブラウザでは島(`site/islands`)だけを`site/client.ts`が動かす
+- `site`: effect/uiの画面と部品。表示だけを書き、計算は`src/entrypoints/site`を通して`src/core`に任せる。`scripts/build-site.ts`がサーバーで描画して静的なHTMLにし、ブラウザでは島(`site/islands`)だけを`site/client.ts`が動かす。Mermaidのページでは、`site/diagrams.ts`が`mermaid`で図を描く
 - `src/layers`: サービスの実装。`http`はfetchで書いた実装、`d1`は順番待ちの列のSQL、`cloudflare`はWorkerのバインディング、`node`はNode.jsの組み込みモジュールを使う実装、`shared`は実行環境によらない実装、`test`はテスト用
 
 境界はfallowが検査します。層の間の向きは`.fallowrc.json`の`boundaries`、外とのやりとりの禁止は`architecture.rules.json`、層ごとに読み込んでよい外部パッケージは`scripts/lint/layer-imports`が検査します。Node.jsの組み込みモジュールは`src/layers/node`と`src/entrypoints/node`の中でだけ使えます。`http`、`d1`、`cloudflare`、`shared`と`src/entrypoints/worker`は、Cloudflare Workerの中で動きます。

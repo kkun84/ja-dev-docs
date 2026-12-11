@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { Option, Schema } from "effect"
-import {
-  fallbackNav,
-  githubNavEntry,
-  localizeNav,
-  navFor,
-  navItem,
-  navPages,
-  NavTreeSchema,
-  pathTo,
-  vscodeNav,
-  type NavTree
-} from "./nav.ts"
+import { fallbackNav, githubNavEntry, localizeNav, navFor, navItem, NavTreeSchema, pathTo, vscodeNav, type NavTree } from "./nav.ts"
 
 const leaf = navItem("Leaf", { page: "docs.github.com/en/a/b/leaf" })
 const branch = navItem("Branch", { page: "docs.github.com/en/a/b" }, [leaf])
@@ -75,18 +64,6 @@ describe("localizeNav", () => {
 
   it("場所の無いナビゲーションは、元の題名のまま", () => {
     expect(localizeNav({ ...tree, page: undefined }, new Map([["docs.github.com/en/a", "エー"]])).title).toBe("A")
-  })
-})
-
-describe("navPages", () => {
-  it("ページのある項目を載っている順に並べ、上の見出しを添え、2度目に載ったページは除く", () => {
-    const again = navItem("Again", { page: "docs.github.com/en/a/b/leaf" })
-    const nav: NavTree = { ...tree, items: [branch, navItem("Heading", {}, [again])] }
-
-    expect(navPages(nav)).toStrictEqual([
-      { page: "docs.github.com/en/a/b", title: "Branch", trail: ["A"] },
-      { page: "docs.github.com/en/a/b/leaf", title: "Leaf", trail: ["A", "Branch"] }
-    ])
   })
 })
 

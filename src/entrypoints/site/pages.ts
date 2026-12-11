@@ -1,7 +1,7 @@
 // サイトの画面(site/)から使う、訳文の読み方。画面には表示だけを書き、計算はここを通してsrc/coreに任せる。
 import { Effect, Schema } from "effect"
-import { fallbackNav, localizeNav, navFor, navPages, NavTreeSchema, pathTo, type NavItem, type NavTree } from "../../core/nav.ts"
-import { childPagesMarkdown, latestReleases, releaseMinor, releaseNotesNav, releasePage } from "../../core/presentation.ts"
+import { fallbackNav, localizeNav, navFor, NavTreeSchema, pathTo, type NavItem, type NavTree } from "../../core/nav.ts"
+import { childPagesMarkdown, releaseMinor, releaseNotesNav } from "../../core/presentation.ts"
 
 import { modelLabel } from "../../core/model.ts"
 import type { TranslationRecord } from "../../core/record.ts"
@@ -125,46 +125,6 @@ const entriesOf = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogEntry> 
 
 /** 原文のサイトごと、節ごとにまとめた、訳したページの一覧。 */
 export const catalogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogHost> => catalogOf(entriesOf(pages))
-
-/** 検索で見つけられるようにする、訳していないページ1つ。開くと訳のリクエストの画面になる。 */
-export interface UntranslatedEntry {
-  readonly url: string
-  /** 原文の題名。 */
-  readonly title: string
-  /** 原文のサイトの名前と、ナビゲーションの見出しの並び。例: `VS Code › ドキュメント › Terminal`。 */
-  readonly trail: string
-}
-
-/** 検索で探せるリリースノートの版の数。ページの左の「Updates」と同じ。 */
-const SEARCHABLE_RELEASES = 20
-
-/**
- * 原文のナビゲーションに載っていて、まだ訳していないページと、訳した版の間の、訳していない版のリリースノート。
- * 訳したページはPagefindが本文から索引を作るので、ここには入れない。
- */
-export const untranslatedFor = (site: Site): ReadonlyArray<UntranslatedEntry> => {
-  const translated = new Set(site.pages.map((page) => page.id))
-  const listed = site.navs.flatMap((nav) =>
-    navPages(nav).map((entry) => ({
-      page: entry.page,
-      title: entry.title,
-      trail: [hostLabel(hostOf(entry.page)), ...entry.trail].join(" › ")
-    }))
-  )
-  const releases = latestReleases([...translated], SEARCHABLE_RELEASES).map((minor) => ({
-    page: releasePage(minor),
-    title: `Visual Studio Code 1.${minor}`,
-    trail: "VS Code › リリースノート"
-  }))
-  const seen = new Set(translated)
-  return [...listed, ...releases].flatMap((entry) => {
-    if (seen.has(entry.page)) {
-      return []
-    }
-    seen.add(entry.page)
-    return [{ url: `/${entry.page}/`, title: entry.title, trail: entry.trail }]
-  })
-}
 
 /** 対象の原文のサイト。 */
 export const SITES = SOURCE_SITES

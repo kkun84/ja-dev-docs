@@ -273,12 +273,7 @@ const PagefindResults = Schema.Struct({ results: Schema.Array(Schema.Unknown) })
 const PagefindData = Schema.Struct({
   url: Schema.String,
   excerpt: Schema.String,
-  // 訳していないページ(scripts/assets.tsが足したもの)は、見出しの並びと`untranslated`を持つ。
-  meta: Schema.Struct({
-    title: Schema.optional(Schema.String),
-    trail: Schema.optional(Schema.String),
-    status: Schema.optional(Schema.String)
-  })
+  meta: Schema.Struct({ title: Schema.optional(Schema.String) })
 })
 
 const plainText = (html: string): string => new DOMParser().parseFromString(html, "text/html").body.textContent
@@ -303,12 +298,7 @@ const browserSiteIndex = Layer.effect(
           return yield* Effect.forEach(results.filter((result) => isResult(result)).slice(0, MAX_HITS), (result) =>
             Effect.tryPromise({ try: () => result.data(), catch: failed }).pipe(
               Effect.flatMap((data) => Schema.decodeUnknownEffect(PagefindData)(data).pipe(Effect.mapError(failed))),
-              Effect.map((data): SearchHit => ({
-                url: data.url,
-                title: data.meta.title ?? data.url,
-                excerpt: data.meta.trail ?? plainText(data.excerpt),
-                translated: data.meta.status !== "untranslated"
-              }))
+              Effect.map((data): SearchHit => ({ url: data.url, title: data.meta.title ?? data.url, excerpt: plainText(data.excerpt) }))
             )
           )
         })

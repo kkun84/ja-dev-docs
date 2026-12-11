@@ -99,6 +99,26 @@ interface Home {
 const field = <M>(h: Html.H<M>, label: string, value: string) => h.div.children(h.dt.children(label), h.dd.children(h.code.children(value)))
 
 // 原文を読んでいる途中から、このサイトを経ずに開く3つの道。
+/** トップの例に使う、訳のあるページ。 */
+const EXAMPLE_PAGE = "code.visualstudio.com/docs/editing/codebasics"
+
+/** 原文のURLと、前に足した日本語訳のURLを並べる。足す部分を目立たせ、日本語訳のURLはそのまま開ける。 */
+const UrlExample = <M>(h: Html.H<M>, usage: Home["usage"]) =>
+  h.dl
+    .class("url-example rise")
+    .attr("style", "--i:3")
+    .children(
+      h.div.children(h.dt.children("原文"), h.dd.children(h.code.children(`https://${EXAMPLE_PAGE}`))),
+      h.div.children(
+        h.dt.children("日本語訳"),
+        h.dd.children(
+          h.a
+            .attr("href", `/${EXAMPLE_PAGE}/`)
+            .children(h.code.children("https://", h.strong.class("url-added").children(`${usage.host}/`), EXAMPLE_PAGE))
+        )
+      )
+    )
+
 const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
   h.section
     .class("section")
@@ -107,24 +127,12 @@ const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
       h.div
         .class("section-head")
         .children(
-          h.h2.attr("id", "shortcuts").children("原文から開く"),
-          h.p.children("原文を読んでいる途中から、このページを経ずに開けます")
+          h.h2.attr("id", "shortcuts").children("ほかの開き方"),
+          h.p.children("URLを書き換えずに、アドレスバーやブックマークから開けます")
         ),
       h.ul
         .class("shortcuts")
         .children(
-          h.li
-            .class("shortcut")
-            .children(
-              h.h3.children("URLの前に付ける"),
-              h.p.children(
-                "アドレスバーで、原文のURLの前に ",
-                h.code.children(`${usage.host}/`),
-                " を付けます。",
-                h.code.children("https://"),
-                " は、あってもなくても開けます。"
-              )
-            ),
           h.li
             .class("shortcut")
             .children(
@@ -185,26 +193,22 @@ export const homePage = (home: Home) => {
       ownPage(h, "home", "home", [
         h.section.class("hero").children(
           h.span.class("tag rise").attr("style", "--i:0").children(h.span.class("lamp").attr("aria-hidden", "true"), "非公式・機械翻訳"),
-          h.h1.class("rise").attr("style", "--i:1").children("開発者向けドキュメントを日本語で読めます"),
+          h.h1.class("rise").attr("style", "--i:1").children("公式ドキュメントのURLの前に足すと、日本語で開けます"),
           h.p
             .class("hero-lead rise")
             .attr("style", "--i:2")
             .children(
-              `${names}の公式ドキュメントを、機械翻訳で日本語にしています。原文のURLか、ページの題名の言葉を入れてください。訳がまだ無いページは、開くと翻訳をリクエストできます。`
+              `${names}の公式ドキュメントを、機械翻訳で日本語にして表示します。訳がまだ無いページは、開くと翻訳をリクエストできます。`
             ),
+          UrlExample(h, home.usage),
           h.div
             .class("rise")
-            .attr("style", "--i:3;width:100%;display:grid;justify-items:center")
+            .attr("style", "--i:4;width:100%;display:grid;justify-items:center")
             .children(islandSlot(h, "search", { autofocus: false })),
           h.p
             .class("hero-example rise")
-            .attr("style", "--i:4")
-            .children(
-              "原文のURLの前に ",
-              h.code.children(`${home.usage.host}/`),
-              " を付けても開けます。",
-              h.a.attr("href", "#shortcuts").children("ほかの開き方")
-            )
+            .attr("style", "--i:5")
+            .children("原文のURLを貼るか、訳したページを題名で探せます。", h.a.attr("href", "#shortcuts").children("ほかの開き方"))
         ),
         Shortcuts(h, home.usage),
         h.section

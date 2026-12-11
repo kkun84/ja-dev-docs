@@ -3,7 +3,6 @@ import {
   childPagesMarkdown,
   codeTabLabel,
   githubLanguageLabel,
-  latestReleases,
   promptAgent,
   promptUrl,
   releaseMinor,
@@ -89,13 +88,6 @@ describe("リリースノート", () => {
       "View All Releases"
     ])
     expect(releaseNotesNav(["docs.github.com/en/x"])).toBeUndefined()
-  })
-
-  it("訳した最新の版から新しい順に、訳していない版も飛ばさずに、指定した数の版を並べる", () => {
-    const pages = ["code.visualstudio.com/updates/v1_146", "code.visualstudio.com/updates/v1_150", "code.visualstudio.com/updates/v1_149"]
-
-    expect(latestReleases(pages, 6)).toStrictEqual([150, 149, 148, 147, 146, 145])
-    expect(latestReleases(["docs.github.com/en/x"], 6)).toStrictEqual([])
   })
 })
 

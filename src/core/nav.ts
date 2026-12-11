@@ -140,30 +140,6 @@ export const localizeNav = (tree: NavTree, titles: ReadonlyMap<string, string>):
   items: localizeItems(tree.items, titles)
 })
 
-/** ナビゲーションに載っているページ1つ。 */
-interface NavPage {
-  readonly page: string
-  readonly title: string
-  /** 一番上の見出しから、ページの1つ上までの見出し。 */
-  readonly trail: ReadonlyArray<string>
-}
-
-const pagesOf = (items: ReadonlyArray<NavItem>, trail: ReadonlyArray<string>): ReadonlyArray<NavPage> =>
-  items.flatMap((item) => [
-    ...(item.page === undefined ? [] : [{ page: item.page, title: item.title, trail }]),
-    ...pagesOf(item.children, [...trail, item.title])
-  ])
-
-/** ナビゲーションに載っているページを、載っている順に並べる。同じページが何度も載っていれば、最初の1つだけにする。 */
-export const navPages = (tree: NavTree): ReadonlyArray<NavPage> => {
-  const seen = new Set<string>()
-  return pagesOf(tree.items, [tree.title]).filter((entry) => {
-    const fresh = !seen.has(entry.page)
-    seen.add(entry.page)
-    return fresh
-  })
-}
-
 /** ページまでの項目の並び。パンくずリストと、ナビゲーションのどの節を開くかに使う。ページが無ければ空。 */
 export const pathTo = (items: ReadonlyArray<NavItem>, page: string): ReadonlyArray<NavItem> => {
   for (const item of items) {

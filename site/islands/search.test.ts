@@ -4,13 +4,7 @@ import { HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { PageOpener, Search, SearchFailed, SiteIndex, type SearchHit } from "./search.ts"
 
-const hit: SearchHit = { url: "/docs.github.com/en/a/", title: "アクセス権限", excerpt: "ロールを使用すると", translated: true }
-const untranslated: SearchHit = {
-  url: "/code.visualstudio.com/docs/terminal/basics/",
-  title: "Terminal Basics",
-  excerpt: "VS Code › ドキュメント › Terminal",
-  translated: false
-}
+const hit: SearchHit = { url: "/docs.github.com/en/a/", title: "アクセス権限", excerpt: "ロールを使用すると" }
 const input = Locator.tag("input")
 
 const form = Locator.tag("form")
@@ -40,32 +34,6 @@ describe("Search", () => {
       // 読み上げるのは件数だけにする。
       yield* search.expect(status).toHaveText("1件見つかりました。")
       expect((yield* Ref.get(queries)).at(-1)).toBe("アクセス")
-    }).pipe(Effect.scoped)
-  )
-
-  it.effect("訳していないページには「英語のみ」の印を付け、開くと翻訳をリクエストできると添える", () =>
-    Effect.gen(function* () {
-      const search = yield* play({ search: () => Effect.succeed([hit, untranslated]) })
-
-      yield* search.type(input, "terminal")
-
-      yield* search.expect(Locator.className("untranslated")).toHaveCount(1)
-      yield* search.expect(Locator.className("untranslated")).toHaveText("英語のみ")
-      yield* search.expect(Locator.text("VS Code › ドキュメント › Terminal")).toExist()
-      yield* search.expect(Locator.text("英語のみのページは、開くと翻訳をリクエストできます。")).toExist()
-      yield* search.expect(status).toHaveText("2件見つかりました。")
-    }).pipe(Effect.scoped)
-  )
-
-  it.effect("訳したページだけが見つかれば、「英語のみ」の印も添え書きも出さない", () =>
-    Effect.gen(function* () {
-      const search = yield* play({ search: () => Effect.succeed([hit]) })
-
-      yield* search.type(input, "アクセス")
-
-      yield* search.expect(Locator.tag("a")).toHaveAttribute("href", hit.url)
-      yield* search.expect(Locator.className("untranslated")).toHaveCount(0)
-      yield* search.expect(Locator.className("lookup-note")).toHaveCount(0)
     }).pipe(Effect.scoped)
   )
 

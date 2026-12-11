@@ -19,6 +19,12 @@ const openAbout = async (page: Page) => {
 const expectFound = (page: Page) =>
   expect(page.getByRole("list", { name: "検索の結果" }).getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
 
+// VS Codeの例のページの日本語訳を開いている。
+const expectVscodePage = async (page: Page) => {
+  await expect(page).toHaveURL(VSCODE_PAGE)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+}
+
 // 画面が横にはみ出していない。
 const expectNoOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -156,20 +162,14 @@ test.describe("一覧とトップ", () => {
     await expectFound(page)
   })
 
-  test("訳がまだ無いページも原文の題名で探せ、「英語のみ」と示し、開くと翻訳をリクエストする画面になる", async ({ page }) => {
-    await (await openLookup(page)).fill("Terminal Basics")
+  test("トップの頭で、原文のURLと前に足した形を並べ、足した形のURLで日本語訳を開ける", async ({ page }) => {
+    await page.goto("/")
 
-    const found = page
-      .getByRole("list", { name: "検索の結果" })
-      .getByRole("link", { name: /Terminal Basics/ })
-      .first()
-    await expect(found).toHaveAttribute("href", "/code.visualstudio.com/docs/terminal/basics/")
-    await expect(found).toContainText("英語のみ")
-    await expect(found).toContainText("VS Code › ドキュメント › Terminal")
-    await expect(page.getByText("英語のみのページは、開くと翻訳をリクエストできます。")).toBeVisible()
-    await found.click()
+    const example = page.getByRole("definition").filter({ has: page.locator(".url-added") })
+    await expect(example).toContainText(/^https:\/\/\S+\/code\.visualstudio\.com\/docs\/editing\/codebasics$/)
+    await example.getByRole("link").click()
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
+    await expectVscodePage(page)
   })
 
   test("トップの入力欄に原文のURLを貼ると、その日本語訳を開ける", async ({ page }) => {
@@ -219,8 +219,7 @@ test.describe("一覧とトップ", () => {
       .getByRole("link", { name: /基本的な編集/ })
       .click()
 
-    await expect(page).toHaveURL(VSCODE_PAGE)
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+    await expectVscodePage(page)
   })
 })
 

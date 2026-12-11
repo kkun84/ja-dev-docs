@@ -834,7 +834,7 @@
   background: var(--fill-h);
 }
 
-.lookup-results a > span:not(.search-title) {
+.lookup-results a span:not(.search-title) {
   color: var(--soft);
   font-size: 0.75rem;
   overflow: hidden;
@@ -844,16 +844,6 @@
 
 .search-title {
   font-weight: 700;
-}
-
-.search-title .untranslated {
-  margin-left: 0.5rem;
-  vertical-align: 0.0625rem;
-}
-
-.lookup-results .lookup-note {
-  padding-top: 0.25rem;
-  font-size: 0.75rem;
 }
 
 .lookup-open {
@@ -972,7 +962,7 @@
   }
 }
 
-/* トップの頭。入力欄を主役に、何のサイトかを短く書く。 */
+/* トップの頭。URLの前に足すと開けることを主役にし、例と入力欄を続ける。 */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1001,6 +991,51 @@
   text-wrap: pretty;
 }
 
+/* 原文のURLと日本語訳のURL。足す部分だけ色を付ける。 */
+.url-example {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 100%;
+  margin: 1.5rem 0 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: min(var(--r), 0.75rem);
+  font-size: 0.8125rem;
+  text-align: start;
+}
+
+.url-example div {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.url-example dt {
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
+.url-example dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.url-example code {
+  font-family: var(--mono);
+}
+
+.url-example a {
+  color: inherit;
+}
+
+.url-added {
+  padding: 0 0.125rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklch, var(--accent) 18%, transparent);
+  font-weight: 700;
+}
+
 .hero .island-search {
   width: min(42.5rem, 100%);
   margin-top: 1.75rem;
@@ -1012,10 +1047,6 @@
   color: var(--soft);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
-}
-
-.hero-example code {
-  font-family: var(--mono);
 }
 
 .hero-example a {
@@ -1098,19 +1129,6 @@
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   text-align: end;
-}
-
-/* 訳がまだ無いページの印。検索の結果で使う。 */
-.untranslated {
-  display: inline-block;
-  padding: 0 0.4375rem;
-  border: 1px solid var(--line);
-  border-radius: min(var(--r), 999px);
-  color: var(--soft);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.25rem;
-  white-space: nowrap;
 }
 
 /* 絞り込みの欄。 */
@@ -1612,8 +1630,7 @@
  * 見た目の色見本は、色そのものが中身なので、色を残す。
  */
 @media (forced-colors: active) {
-  .rim,
-  .untranslated {
+  .rim {
     outline: 1px solid CanvasText;
   }
 

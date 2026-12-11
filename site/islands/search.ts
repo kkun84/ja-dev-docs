@@ -1,19 +1,11 @@
-// 原文のURLから訳を開き、ページを言葉で探す入力欄。
+// 原文のURLから訳を開き、訳したページを言葉で探す入力欄。
 // URLの形の入力は、開くページとして解釈する。それ以外は、ビルドのときにPagefindが作った索引を、ブラウザだけで引く。
-// 索引には、訳したページの本文と、原文のナビゲーションに載っている訳していないページの題名が入っている。
 import { Context, Effect, Layer, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { display, type LookupResult } from "../../src/entrypoints/site/display.ts"
 
-const SearchHitSchema = Schema.Struct({
-  url: Schema.String,
-  title: Schema.String,
-  /** 訳したページは本文の抜き出し、訳していないページは原文のサイトでの見出しの並び。 */
-  excerpt: Schema.String,
-  /** 訳していないページは、開くと翻訳をリクエストする画面になる。 */
-  translated: Schema.Boolean
-})
+const SearchHitSchema = Schema.Struct({ url: Schema.String, title: Schema.String, excerpt: Schema.String })
 export type SearchHit = typeof SearchHitSchema.Type
 
 /** 検索の索引を引けなかった。 */
@@ -102,27 +94,6 @@ const announce = (
   return ""
 }
 
-/** 見つかったページの一覧。訳していないページには「英語のみ」の印を付け、開くとどうなるかを添える。 */
-const HitList = <M>(h: Html.H<M>, hits: ReadonlyArray<SearchHit>) => [
-  h.ul
-    .attr("aria-label", "検索の結果")
-    .children(
-      hits.map((hit) =>
-        h.li
-          .key(hit.url)
-          .children(
-            h.a
-              .attr("href", hit.url)
-              .children(
-                h.span.class("search-title").children(hit.title, hit.translated ? null : h.span.class("untranslated").children("英語のみ")),
-                h.span.children(hit.excerpt)
-              )
-          )
-      )
-    ),
-  hits.some((hit) => !hit.translated) ? h.p.class("lookup-note").children("英語のみのページは、開くと翻訳をリクエストできます。") : null
-]
-
 const SearchNoDeps = Html.component({
   name: "Search",
   props: Schema.Struct({
@@ -194,7 +165,17 @@ const SearchNoDeps = Html.component({
               unsupported === undefined ? null : h.p.children(unsupported),
               model.status === "failed" ? h.p.children("検索できませんでした。") : null,
               model.status === "done" && model.hits.length === 0 ? h.p.children("見つかりませんでした。") : null,
-              HitList(h, model.hits)
+              h.ul
+                .attr("aria-label", "検索の結果")
+                .children(
+                  model.hits.map((hit) =>
+                    h.li
+                      .key(hit.url)
+                      .children(
+                        h.a.attr("href", hit.url).children(h.span.class("search-title").children(hit.title), h.span.children(hit.excerpt))
+                      )
+                  )
+                )
             )
     )
   }

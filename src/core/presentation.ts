@@ -167,36 +167,24 @@ const LISTED_RELEASES = 20
  * 原文のサイトの最新の版はビルドのときには分からないので、訳した中で最新の版を最新とみなす。
  */
 export const releaseNotesNav = (pages: ReadonlyArray<string>): NavTree | undefined => {
-  const versions = latestReleases(pages, LISTED_RELEASES)
-  const latest = versions[0]
-  if (latest === undefined) {
-    return undefined
-  }
-  return {
-    title: "Updates",
-    page: undefined,
-    items: [
-      navItem("Insiders", { page: releasePage(latest + 1) }),
-      ...versions.map((minor) => navItem(`1.${minor}`, { page: releasePage(minor) })),
-      navItem("View All Releases", { url: "https://code.visualstudio.com/updates/archive" })
-    ]
-  }
-}
-
-/** VS Codeのリリースノートのページの場所。 */
-export const releasePage = (minor: number): string => `code.visualstudio.com/updates/v1_${minor}`
-
-/**
- * 訳した中で最新の版から古い方へ、`count`個の版の番号。訳していない版も、間を飛ばさずに入れる。1.1より古くはしない。
- * リリースノートが無ければ空。
- */
-export const latestReleases = (pages: ReadonlyArray<string>, count: number): ReadonlyArray<number> => {
   const minors = pages.flatMap((page) => {
     const minor = releaseMinor(page)
     return minor === undefined ? [] : [minor]
   })
-  const latest = Math.max(0, ...minors)
-  return Array.from({ length: Math.min(count, latest) }, (_, index) => latest - index)
+  if (minors.length === 0) {
+    return undefined
+  }
+  const latest = Math.max(...minors)
+  const versions = Array.from({ length: Math.min(LISTED_RELEASES, latest) }, (_, index) => latest - index)
+  return {
+    title: "Updates",
+    page: undefined,
+    items: [
+      navItem("Insiders", { page: `code.visualstudio.com/updates/v1_${latest + 1}` }),
+      ...versions.map((minor) => navItem(`1.${minor}`, { page: `code.visualstudio.com/updates/v1_${minor}` })),
+      navItem("View All Releases", { url: "https://code.visualstudio.com/updates/archive" })
+    ]
+  }
 }
 
 /** カテゴリのページの、下のページ1つ。 */

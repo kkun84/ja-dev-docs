@@ -9,7 +9,6 @@ import {
   NOT_FOUND_PAGE_DIRECTORY,
   REQUEST_PAGE_DIRECTORY,
   SITES,
-  untranslatedFor,
   usageOf
 } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
@@ -73,13 +72,13 @@ const program = Effect.gen(function* () {
   const notFound = yield* HtmlServer.renderToHtml(notFoundPage(SITES), {}, { static: true })
   const notFoundHtml = yield* documentOf(notFound, common)
   yield* Effect.promise(() => write(NOT_FOUND_PAGE_DIRECTORY, notFoundHtml))
-  return { pages: site.pages.length, untranslated: untranslatedFor(site) }
+  return site.pages.length
 })
 
 await rm(OUT, { recursive: true, force: true })
 await cp(join(ROOT, "public"), OUT, { recursive: true })
-const { pages, untranslated } = await Effect.runPromise(program)
+const pages = await Effect.runPromise(program)
 
-await writeAssets(ROOT, OUT, untranslated)
+await writeAssets(ROOT, OUT)
 
 process.stdout.write(`${pages}ページを書き出しました\n`)

@@ -1121,6 +1121,16 @@
   display: none;
 }
 
+/* Mermaid(VitePress)は、頭に桃色の印、右上のボタンは無い。 */
+.thumb-mermaid .t-logo {
+  border-radius: 20%;
+  background: #ff3670;
+}
+
+.thumb-mermaid .t-button {
+  display: none;
+}
+
 .thumb .t-nav {
   left: 7%;
   width: 16%;

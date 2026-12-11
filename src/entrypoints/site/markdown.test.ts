@@ -69,3 +69,39 @@ describe("renderMarkdown", () => {
     expect(elements(tree).flatMap((element) => (element.tagName === "pre" ? [element.properties.tabIndex] : []))).toStrictEqual([0, 0])
   })
 })
+
+describe("Mermaidのページ", () => {
+  const flowchart = parsePageUrl("https://mermaid.js.org/syntax/flowchart.html")
+  if (flowchart === undefined) {
+    throw new Error("原文のURLを解釈できない")
+  }
+  const renderMermaid = (markdown: string, originalHeadings: ReadonlyArray<string> = []) =>
+    renderMarkdown(markdown, { origin: { page: flowchart, file: "docs/syntax/flowchart.md" }, originalHeadings, translated: new Set() })
+  const diagram = "flowchart LR\n  A --> B"
+
+  it("図の書き方を図の置き場所にし、直後の同じ見本はその前に出す", async () => {
+    const { tree } = await renderMermaid(`\`\`\`mermaid\n${diagram}\n\`\`\`\n\n\`\`\`mermaid-example\n${diagram}\n\`\`\`\n`)
+    const blocks = tree.children.filter((node) => node.type === "element")
+
+    expect(blocks.map((block) => block.tagName)).toStrictEqual(["pre", "div"])
+    expect(JSON.stringify(blocks[0]?.properties)).toContain("shiki")
+    expect(blocks[1]?.properties.className).toStrictEqual(["mermaid-diagram"])
+    expect(blocks.map((block) => toString(block).trim())).toStrictEqual([diagram, diagram])
+  })
+
+  it("見本の無い図も、図の置き場所にする", async () => {
+    const { tree } = await renderMermaid(`- item\n\n  \`\`\`mermaid\n  ${diagram.replace("\n", "\n  ")}\n  \`\`\`\n`)
+
+    expect(
+      elements(tree)
+        .filter((element) => element.tagName === "div")
+        .map((element) => toString(element).trim())
+    ).toStrictEqual([diagram])
+  })
+
+  it("見出しのIDは、原文のサイト(VitePress)と同じ作り方にする", async () => {
+    const { toc } = await renderMermaid("## 1. はじめに\n", ["1. Getting Started"])
+
+    expect(toc).toStrictEqual([{ id: "_1-getting-started", text: "1. はじめに" }])
+  })
+})

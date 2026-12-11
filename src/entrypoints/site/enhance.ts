@@ -3,10 +3,18 @@
 import type { Element, ElementContent, Root, RootContent } from "hast"
 import { toggleOf, type Choice, type Scope, choicesOf } from "../../core/preference.ts"
 import { youtubeWatchUrl } from "../../core/presentation.ts"
-import { classesOf, elements, isElement } from "./hast.ts"
+import { classesOf, elements, isElement, textOf } from "./hast.ts"
 
 /** 原文のサイトの種類。 */
-export type Flavor = "vscode" | "github"
+export type Flavor = "vscode" | "github" | "mermaid"
+
+const FLAVORS: ReadonlyMap<string, Flavor> = new Map([
+  ["docs.github.com", "github"],
+  ["mermaid.js.org", "mermaid"]
+])
+
+/** 原文のサイトのホスト名から、種類を決める。 */
+export const flavorOf = (host: string): Flavor => FLAVORS.get(host) ?? "vscode"
 
 const hasClass = (element: Element, name: string): boolean => classesOf(element).includes(name)
 
@@ -24,7 +32,8 @@ export const FOOTNOTE_LABEL = "footnote-label"
 
 const HEADING_LINK_LEVELS: Readonly<Record<Flavor, ReadonlySet<string>>> = {
   github: new Set(["h2", "h3", "h4", "h5", "h6"]),
-  vscode: new Set(["h2", "h3", "h4"])
+  vscode: new Set(["h2", "h3", "h4"]),
+  mermaid: new Set(["h2", "h3", "h4", "h5", "h6"])
 }
 
 // 見出しの中身を、見出しへのリンクで包む。中にリンクがある見出しは、リンクが入れ子になるので包まない。
@@ -148,6 +157,57 @@ const shapeReleaseNotes = (tree: Root): void => {
     out.push(guidance())
   }
   tree.children = out
+}
+
+/** Mermaidの図を描く場所の目印のclass。中に図の書き方を置き、ブラウザで図にする(site/diagrams.ts)。 */
+export const DIAGRAM_CLASS = "mermaid-diagram"
+
+const codeOf = (node: RootContent | undefined): Element | undefined => {
+  const code = node !== undefined && isElement(node) && node.tagName === "pre" ? node.children.find((child) => isElement(child)) : undefined
+  return code?.tagName === "code" ? code : undefined
+}
+
+const languageIs = (code: Element | undefined, language: string): boolean =>
+  code !== undefined && classesOf(code).includes(`language-${language}`)
+
+const isBlank = (node: RootContent): boolean => node.type === "text" && node.value.trim() === ""
+
+/**
+ * Mermaidの原文の図を、図を描く場所にする。原文の```mermaidは図、```mermaid-exampleは図の書き方の見本。
+ * 見本はMermaidの書き方として色付けする。原文のサイトと同じく、見本の後ろに同じ図が続くように並べる
+ * (原文のMarkdownは図、見本の順に書いてある)。色付けより先に呼ぶ。
+ */
+export const markDiagrams = (parent: Root | Element): void => {
+  const children: Array<RootContent> = parent.children
+  for (const [index, child] of children.entries()) {
+    const code = codeOf(child)
+    if (languageIs(code, "mermaid") && code !== undefined) {
+      children[index] = element("div", { className: [DIAGRAM_CLASS] }, [element("pre", {}, [element("code", {}, code.children)])])
+    } else if (languageIs(code, "mermaid-example") && code !== undefined) {
+      code.properties.className = ["language-mermaid"]
+    } else if (isElement(child)) {
+      markDiagrams(child)
+    }
+  }
+  // 図の直後に同じ書き方の見本があれば、見本を前にする。
+  for (let index = 0; index < children.length; index += 1) {
+    const diagram = children[index]
+    const next = children.findIndex((node, position) => position > index && !isBlank(node))
+    const example = next === -1 ? undefined : children[next]
+    if (
+      diagram !== undefined &&
+      example !== undefined &&
+      isElement(diagram) &&
+      isElement(example) &&
+      hasClass(diagram, DIAGRAM_CLASS) &&
+      languageIs(codeOf(example), "mermaid") &&
+      textOf(diagram) === textOf(example)
+    ) {
+      children[index] = example
+      children[next] = diagram
+      index = next
+    }
+  }
 }
 
 /** 本文に出てきた切り替え。原文のサイトの並びで、選択肢が1つ以上あるものだけ。 */

@@ -35,8 +35,9 @@ interface PageSummary {
 export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef, chain: ReadonlyArray<string>) {
   const { source } = ref
   const fetched = yield* fetchSource(ref)
-  const expanded = source.host === "docs.github.com" ? yield* expandGithubLiquid(fetched.text, ref, fetched.revision) : undefined
-  const text = expanded?.text ?? fetched.text
+  const prepared = source.prepare(fetched.text)
+  const expanded = source.host === "docs.github.com" ? yield* expandGithubLiquid(prepared, ref, fetched.revision) : undefined
+  const text = expanded?.text ?? prepared
   const variables = yield* loadVariables(text, source, fetched.revision)
   const siteData = yield* loadSiteData(text, source, fetched.revision)
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)

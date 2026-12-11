@@ -26,7 +26,7 @@ import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
 
 export { NOT_FOUND_PAGE_DIRECTORY, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
-import { renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
+import { flavorOf, renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */
 export type SiteNavItem = NavItem
@@ -223,7 +223,7 @@ export const articleOf = (site: Site, page: SitePage): Article => {
   const { data } = page.primary
   return {
     id: page.id,
-    flavor: hostOf(page.id) === "docs.github.com" ? "github" : "vscode",
+    flavor: flavorOf(hostOf(page.id)),
     source: hostLabel(hostOf(page.id)),
     title: data.title,
     shortTitle: data.shortTitle,

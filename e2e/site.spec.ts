@@ -38,8 +38,6 @@ test.describe("訳したページの画面", () => {
 
     // 枠の上の辺に、非公式の機械翻訳であることと、原文への道をいつも出す。
     const bar = page.getByRole("banner")
-    // 一覧への道は、そのサイトの訳したページの一覧へ向ける。
-    await expect(bar.getByRole("link", { name: "訳したページの一覧" })).toHaveAttribute("href", "/list/code.visualstudio.com/")
     await expect(bar.getByRole("button", { name: /非公式の機械翻訳/ })).toBeVisible()
     await expect(bar.getByRole("link", { name: /原文/ })).toHaveAttribute("href", "https://code.visualstudio.com/docs/editing/codebasics")
 
@@ -64,7 +62,6 @@ test.describe("訳したページの画面", () => {
 
     const origin = page.getByRole("navigation", { name: "GitHub Docsのサイト" })
     await expect(origin.getByRole("link", { name: "GitHub Docs" })).toHaveAttribute("href", "https://docs.github.com/en")
-    await expect(page.getByRole("banner").getByRole("link", { name: "訳したページ" })).toBeVisible()
 
     const crumbs = page.getByRole("navigation", { name: "パンくずリスト" })
     await expect(crumbs.getByRole("link", { name: "ホーム" })).toHaveAttribute("href", "/list/")

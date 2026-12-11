@@ -120,7 +120,7 @@ test.describe("キーボード", () => {
     await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused()
   })
 
-  test("狭い画面の設定の窓は、キーボードだけで配色を切り替えられ、一覧へも行ける", async ({ page }) => {
+  test("狭い画面の設定の窓は、キーボードだけで配色を切り替えられる", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(VSCODE_PAGE)
 
@@ -133,7 +133,8 @@ test.describe("キーボード", () => {
     await theme.focus()
     await page.keyboard.press("Space")
     await expect(theme).toHaveAttribute("aria-checked", "true")
-    await expect(dialog.getByRole("link", { name: "訳したページの一覧" })).toHaveAttribute("href", "/list/code.visualstudio.com/")
+    // 帯と同じく、設定の窓にも一覧へのボタンを置かない。
+    await expect(dialog.getByRole("link", { name: "訳したページの一覧" })).toHaveCount(0)
   })
 })
 
@@ -147,8 +148,8 @@ test.describe("読み上げ", () => {
         - button "非公式の機械翻訳 code.visualstudio.com/docs/editing/codebasics"
         - link "原文(英語)を開く"
         - navigation "サイト":
+          - /children: equal
           - button "訳したページを探す"
-          - link "訳したページの一覧"
           - button /見た目:/
           - switch "動き"
           - switch "ダークモード"
@@ -162,7 +163,7 @@ test.describe("読み上げ", () => {
       - banner:
         - link "ドキュメント日本語訳"
         - navigation "サイト":
-          - link "訳したページの一覧"
+          - /children: equal
           - button /見た目:/
           - switch "動き"
           - switch "ダークモード"

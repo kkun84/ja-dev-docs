@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { axeViolations, expect, test } from "./fixtures.ts"
+import { axeViolations, expect, test, useSkin } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
@@ -16,7 +16,8 @@ const openAbout = async (page: Page) => {
 }
 
 // 「アクセス権限」で探した結果に、GitHub Docsのページが出ている。
-const expectFound = (page: Page) => expect(page.getByRole("status").getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
+const expectFound = (page: Page) =>
+  expect(page.getByRole("list", { name: "検索の結果" }).getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
 
 // 画面が横にはみ出していない。
 const expectNoOverflow = async (page: Page) => {
@@ -106,6 +107,8 @@ test.describe("訳したページを囲む枠", () => {
     const about = page.locator("#about")
     await expect(about).toBeVisible()
     await expect(about.getByText("原文のサイトの運営者とは関係ありません")).toBeVisible()
+    // 狭い画面の帯で省いた原文のURLも、ここでは全文を読める。
+    await expect(about.getByText("https://code.visualstudio.com/docs/editing/codebasics", { exact: true })).toBeVisible()
     await expect(about.getByRole("link", { name: /原文\(英語\)を開く/ })).toHaveAttribute(
       "href",
       "https://code.visualstudio.com/docs/editing/codebasics"
@@ -157,7 +160,8 @@ test.describe("一覧とトップ", () => {
     const field = await openLookup(page)
 
     await field.fill("https://code.visualstudio.com/docs/editing/codebasics")
-    await expect(page.getByRole("status").getByRole("link", { name: /日本語訳を開く/ })).toHaveAttribute("href", VSCODE_PAGE)
+    await expect(page.getByRole("status")).toHaveText("日本語訳を開けます。")
+    await expect(page.getByRole("link", { name: /日本語訳を開く/ })).toHaveAttribute("href", VSCODE_PAGE)
     await field.press("Enter")
 
     await expect(page).toHaveURL(VSCODE_PAGE)
@@ -323,7 +327,7 @@ test.describe("アクセシビリティ", () => {
   ] as const
 
   for (const [name, path] of pages) {
-    test(`${name}にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+    test(`${name}にWCAG 2.2 AAの違反が無い`, async ({ page }) => {
       await page.goto(path)
 
       expect(await axeViolations(page)).toStrictEqual([])
@@ -331,7 +335,7 @@ test.describe("アクセシビリティ", () => {
   }
 
   for (const [name, path] of pages.slice(0, 2).concat([["トップ", "/"]])) {
-    test(`ダークの配色でも、${name}にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+    test(`ダークの配色でも、${name}にWCAG 2.2 AAの違反が無い`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: "dark" })
       await page.goto(path)
 
@@ -347,13 +351,7 @@ test.describe("アクセシビリティ", () => {
         ["訳したページ", VSCODE_PAGE]
       ] as const) {
         test(`見た目「${skin}」の${theme === "light" ? "明るい" : "暗い"}配色でも、${name}に違反が無い`, async ({ page }) => {
-          await page.addInitScript(
-            ([s, t]) => {
-              localStorage.setItem("skin", s)
-              localStorage.setItem("theme", t)
-            },
-            [skin, theme] as const
-          )
+          await useSkin(page, skin, theme)
           await page.goto(path)
           await expect(page.locator("html")).toHaveAttribute("data-skin", skin)
 

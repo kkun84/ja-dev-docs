@@ -97,18 +97,27 @@ const SiteRow = <M>(h: Html.H<M>, host: CatalogHost) =>
       )
   )
 
-/** 一覧を絞り込む欄。site/client.tsが、`data-filter-text`を持つ項目を入力で絞る。 */
+/**
+ * 一覧を絞り込む欄。site/preferences.tsが、`data-filter-text`を持つ項目を入力で絞り、残った数を読み上げの欄に書く。
+ * 名前は、入力すると消える薄い字ではなく、欄の上に見える字で書く。
+ */
 const Filter = <M>(h: Html.H<M>, label: string, target: string) =>
-  h.label
-    .class("filter")
+  h.div
+    .class("filter-block")
     .children(
-      icon(h, "search"),
-      h.input
-        .attr("type", "search")
-        .attr("placeholder", label)
-        .attr("aria-label", label)
-        .attr("autocomplete", "off")
-        .attr("data-filter", target)
+      h.label.class("filter-name").attr("for", `filter-${target}`).children(label),
+      h.div
+        .class("filter")
+        .children(
+          icon(h, "search"),
+          h.input
+            .attr("id", `filter-${target}`)
+            .attr("type", "search")
+            .attr("placeholder", "題名やURLの一部")
+            .attr("autocomplete", "off")
+            .attr("data-filter", target)
+        ),
+      h.p.class("visually-hidden").attr("role", "status").attr("data-filter-status", target)
     )
 
 /** これより多いサイトがあれば、絞り込みの欄を出す。 */

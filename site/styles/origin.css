@@ -958,6 +958,13 @@
 
 .setting-dropdown-trigger,
 .docs-feature-lifecycle-trigger {
+  /* 押せる大きさを24px四方にする(WCAG 2.5.8)。行の高さは変えない。 */
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-block: -0.25rem;
+  vertical-align: middle;
   padding: 0 0.15rem;
   border: 0;
   background: none;

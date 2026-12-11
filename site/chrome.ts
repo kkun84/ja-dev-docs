@@ -74,7 +74,10 @@ export const icon = <M>(h: Html.H<M>, name: IconName, className = "icon") =>
 export const Seal = <M>(h: Html.H<M>, label: string | null = `${SITE_NAME}のトップへ`) =>
   label === null
     ? h.span.class("seal").attr("aria-hidden", "true").children("訳")
-    : h.a.class("seal").attr("href", "/").attr("aria-label", label).children("訳")
+    : h.a
+        .class("seal")
+        .attr("href", "/")
+        .children(h.span.attr("aria-hidden", "true").children("訳"), h.span.class("visually-hidden").children(label))
 
 /** 探す窓を開くボタン。 */
 const SearchButton = <M>(h: Html.H<M>) =>
@@ -84,7 +87,7 @@ const SearchButton = <M>(h: Html.H<M>) =>
     .attr("popovertarget", POPOVERS.search)
     .attr("aria-label", "訳したページを探す")
     .attr("aria-keyshortcuts", "/ Control+K Meta+K")
-    .children(icon(h, "search"), h.kbd.class("wide-only").attr("aria-hidden", "true").children("/"))
+    .children(icon(h, "search"))
 
 /** 2つの絵のどちらかを選ぶ切り替え。`pref`は、site/head.tsが<html>に書く設定の名前。 */
 const Switch = <M>(h: Html.H<M>, pref: "motion" | "theme", label: string, off: IconName, on: IconName) =>
@@ -165,9 +168,14 @@ const Pop = <M, C extends View.Children<M, never>>(h: Html.H<M>, id: string, lab
   h.div.class(`pop ${className}`).attr("id", id).attr("popover", "").attr("role", "dialog").attr("aria-label", label).children(children)
 
 /** どの画面にもある窓。見た目と、狭い画面の設定。探す窓は、トップには無い(入力欄が画面にある)。 */
-const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
+const CommonPops = <M>(h: Html.H<M>, search: boolean, list: string) => [
   search
-    ? Pop(h, POPOVERS.search, "原文のURLから開く、または訳したページを探す", "pop-search", [islandSlot(h, "search", { autofocus: true })])
+    ? Pop(h, POPOVERS.search, "原文のURLから開く、または訳したページを探す", "pop-search", [
+        islandSlot(h, "search", { autofocus: true }),
+        h.p
+          .class("pop-hint")
+          .children(h.kbd.children("/"), "キーか、", h.kbd.children("Ctrl+K"), "(macOSでは", h.kbd.children("Command+K"), ")でも開けます。")
+      ])
     : null,
   Pop(h, POPOVERS.skins, "見た目", "skins", [skinsHeading(h), SkinGrid(h)]),
   Pop(h, POPOVERS.settings, "見た目と配色と動き", "skins", [
@@ -178,25 +186,33 @@ const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
       .children(
         h.div.class("settings-row").children(h.span.children("ダークモード"), ThemeSwitch(h)),
         h.div.class("settings-row").children(h.span.children("動き"), MotionSwitch(h))
-      )
+      ),
+    // 狭い画面では、訳したページの帯から一覧のボタンを外す。一覧へは、ここから行ける。
+    h.a.class("button settings-list").attr("href", list).children(icon(h, "list"), "訳したページの一覧")
   ])
 ]
+
+/** キーボードで最初に届く、本文へ飛ぶリンク。フォーカスしたときだけ見える。 */
+const SkipLink = <M>(h: Html.H<M>) => h.a.class("skip").attr("href", "#main").children("本文へ移動")
 
 /** 画面に固定する地と、帯の下に入った中身を隠す面。 */
 const Ground = <M>(h: Html.H<M>) => [h.div.class("backdrop").attr("aria-hidden", "true"), h.div.class("frame").attr("aria-hidden", "true")]
 
 /** このサイトの画面(トップ、一覧、翻訳のリクエスト、開けないURL)の枠と帯。トップには探すボタンを置かない。 */
 export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
+  SkipLink(h),
   ...Ground(h),
-  h.header
-    .class("bar")
-    .children(
-      Seal(h, page === "home" ? null : `${SITE_NAME}のトップへ`),
-      h.a.class("bar-name").attr("href", "/").children(SITE_NAME),
-      h.span.class("bar-gap"),
-      Tools(h, { search: page !== "home", list: "/list/" })
-    ),
-  ...CommonPops(h, page !== "home")
+  h.header.class("bar").children(
+    Seal(h, page === "home" ? null : `${SITE_NAME}のトップへ`),
+    // 狭い画面では、<wbr>の所で2行に折る(site/styles/own.css)。読み上げの名前は1語のまま。
+    h.a
+      .class("bar-name")
+      .attr("href", "/")
+      .children(h.span.children("開発者ドキュメント", h.el("wbr"), "日本語訳")),
+    h.span.class("bar-gap"),
+    Tools(h, { search: page !== "home", list: "/list/" })
+  ),
+  ...CommonPops(h, page !== "home", "/list/")
 ]
 
 /** 訳したページの帯に出す、原文の情報。 */
@@ -214,6 +230,7 @@ interface Source {
 export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>, source: Source, about: C) => {
   const { host, pathname } = new URL(source.url)
   return [
+    SkipLink(h),
     ...Ground(h),
     h.div.class("rim").attr("aria-hidden", "true"),
     h.header.class("bar").children(
@@ -236,6 +253,6 @@ export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>
       Tools(h, { search: true, list: source.list })
     ),
     Pop(h, POPOVERS.about, "この訳について", "pop-about", about),
-    ...CommonPops(h, true)
+    ...CommonPops(h, true, source.list)
   ]
 }

@@ -67,6 +67,33 @@ const describeUnsupported = (lookup: Extract<LookupResult, { readonly host: stri
     ? `${lookup.host}には、まだ対応していません。`
     : `${lookup.host}のこのURLは開けません。Enterpriseの版のページには、まだ対応していません。`
 
+/** 入力が変わるたびに読み上げる、短い知らせ。 */
+const announce = (
+  model: { readonly query: string; readonly hits: ReadonlyArray<SearchHit>; readonly status: typeof Status.Type },
+  page: string | undefined,
+  unsupported: string | undefined
+): string => {
+  if (page !== undefined) {
+    return "日本語訳を開けます。"
+  }
+  if (unsupported !== undefined) {
+    return unsupported
+  }
+  if (model.query.trim() === "") {
+    return ""
+  }
+  if (model.status === "searching") {
+    return "探しています。"
+  }
+  if (model.status === "failed") {
+    return "検索できませんでした。"
+  }
+  if (model.status === "done") {
+    return model.hits.length === 0 ? "見つかりませんでした。" : `${model.hits.length}件見つかりました。`
+  }
+  return ""
+}
+
 const SearchNoDeps = Html.component({
   name: "Search",
   props: Schema.Struct({
@@ -119,11 +146,15 @@ const SearchNoDeps = Html.component({
           ),
           h.button.class("lookup-go").attr("type", "submit").children("開く")
         ),
+      // 読み上げる知らせ。打つたびに結果の一覧を全部読まないよう、短い文だけを置き、欄は初めから置いておく。
+      h.p
+        .class("visually-hidden")
+        .attr("role", "status")
+        .children(announce(model, page, unsupported)),
       lookup === undefined
         ? null
         : h.div
             .class("lookup-results")
-            .attr("role", "status")
             .children(
               page === undefined
                 ? null
@@ -134,15 +165,17 @@ const SearchNoDeps = Html.component({
               unsupported === undefined ? null : h.p.children(unsupported),
               model.status === "failed" ? h.p.children("検索できませんでした。") : null,
               model.status === "done" && model.hits.length === 0 ? h.p.children("見つかりませんでした。") : null,
-              h.ul.children(
-                model.hits.map((hit) =>
-                  h.li
-                    .key(hit.url)
-                    .children(
-                      h.a.attr("href", hit.url).children(h.span.class("search-title").children(hit.title), h.span.children(hit.excerpt))
-                    )
+              h.ul
+                .attr("aria-label", "検索の結果")
+                .children(
+                  model.hits.map((hit) =>
+                    h.li
+                      .key(hit.url)
+                      .children(
+                        h.a.attr("href", hit.url).children(h.span.class("search-title").children(hit.title), h.span.children(hit.excerpt))
+                      )
+                  )
                 )
-              )
             )
     )
   }

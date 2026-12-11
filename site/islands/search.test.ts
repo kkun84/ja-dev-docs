@@ -31,6 +31,8 @@ describe("Search", () => {
 
       yield* search.expect(Locator.tag("a")).toHaveAttribute("href", hit.url)
       yield* search.expect(Locator.className("search-title")).toHaveText("アクセス権限")
+      // 読み上げるのは件数だけにする。
+      yield* search.expect(status).toHaveText("1件見つかりました。")
       expect((yield* Ref.get(queries)).at(-1)).toBe("アクセス")
     }).pipe(Effect.scoped)
   )
@@ -55,7 +57,8 @@ describe("Search", () => {
 
       yield* search.type(input, "")
 
-      yield* search.expect(Locator.attr("role", "status")).toHaveCount(0)
+      yield* search.expect(Locator.className("lookup-results")).toHaveCount(0)
+      yield* search.expect(status).toHaveText("")
     }).pipe(Effect.scoped)
   )
 

@@ -290,7 +290,7 @@ test.describe("本文の部品のアクセシビリティ", () => {
   ] as const
 
   for (const [name, flavor, markdown] of samples) {
-    test(`${name}の部品にWCAG 2.1 AAの違反が無い`, async ({ page }) => {
+    test(`${name}の部品にWCAG 2.2 AAの違反が無い`, async ({ page }) => {
       await open(page, flavor, markdown)
       await expect(page.locator(".island").first()).toBeAttached()
 

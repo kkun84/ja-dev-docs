@@ -129,16 +129,26 @@ const guidance = (): Element =>
     text(".")
   ])
 
+// 原文のサイトのページの末尾にある、先頭へ戻るボタン。原文のMarkdownの末尾に書いてあるが、中身が空のリンクになる。
+const isScrollToTop = (node: RootContent): boolean => isElement(node) && node.tagName === "a" && node.properties.id === "scroll-to-top"
+
+const isScrollToTopParagraph = (node: RootContent): boolean =>
+  isScrollToTop(node) ||
+  (isElement(node) &&
+    node.tagName === "p" &&
+    node.children.some((child) => isScrollToTop(child)) &&
+    node.children.every((child) => isScrollToTop(child) || isBlank(child)))
+
 const divider = (): Element => element("hr", { className: ["release-section-divider"], ariaHidden: "true" }, [])
 
 /**
  * VS Codeのリリースノートを、原文のサイトと同じ形にする。「Release highlights」の節を`section`で囲み、
- * その後に更新の案内を置き、ほかの`##`の前に区切り線を入れる。
+ * その後に更新の案内を置き、ほかの`##`の前に区切り線を入れる。末尾の先頭へ戻るボタンは除く。
  */
 const shapeReleaseNotes = (tree: Root): void => {
   const out: Array<RootContent> = []
   let highlights: Element | undefined
-  for (const node of tree.children) {
+  for (const node of tree.children.filter((child) => !isScrollToTopParagraph(child))) {
     const isH2 = isElement(node) && node.tagName === "h2"
     if (isH2 && highlights !== undefined) {
       out.push(guidance())

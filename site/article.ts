@@ -23,7 +23,7 @@ const Attributions = <M>(h: Html.H<M>, article: Article) =>
     .class("attribution-block")
     .attr("data-pagefind-ignore", "all")
     .children(
-      Seal(h, null),
+      Seal(h),
       h.div.children(
         article.variants.map((variant, index) => {
           const { attribution } = variant

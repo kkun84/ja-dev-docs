@@ -144,7 +144,7 @@ test.describe("読み上げ", () => {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - link "「ドキュメントを和訳します！」のトップへ"
+        - link "ドキュメントを和訳します！"
         - button "非公式の機械翻訳 code.visualstudio.com/docs/editing/codebasics"
         - link "原文(英語)を開く"
         - navigation "サイト":
@@ -156,7 +156,7 @@ test.describe("読み上げ", () => {
     `)
   })
 
-  test("トップの帯は、探すボタンを置かず、入力欄を本文に置く", async ({ page }) => {
+  test("トップの帯は、ほかの画面と同じ道具を置き、名乗りを今のページと伝える", async ({ page }) => {
     await page.goto("/")
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
@@ -164,10 +164,12 @@ test.describe("読み上げ", () => {
         - link "ドキュメントを和訳します！"
         - navigation "サイト":
           - /children: equal
+          - button "訳したページを探す"
           - button /見た目:/
           - switch "動き"
           - switch "ダークモード"
     `)
+    await expect(page.getByRole("banner").getByRole("link")).toHaveAttribute("aria-current", "page")
   })
 
   test("一覧の絞り込みは、残った件数を読み上げの欄で伝える", async ({ page }) => {

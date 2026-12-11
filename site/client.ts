@@ -371,28 +371,34 @@ const main = Effect.forEach([...document.querySelectorAll<HTMLElement>("[data-is
   Effect.flatMap((layers) => Layer.launch(Layer.mergeAll(Layer.empty, ...layers)))
 )
 
-// 入力欄への近道。`/`か、CtrlかCommandと`K`で、検索の窓を開く。窓の無い画面(トップ)では、画面の入力欄へ移る。
+// 入力欄への近道。`/`か、CtrlかCommandと`K`で、検索の窓を開く。窓の無い画面(トップ)では、本文の入力欄へ移る。
+// 帯の探すボタンも、トップでは同じく本文の入力欄へ移る。
 const SEARCH_POPOVER = "search"
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
 
+/** 検索の入力欄を出す。出せたかを返す。 */
+const openSearch = (): boolean => {
+  const popover = document.querySelector<HTMLElement>(`#${SEARCH_POPOVER}`)
+  if (popover !== null) {
+    popover.showPopover()
+    return true
+  }
+  const input = document.querySelector<HTMLInputElement>(".lookup input")
+  input?.focus()
+  return input !== null
+}
+
 document.addEventListener("keydown", (event) => {
   const combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"
   const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing(event.target)
-  if (!combo && !slash) {
-    return
+  if ((combo || slash) && openSearch()) {
+    event.preventDefault()
   }
-  const popover = document.querySelector<HTMLElement>(`#${SEARCH_POPOVER}`)
-  const input = document.querySelector<HTMLInputElement>(".lookup input")
-  if (popover === null && input === null) {
-    return
-  }
-  event.preventDefault()
-  if (popover === null) {
-    input?.focus()
-  } else {
-    popover.showPopover()
-  }
+})
+
+document.querySelector("[data-search-in-page]")?.addEventListener("click", () => {
+  openSearch()
 })
 
 // 枠の「原文」は、読んでいる見出しの位置で原文を開く。見出しのIDは原文のサイトと同じにしてある。

@@ -30,6 +30,46 @@ const expectNoOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
+// これから1.5秒の間に、移り変わりの擬似要素で動いたアニメーションを、毎フレーム書き留める。
+// 「::view-transition-new(root) reveal」のように、擬似要素とアニメーションの名前で返す。
+const recordTransitions = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<ReadonlyArray<string>>((resolve) => {
+        const seen = new Set<string>()
+        const started = performance.now()
+        const tick = () => {
+          for (const animation of document.getAnimations()) {
+            const { effect } = animation
+            if (effect instanceof KeyframeEffect && effect.pseudoElement !== null) {
+              seen.add(`${effect.pseudoElement} ${animation instanceof CSSAnimation ? animation.animationName : ""}`)
+            }
+          }
+          if (performance.now() - started < 1500) {
+            requestAnimationFrame(tick)
+          } else {
+            resolve([...seen])
+          }
+        }
+        tick()
+      })
+  )
+
+// 開いたページが受け取った、ページをまたぐ移り変わりの種類。移り変わりが無ければnull。
+// 先にpage.addInitScript(recordReveal)で、受け取ったものを残しておく。
+const recordReveal = () => {
+  addEventListener("pagereveal", (event) => {
+    Object.assign(globalThis, { revealed: event.viewTransition })
+  })
+}
+const revealedTypes = async (page: Page) => {
+  await page.waitForFunction(() => "revealed" in globalThis)
+  return page.evaluate(() => {
+    const revealed: unknown = Reflect.get(globalThis, "revealed")
+    return revealed instanceof ViewTransition ? [...revealed.types] : revealed
+  })
+}
+
 // トップを開き、入力欄を返す。
 const openLookup = async (page: Page) => {
   await page.goto("/")
@@ -44,8 +84,6 @@ test.describe("訳したページの画面", () => {
 
     // 枠の上の辺に、非公式の機械翻訳であることと、原文への道をいつも出す。
     const bar = page.getByRole("banner")
-    // 一覧への道は、そのサイトの訳したページの一覧へ向ける。
-    await expect(bar.getByRole("link", { name: "訳したページの一覧" })).toHaveAttribute("href", "/list/code.visualstudio.com/")
     await expect(bar.getByRole("button", { name: /非公式の機械翻訳/ })).toBeVisible()
     await expect(bar.getByRole("link", { name: /原文/ })).toHaveAttribute("href", "https://code.visualstudio.com/docs/editing/codebasics")
 
@@ -70,7 +108,6 @@ test.describe("訳したページの画面", () => {
 
     const origin = page.getByRole("navigation", { name: "GitHub Docsのサイト" })
     await expect(origin.getByRole("link", { name: "GitHub Docs" })).toHaveAttribute("href", "https://docs.github.com/en")
-    await expect(page.getByRole("banner").getByRole("link", { name: "訳したページ" })).toBeVisible()
 
     const crumbs = page.getByRole("navigation", { name: "パンくずリスト" })
     await expect(crumbs.getByRole("link", { name: "ホーム" })).toHaveAttribute("href", "/list/")
@@ -104,6 +141,24 @@ test.describe("訳したページの画面", () => {
     await expect(group).toHaveJSProperty("open", !wasOpen)
     await expect(page).toHaveURL(GITHUB_PAGE)
   })
+
+  for (const [name, path] of [
+    ["VS Code", VSCODE_PAGE],
+    ["GitHub Docs", GITHUB_PAGE]
+  ] as const) {
+    test(`${name}の本文の見出しは、見出しへのリンクにしても、リンクの色でなく見出しの色で出す`, async ({ page }) => {
+      await page.goto(path)
+
+      const colors = await page
+        .locator("article :is(h2, h3) a")
+        .evaluateAll((links) => links.map((link) => [getComputedStyle(link).color, getComputedStyle(link.closest("h2, h3") ?? link).color]))
+
+      expect(colors.length).toBeGreaterThan(0)
+      for (const [link, heading] of colors) {
+        expect(link).toBe(heading)
+      }
+    })
+  }
 })
 
 test.describe("訳したページを囲む枠", () => {
@@ -298,6 +353,18 @@ test.describe("帯の設定", () => {
     await expect(theme).toHaveAttribute("aria-checked", "true")
   })
 
+  test("配色を切り替えると、帯も本文と同じく押した所から円く広がって変わる", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
+    await page.goto(VSCODE_PAGE)
+
+    const moved = recordTransitions(page)
+    await page.getByRole("banner").getByRole("switch", { name: "ダークモード" }).click()
+
+    const names = await moved
+    expect(names).toContain("::view-transition-new(root) reveal")
+    expect(names.filter((name) => name.includes("(bar)"))).toEqual([])
+  })
+
   test("狭い画面では、見た目と配色と動きを1つの窓にまとめる", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: "light" })
@@ -316,12 +383,54 @@ test.describe("帯の設定", () => {
   })
 })
 
+test.describe("ページをまたぐ移り変わり", () => {
+  test("トップから訳したページを開くと浮かび上がり、戻ると沈む。回線が遅くても毎回そうなる", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    // 本番の回線では、開くときの移り変わりが飛ぶことがあった。遅さを足して、本番に近づける。
+    const cdp = await context.newCDPSession(page)
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 150,
+      downloadThroughput: -1,
+      uploadThroughput: -1
+    })
+    await page.addInitScript(recordReveal)
+    await page.goto("/")
+    // 見出しの下の例の、前に足した形のURL。
+    const link = page
+      .getByRole("definition")
+      .filter({ has: page.locator(".url-added") })
+      .getByRole("link")
+    // 開いて戻るのを、残りの回数だけ順に繰り返す。
+    const roundTrips = async (left: number): Promise<void> => {
+      if (left === 0) {
+        return
+      }
+      await link.click()
+      await page.waitForURL((url) => url.pathname !== "/")
+      expect(await revealedTypes(page)).toEqual(["open"])
+      await page.goBack()
+      await page.waitForURL((url) => url.pathname === "/")
+      expect(await revealedTypes(page)).toEqual(["close"])
+      await roundTrips(left - 1)
+    }
+
+    await roundTrips(6)
+  })
+})
+
 test.describe("リリースノート", () => {
   test("題名の下に、原文と同じくリリース日、エディション、ダウンロードの一覧を出す", async ({ page }) => {
     await page.goto("/code.visualstudio.com/updates/v1_146/")
 
     await expect(page.locator(".release-metadata")).toHaveText(/Release date: November 11, 2026\s*Stable/)
     const downloads = page.locator(".release-downloads")
+    // 開閉の印と見出しは同じ1行に並ぶ。見出しがブロックのままだと、印だけが上の行に残る。
+    const summary = downloads.locator("summary")
+    const heading = summary.getByRole("heading", { name: "Downloads for 1.146.0" })
+    const [summaryBox, headingBox] = await Promise.all([summary.boundingBox(), heading.boundingBox()])
+    // 見出しが印と同じ行にあれば、見出しの上端は開閉部の一行目の中に収まる。
+    expect((headingBox?.y ?? 0) - (summaryBox?.y ?? 0)).toBeLessThan(headingBox?.height ?? 0)
     await downloads.getByText("Downloads for 1.146.0").click()
     await expect(downloads.getByRole("link", { name: "Apple silicon" })).toHaveAttribute(
       "href",

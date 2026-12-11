@@ -45,8 +45,10 @@ describe("groupPages", () => {
 describe("節とホスト", () => {
   it("節とホストの名前", () => {
     expect(sectionOf("docs.github.com/en/copilot/how-tos/x")).toBe("docs.github.com/en/copilot")
+    expect(sectionOf("mermaid.js.org/syntax/flowchart")).toBe("mermaid.js.org/syntax")
     expect(hostOf("docs.github.com/en")).toBe("docs.github.com")
     expect(hostLabel("docs.github.com")).toBe("GitHub Docs")
+    expect(hostLabel("mermaid.js.org")).toBe("Mermaid")
     expect(hostLabel("example.com")).toBe("example.com")
   })
 })
@@ -75,6 +77,7 @@ describe("一覧", () => {
     expect(catalog.map((host) => [host.host, host.count])).toStrictEqual([
       ["code.visualstudio.com", 0],
       ["docs.github.com", 0],
+      ["mermaid.js.org", 0],
       ["example.com", 1]
     ])
   })
@@ -237,12 +240,29 @@ describe("見出しのID", () => {
       "_troubleshoot-search-performance-and-excessive-ripgrep-processes"
     ])
   })
+
+  // 期待するIDは、Mermaidの文書の中のリンクが指しているもの。
+  it("Mermaidの見出しは、VitePressと同じく記号をハイフンにし、数字で始まれば前に_を付ける", () => {
+    expect(
+      headingIds(
+        ["1. Using the Mermaid Live Editor", "Bottom to Top (`BT:`) (v11.0.0+)", "AI Agent Skills for Mermaid v13", "Classes", "Classes"],
+        "mermaid.js.org"
+      )
+    ).toStrictEqual([
+      "_1-using-the-mermaid-live-editor",
+      "bottom-to-top-bt-v11-0-0",
+      "ai-agent-skills-for-mermaid-v13",
+      "classes",
+      "classes-1"
+    ])
+  })
 })
 
 describe("帰属表示", () => {
   it("原文のサイトごとのライセンスを返す", () => {
     expect(licenseOf("https://docs.github.com/en/x").name).toBe("CC BY 4.0")
     expect(licenseOf("https://code.visualstudio.com/docs/x").name).toBe("CC BY 3.0 US")
+    expect(licenseOf("https://mermaid.js.org/syntax/flowchart.html").name).toBe("MIT License")
   })
 
   it("原文のコミットの時点のファイルのURLを作る", () => {

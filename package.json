@@ -25,6 +25,7 @@
     "github-slugger": "2.0.0",
     "hast-util-to-string": "3.0.1",
     "mdast-util-to-string": "4.0.0",
+    "mermaid": "12.4.1",
     "rehype-raw": "7.0.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",

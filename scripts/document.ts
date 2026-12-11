@@ -24,6 +24,9 @@ export const ASSETS = "/_site"
 /** VS Codeのページで使うCodiconsのCSS。フォントと一緒にASSETSの下へ写す。 */
 export const CODICONS = `${ASSETS}/codicons/codicon.css`
 
+/** Mermaidのページで、図を描くスクリプト(site/diagrams.ts)。Mermaidを分けたファイルと一緒に、ASSETSの下に書く。 */
+export const DIAGRAMS = `${ASSETS}/diagrams/diagrams.js`
+
 // 部品(site/chrome.tsのislandSlot)が置いた島の場所。訳文からはdata-islandを通さないので、ここに当たるのは部品が置いたものだけ。
 const SLOT = /<(div|span) class="island island-[\w-]+" data-island="([\w-]+)"(?: data-island-props="([^"]*)")?><\/\1>/g
 
@@ -83,6 +86,10 @@ export const fillIslands = (html: string, common: ReadonlyMap<string, Island>): 
     return result + html.slice(last)
   })
 
+// ページをまたぐ移り変わりを使う宣言。style.cssに置くと、Chromeが開いた先のページでstyle.cssを読み終える前に
+// 宣言の有無を決めることがあり、移り変わりが飛ぶ。大きなページほど起きやすい。<head>に直接書けば、必ず先に読む。
+const VIEW_TRANSITION_OPT_IN = "@view-transition{navigation:auto}"
+
 /** effect/uiがサーバーで描画した画面。 */
 export interface Rendered {
   readonly html: string
@@ -91,11 +98,12 @@ export interface Rendered {
   readonly bodyAttributes: string
 }
 
-/** 1枚のHTML文書にする。`styles`は、サイトのCSSのほかに読むCSS。 */
+/** 1枚のHTML文書にする。`styles`と`scripts`は、サイトのCSSとJSのほかに読むもの。 */
 export const documentOf = (
   rendered: Rendered,
   common: ReadonlyMap<string, Island>,
-  styles: ReadonlyArray<string> = []
+  styles: ReadonlyArray<string> = [],
+  scripts: ReadonlyArray<string> = []
 ): Effect.Effect<string, IslandRenderError> =>
   fillIslands(rendered.html, common).pipe(
     Effect.map(
@@ -106,10 +114,11 @@ export const documentOf = (
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>${VIEW_TRANSITION_OPT_IN}</style>
 <script>${HEAD_SCRIPT}</script>
 ${rendered.head}
 ${[...styles, `${ASSETS}/style.css`].map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
-<script type="module" src="${ASSETS}/client.js"></script>
+${[`${ASSETS}/client.js`, ...scripts].map((src) => `<script type="module" src="${src}"></script>`).join("\n")}
 </head>
 <body ${rendered.bodyAttributes}>
 ${body}

@@ -1,10 +1,10 @@
-// サイトのHTMLの外に置くもの。ブラウザのJS、CSS、Codiconsのフォント、Pagefindの検索の索引。
+// サイトのHTMLの外に置くもの。ブラウザのJS、Mermaidの図を描くJS、CSS、Codiconsのフォント、Pagefindの検索の索引。
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { build } from "esbuild"
 import * as pagefind from "pagefind"
-import { ASSETS, CODICONS } from "./document.ts"
+import { ASSETS, CODICONS, DIAGRAMS } from "./document.ts"
 
 // 土台、このサイト独自の面、穴の奥の原文のサイトの作り、の順。
 const STYLES = ["base.css", "own.css", "origin.css"] as const
@@ -15,6 +15,18 @@ export const writeAssets = async (root: string, out: string): Promise<void> => {
     entryPoints: [join(root, "site/client.ts")],
     outfile: join(out, ASSETS, "client.js"),
     bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    minify: true,
+    logLevel: "warning"
+  })
+  // Mermaidの図を描くスクリプト。Mermaidは図の種類ごとに分けたファイルにし、使う図の分だけ読む。
+  await build({
+    entryPoints: [join(root, "site/diagrams.ts")],
+    outdir: join(out, dirname(DIAGRAMS)),
+    bundle: true,
+    splitting: true,
     format: "esm",
     platform: "browser",
     target: "es2022",

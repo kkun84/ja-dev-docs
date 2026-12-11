@@ -1,0 +1,57 @@
+{
+  "url": "https://mermaid.js.org/intro",
+  "repo": "mermaid-js/mermaid",
+  "file": "docs/intro/index.md",
+  "commit": "a0f063ce84eed64854ac29d21bc43f08250d18ef",
+  "translatedAt": "2026-12-11T02:46:33.504Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 90,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 90
+  },
+  "untranslated": [],
+  "headings": [
+    "About Mermaid",
+    "Diagram Types",
+    "Flowchart",
+    "Sequence diagram",
+    "Use case diagram",
+    "Gantt diagram",
+    "Class diagram",
+    "Git graph",
+    "Entity Relationship Diagram - :exclamation: experimental",
+    "User Journey Diagram",
+    "Quadrant Chart",
+    "XY Chart",
+    "Installation",
+    "CDN",
+    "Deploying Mermaid",
+    "Mermaid API:",
+    "Sibling projects",
+    "Request for Assistance",
+    "Contributors",
+    "Requirements",
+    "Development Installation",
+    "Lint",
+    "Test",
+    "Release",
+    "Security and safe diagrams",
+    "Reporting vulnerabilities",
+    "Appreciation"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 90,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 8.381
+    }
+  ]
+}

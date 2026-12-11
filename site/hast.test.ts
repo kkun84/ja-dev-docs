@@ -122,6 +122,33 @@ describe("hastView", () => {
     })
   )
 
+  it.effect("Mermaidの図の置き場所は、図の書き方を文字のまま持つ", () =>
+    Effect.gen(function* () {
+      const source = 'flowchart LR\n  A["<b>x</b>"] --> B\n'
+      const html = yield* renderNodes(
+        [
+          {
+            type: "element",
+            tagName: "div",
+            properties: { className: ["mermaid-diagram"] },
+            children: [
+              {
+                type: "element",
+                tagName: "pre",
+                properties: {},
+                children: [{ type: "element", tagName: "code", properties: {}, children: [{ type: "text", value: source }] }]
+              }
+            ]
+          }
+        ],
+        { flavor: "mermaid" }
+      )
+
+      expect(html).toContain('<div class="mermaid-diagram" role="img" aria-label="Mermaidの図">')
+      expect(html).toContain('<pre class="mermaid-source"><code>flowchart LR\n  A["&lt;b&gt;x&lt;/b&gt;"] --&gt; B</code></pre>')
+    })
+  )
+
   it.effect("取り決めに無いdata-の属性を落とし、訳文から島の場所を作らせない", () =>
     Effect.gen(function* () {
       const html = yield* render(

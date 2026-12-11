@@ -13,7 +13,9 @@ const at = (url: string, file: string): LinkOrigin => {
 const vscode = at("https://code.visualstudio.com/docs/agents/overview", "docs/agents/overview.md")
 const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/v1_147.md")
 const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
+const mermaid = at("https://mermaid.js.org/syntax/flowchart.html", "docs/syntax/flowchart.md")
 const translated = new Set([
+  "mermaid.js.org/syntax/gantt",
   "code.visualstudio.com/docs/agents/quickstart",
   "code.visualstudio.com/updates/v1_146",
   "docs.github.com/en/copilot/y"
@@ -93,5 +95,24 @@ describe("rewriteLink", () => {
     expect(page("/copilot/y?view=all&tool=cli&platform=linux", github)).toBe("/docs.github.com/en/copilot/y?tool=cli&platform=linux")
     expect(page("/copilot/y?toolbar=1", github)).toBe("/docs.github.com/en/copilot/y")
     expect(page("/copilot/x?platform=mac", github)).toBe("https://docs.github.com/en/copilot/x?platform=mac")
+  })
+
+  it("Mermaidの相対リンクは、訳があればこのサイトへ、無ければ原文のサイトの.htmlのURLへ", () => {
+    expect(page("../syntax/gantt.md#syntax", mermaid)).toBe("/mermaid.js.org/syntax/gantt#syntax")
+    expect(page("../config/theming.md#per-diagram-defaults", mermaid)).toBe(
+      "https://mermaid.js.org/config/theming.html#per-diagram-defaults"
+    )
+    expect(page("../intro/index.md", mermaid)).toBe("https://mermaid.js.org/intro/")
+    expect(page("../index.md", mermaid)).toBe("https://mermaid.js.org/")
+  })
+
+  it("Mermaidの画像はリポジトリから読み、docs/の外はリポジトリのファイルへ、/始まりは原文のサイトへ", () => {
+    expect(media("img/flowchart.png", mermaid)).toBe(
+      "https://raw.githubusercontent.com/mermaid-js/mermaid/master/docs/syntax/img/flowchart.png"
+    )
+    expect(page("../../packages/mermaid/src/docs/syntax/flowchart.md", mermaid)).toBe(
+      "https://github.com/mermaid-js/mermaid/blob/master/packages/mermaid/src/docs/syntax/flowchart.md"
+    )
+    expect(media("/header.png", mermaid)).toBe("https://mermaid.js.org/header.png")
   })
 })

@@ -13,7 +13,8 @@ import { capture } from "./text.ts"
 
 const HOST_LABELS: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "VS Code"],
-  ["docs.github.com", "GitHub Docs"]
+  ["docs.github.com", "GitHub Docs"],
+  ["mermaid.js.org", "Mermaid"]
 ])
 
 /** 読者に見せる、原文のサイトの名前。 */
@@ -22,12 +23,21 @@ export const hostLabel = (host: string): string => HOST_LABELS.get(host) ?? host
 /** ページの場所から、原文のサイトのホスト名を取り出す。 */
 export const hostOf = (id: string): string => id.split("/")[0] ?? ""
 
-/** ページが属する節。VS Codeはdocs/agentsのように2階層、GitHub Docsはen/copilotのように2階層までで区切る。 */
-export const sectionOf = (id: string): string => id.split("/").slice(0, 3).join("/")
+// 節の深さ。VS Codeはdocs/agentsのように2階層、GitHub Docsはen/copilotのように2階層、Mermaidはsyntaxのように1階層。
+const SECTION_DEPTHS: ReadonlyMap<string, number> = new Map([["mermaid.js.org", 1]])
+const SECTION_DEPTH = 2
+
+/** ページが属する節。原文のサイトの、左のナビゲーションの区切りに合わせる。 */
+export const sectionOf = (id: string): string =>
+  id
+    .split("/")
+    .slice(0, 1 + (SECTION_DEPTHS.get(hostOf(id)) ?? SECTION_DEPTH))
+    .join("/")
 
 const HOST_HOMES: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "https://code.visualstudio.com/docs"],
-  ["docs.github.com", "https://docs.github.com/en"]
+  ["docs.github.com", "https://docs.github.com/en"],
+  ["mermaid.js.org", "https://mermaid.js.org/intro/"]
 ])
 
 /** 対象の原文のサイト。読者に見せる名前と、文書の入口のURL。 */
@@ -307,11 +317,39 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
   }
 }
 
+// VitePressの見出しのIDの規則(@mdit-vue/sharedのslugify)。分解した結合文字と制御文字を除き、記号と空白の並びを`-`1つにし、
+// 両端の`-`を除き、数字で始まれば`_`を付け、小文字にする。
+const VITEPRESS_SPECIAL = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g
+
+const vitepressSlug = (heading: string): string =>
+  heading
+    .normalize("NFKD")
+    .replaceAll(/[\u0300-\u036F]/g, "")
+    .split("")
+    .filter((char) => char >= " ")
+    .join("")
+    .replaceAll(VITEPRESS_SPECIAL, "-")
+    .replaceAll(/-{2,}/g, "-")
+    .replaceAll(/^-+|-+$/g, "")
+    .replace(/^(\d)/, "_$1")
+    .toLowerCase()
+
+// VitePressは、同じIDが続くと`-1`、`-2`と番号を付ける。
+const uniqueSlug = (slugger: GithubSlugger, slug: string): string => {
+  const seen = slugger.occurrences
+  const count = seen[slug] ?? 0
+  seen[slug] = count + 1
+  return count === 0 ? slug : `${slug}-${count}`
+}
+
 /**
  * 見出し1つのID。GitHub Docsはgithub-sluggerと同じ規則。VS Codeの原文のサイトは、その前に`_`を付け、
- * 続くハイフンを1つにまとめる(「Save / Auto Save」は`_save-auto-save`)。
+ * 続くハイフンを1つにまとめる(「Save / Auto Save」は`_save-auto-save`)。MermaidはVitePressの規則。
  */
 export const headingId = (slugger: GithubSlugger, heading: string, host: string): string => {
+  if (host === "mermaid.js.org") {
+    return uniqueSlug(slugger, vitepressSlug(heading))
+  }
   const slug = slugger.slug(heading)
   return host === "code.visualstudio.com" ? `_${slug.replaceAll(/-{2,}/g, "-")}` : slug
 }
@@ -344,8 +382,19 @@ const VSCODE_LICENSE: License = {
   author: "Microsoft Corporation and contributors"
 }
 
+const MERMAID_LICENSE: License = {
+  name: "MIT License",
+  url: "https://github.com/mermaid-js/mermaid/blob/master/LICENSE",
+  author: "Knut Sveidqvist and contributors"
+}
+
+const LICENSES: ReadonlyMap<string, License> = new Map([
+  ["docs.github.com", GITHUB_LICENSE],
+  ["mermaid.js.org", MERMAID_LICENSE]
+])
+
 /** 原文のURLから、帰属表示に出すライセンスを決める。 */
-export const licenseOf = (url: string): License => (URL.parse(url)?.hostname === "docs.github.com" ? GITHUB_LICENSE : VSCODE_LICENSE)
+export const licenseOf = (url: string): License => LICENSES.get(URL.parse(url)?.hostname ?? "") ?? VSCODE_LICENSE
 
 /** 原文のコミットの時点の、原文のファイルのURL。コミットが分からなければ`undefined`。 */
 export const sourceFileUrl = (record: Pick<TranslationRecord, "repo" | "file" | "commit">): string | undefined =>

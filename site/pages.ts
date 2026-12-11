@@ -23,7 +23,8 @@ const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, page: Param
 /** 原文のサイトの印。知らないサイトは、ホスト名の頭の2文字と灰色にする。 */
 const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string }> = new Map([
   ["code.visualstudio.com", { mark: "VS", color: "#0078d4" }],
-  ["docs.github.com", { mark: "GH", color: "#1f2328" }]
+  ["docs.github.com", { mark: "GH", color: "#1f2328" }],
+  ["mermaid.js.org", { mark: "MM", color: "#d6245f" }]
 ])
 
 const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66" }
@@ -164,7 +165,7 @@ const Colophon = <M>(h: Html.H<M>) =>
     .class("colophon")
     .children(
       h.p.children(
-        `${SITE_NAME}は、開発者向けの公式ドキュメントを機械翻訳で読むための、非公式のサイトです。原文のサイトの運営者とは関係ありません。訳には誤りがありうるので、正確な内容は原文で確かめてください。`
+        `「${SITE_NAME}」は、開発者向けの公式ドキュメントを機械翻訳で読むための、非公式のサイトです。原文のサイトの運営者とは関係ありません。訳には誤りがありうるので、正確な内容は原文で確かめてください。`
       ),
       h.ul.children(
         h.li.children(h.a.attr("href", "/").children("トップ")),

@@ -4,6 +4,7 @@ import type { Html } from "effect/ui/html"
 
 const VSCODE = "https://code.visualstudio.com"
 const GITHUB_DOCS = "https://docs.github.com"
+const MERMAID = "https://mermaid.js.org"
 
 // GitHubのマーク(Octicons、MITライセンス)。原文のサイトのヘッダーと同じもの。
 const GITHUB_MARK =
@@ -75,5 +76,31 @@ export const GithubHeader = <M>(h: Html.H<M>) =>
         .children(icon(h, SEARCH_ICON, "origin-icon"), h.span.children("Search or ask Copilot")),
       h.a.class("origin-language").attr("href", `${GITHUB_DOCS}/en`).children("English"),
       h.a.class("origin-signup").attr("href", "https://github.com/signup").children("Sign up")
+    )
+  )
+
+/** Mermaidのサイトのヘッダー。 */
+export const MermaidHeader = <M>(h: Html.H<M>) =>
+  container(h, "mermaid", "Mermaidのサイト").children(
+    h.div.class("origin-header-inner").children(
+      h.a
+        .class("origin-brand")
+        .attr("href", `${MERMAID}/`)
+        .children(h.img.attr("src", `${MERMAID}/favicon.svg`).attr("alt", "").attr("width", "24").attr("height", "24"), "Mermaid"),
+      h.a
+        .class("origin-search")
+        .attr("href", `${MERMAID}/intro/`)
+        .attr("aria-label", "Search")
+        .children(icon(h, SEARCH_ICON, "origin-icon"), h.span.children("Search")),
+      h.div
+        .class("origin-links")
+        .children(
+          h.a.attr("href", `${MERMAID}/intro/`).children("Docs"),
+          h.a.attr("href", `${MERMAID}/ecosystem/tutorials.html`).children("Tutorials"),
+          h.a.attr("href", `${MERMAID}/ecosystem/integrations-community.html`).children("Integrations"),
+          h.a.attr("href", `${MERMAID}/community/intro.html`).children("Contributing"),
+          h.a.attr("href", `${MERMAID}/news/announcements.html`).children("Latest News"),
+          h.a.attr("href", "https://mermaid.live/edit").children("💻 Open Editor")
+        )
     )
   )

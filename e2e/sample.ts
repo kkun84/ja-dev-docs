@@ -8,12 +8,13 @@ import { parsePageUrl } from "../src/core/source.ts"
 import { renderMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
-import { CODICONS, documentOf } from "../scripts/document.ts"
+import { CODICONS, DIAGRAMS, documentOf } from "../scripts/document.ts"
 
 /** 見本のページの場所。ビルドしたサイトに無い場所にする。 */
 export const SAMPLE_PATHS = {
   github: "/docs.github.com/en/e2e-sample/components/",
-  vscode: "/code.visualstudio.com/docs/e2e-sample/components/"
+  vscode: "/code.visualstudio.com/docs/e2e-sample/components/",
+  mermaid: "/mermaid.js.org/e2e-sample/components/"
 } as const
 
 /** 見本のページの、本文のほかの値。 */
@@ -75,6 +76,6 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
         ]
       }
       const page = yield* HtmlServer.renderToHtml(articlePage(article), {}, { static: true })
-      return yield* documentOf(page, new Map(), flavor === "vscode" ? [CODICONS] : [])
+      return yield* documentOf(page, new Map(), flavor === "vscode" ? [CODICONS] : [], flavor === "mermaid" ? [DIAGRAMS] : [])
     })
   )

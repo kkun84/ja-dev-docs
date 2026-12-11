@@ -15,7 +15,7 @@ import { articlePage } from "../site/article.ts"
 import { renderModelSwitch, type Island } from "../site/islands/server.ts"
 import { homePage, listPage, notFoundPage, requestPage, siteListPage, siteListPath } from "../site/pages.ts"
 import { writeAssets } from "./assets.ts"
-import { CODICONS, documentOf } from "./document.ts"
+import { CODICONS, DIAGRAMS, documentOf } from "./document.ts"
 
 // サイトを静的なHTMLに書き出す。画面はeffect/uiの部品をサーバーで描画し、
 // ブラウザで動かす島(モデルの切り替え、検索、本文のタブやコピーのボタンなど)だけを、描画の状態と一緒に埋め込んで引き継がせる。
@@ -43,7 +43,8 @@ const program = Effect.gen(function* () {
       islands.set("model-switch", yield* renderModelSwitch(models))
     }
     const styles = article.flavor === "vscode" ? [CODICONS] : []
-    const html = yield* documentOf(rendered, islands, styles)
+    const scripts = article.flavor === "mermaid" ? [DIAGRAMS] : []
+    const html = yield* documentOf(rendered, islands, styles, scripts)
     yield* Effect.promise(() => write(page.id, html))
   }
 

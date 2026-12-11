@@ -114,20 +114,28 @@
   margin-left: auto;
 }
 
+/*
+ * サイトの印。オレンジは見た目によらず変えない。強調色に合わせると、既定の見た目(紫)とファビコンで色が分かれるため。
+ * 「あ」は枠より大きく描いてあり、はみ出た所をこの角丸で切る。角の丸みはファビコン(public/favicon.svg)と同じ割合。
+ */
 .seal {
-  display: grid;
-  place-items: center;
+  display: block;
   flex: none;
   width: 1.875rem;
   height: 1.875rem;
-  border-radius: min(var(--r), 0.5rem);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-family: var(--sans);
-  font-size: 0.9375rem;
-  font-weight: 800;
+  overflow: hidden;
+  border-radius: 25%;
+  background: #f26a10;
+  color: #fff;
   text-decoration: none;
   transition: scale calc(var(--k) * 0.45s) var(--bounce);
+}
+
+.seal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
 
 .seal:active {
@@ -136,22 +144,7 @@
 }
 
 :root[data-skin="mat"] .seal {
-  background: var(--fill);
-  color: var(--accent);
-  border: 2px solid var(--accent);
   rotate: -4deg;
-  font-family: var(--serif);
-}
-
-:root[data-skin="vermilion"] .seal {
-  border-radius: 50%;
-  background: #fff;
-  color: var(--on-accent);
-}
-
-:root[data-skin="grid"] .seal {
-  background: var(--ink);
-  color: var(--bg);
 }
 
 :root[data-skin="bold"] .seal {
@@ -391,11 +384,6 @@
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  /* 訳したページの帯は一文に幅を譲る。一覧へは、設定の窓やトップから行ける。 */
-  .page-article .tool-list {
-    display: none;
   }
 
   .shortcut code {
@@ -660,11 +648,6 @@
   width: 1.5rem;
   height: 1.5rem;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
-}
-
-.settings-list {
-  width: 100%;
-  margin-top: 0.875rem;
 }
 
 .settings-rows {
@@ -1504,7 +1487,6 @@
 .attribution-block .seal {
   width: 1.5rem;
   height: 1.5rem;
-  font-size: 0.75rem;
 }
 
 .attribution p {
@@ -1517,9 +1499,7 @@
 
 /* ---- 移り変わり ---- */
 
-@view-transition {
-  navigation: auto;
-}
+/* 使う宣言(@view-transition)は、scripts/document.tsが<head>に直接書く。 */
 
 ::view-transition-group(*) {
   animation-duration: calc(var(--k) * 0.32s);
@@ -1564,7 +1544,11 @@
   animation: emerge calc(var(--k) * 0.36s) var(--out) both;
 }
 
-/* 見た目と配色の切り替えは、押した所から円く広がる。 */
+/* 見た目と配色の切り替えは、押した所から円く広がる。帯も同じ円に乗せるため、帯だけを別に移す名前を外す。 */
+:root:active-view-transition-type(reveal) .bar {
+  view-transition-name: none;
+}
+
 :root:active-view-transition-type(reveal)::view-transition-old(root) {
   animation: none;
 }

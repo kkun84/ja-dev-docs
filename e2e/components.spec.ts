@@ -204,6 +204,28 @@ test.describe("VS Codeのキー割り当て", () => {
   }
 })
 
+test.describe("コードブロックの色", () => {
+  // 各サイトの色付けの配色の、コードブロックの背景。明るい配色と暗い配色の順。
+  const backgrounds = {
+    vscode: ["rgb(255, 255, 255)", "rgb(30, 30, 30)"],
+    github: ["rgb(255, 255, 255)", "rgb(36, 41, 46)"],
+    mermaid: ["rgb(255, 255, 255)", "rgb(36, 41, 46)"]
+  } as const
+
+  for (const flavor of ["vscode", "github", "mermaid"] as const) {
+    for (const [index, theme] of (["light", "dark"] as const).entries()) {
+      test(`${flavor}の${theme === "light" ? "明るい" : "暗い"}配色では、その配色の背景と文字の色で出す`, async ({ page }) => {
+        await useSkin(page, "aurora", theme)
+        await open(page, flavor, '```json\n{ "a": 1 }\n```\n')
+
+        const pre = page.locator(".markdown-body pre.shiki")
+        await expect(pre).toHaveCSS("background-color", backgrounds[flavor][index] ?? "")
+        expect(await axeViolations(page)).toStrictEqual([])
+      })
+    }
+  }
+})
+
 test.describe("コードブロックのコピー", () => {
   test("VS Codeのコードブロックのボタンで、コードをクリップボードに入れる", async ({ page, context, baseURL }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL ?? "" })

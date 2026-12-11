@@ -1664,7 +1664,11 @@
   animation: emerge calc(var(--k) * 0.36s) var(--out) both;
 }
 
-/* 見た目と配色の切り替えは、押した所から円く広がる。 */
+/* 見た目と配色の切り替えは、押した所から円く広がる。帯も同じ円に乗せるため、帯だけを別に移す名前を外す。 */
+:root:active-view-transition-type(reveal) .bar {
+  view-transition-name: none;
+}
+
 :root:active-view-transition-type(reveal)::view-transition-old(root) {
   animation: none;
 }

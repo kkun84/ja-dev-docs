@@ -51,9 +51,16 @@ const recordTransitions = (page: Page) =>
 
 // 開いたページが受け取った、ページをまたぐ移り変わりの種類。移り変わりが無ければnull。
 // 先にpage.addInitScript(recordReveal)で、受け取ったものを残しておく。
+// ページを離れたときと、次のページを最初に描く時のスクロールの位置も残す。離れたときの位置は、戻ったページで読めるように、ページのパスごとにsessionStorageに置く。
 const recordReveal = () => {
+  addEventListener("pageswap", () => {
+    sessionStorage.setItem(`leftScroll:${location.pathname}`, String(Math.round(scrollY)))
+  })
   addEventListener("pagereveal", (event) => {
     Object.assign(globalThis, { revealed: event.viewTransition })
+    requestAnimationFrame(() => {
+      Object.assign(globalThis, { firstFrameScroll: Math.round(scrollY) })
+    })
   })
 }
 const revealedTypes = async (page: Page) => {
@@ -393,6 +400,13 @@ test.describe("ページをまたぐ移り変わり", () => {
       await page.goBack()
       await page.waitForURL((url) => url.pathname === "/")
       expect(await revealedTypes(page)).toEqual(["close"])
+      // 戻ったトップは、最初に描く時から、離れたときと同じ位置にある。
+      await page.waitForFunction(() => "firstFrameScroll" in globalThis)
+      const [departed, drawn] = await page.evaluate(() => [
+        Number(sessionStorage.getItem("leftScroll:/")),
+        Number(Reflect.get(globalThis, "firstFrameScroll"))
+      ])
+      expect(drawn).toBe(departed)
       await roundTrips(left - 1)
     }
 

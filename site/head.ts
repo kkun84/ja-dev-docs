@@ -2,13 +2,14 @@
 // 1.保存した設定(見た目、配色、動き)を<html>に書く。描いてから変えると、一瞬だけ別の見た目が見えてしまうため。
 // 2.ページをまたぐ移り変わり(CSSの@view-transition)を整える。トップや一覧の札を押して訳したページを開くときは、
 //    札の縮小図が穴の形に広がる。戻るときは、その逆。動きを止めているときは、移り変わりを飛ばす。
+// 3.一覧の画面へ戻ったとき、描く前に、離れたときのスクロールの位置へ戻す。
 import { isSkin, PREFERENCE_KEYS } from "./skins.ts"
 
 const root = document.documentElement
 
-const read = (key: string): string | null => {
+const read = (key: string, storage: () => Storage = () => globalThis.localStorage): string | null => {
   try {
-    return globalThis.localStorage.getItem(key)
+    return storage().getItem(key)
   } catch {
     return null
   }
@@ -78,8 +79,42 @@ const clear = (element: HTMLElement | undefined): void => {
   }
 }
 
+// 一覧の画面を離れたときのスクロールの位置を、履歴の項目ごとに残す鍵。
+const SCROLL_KEY = "scroll:"
+const session = () => globalThis.sessionStorage
+
+const saveScroll = (): void => {
+  const key = globalThis.navigation?.currentEntry?.key
+  if (key === undefined || !isListing(globalThis.location.pathname)) {
+    return
+  }
+  try {
+    session().setItem(`${SCROLL_KEY}${key}`, String(globalThis.scrollY))
+  } catch {
+    // 残せなければ、ブラウザが戻す位置のままにする。
+  }
+}
+
+/**
+ * 戻ったり進んだりして一覧の画面を開いたとき、離れたときの位置へスクロールを戻す。
+ * Chromeは、描く前にはまだ位置を戻し終えていないことがある。読み込みが終わるまでページの一番下に置き、
+ * その後で元の位置へ動かすこともあった。そのままでは、戻る移り変わりが縮む先の縮小図を画面の外と見て飛ばし、
+ * 読者には一番下が一瞬見える。
+ */
+const restoreScroll = (): void => {
+  const activation = globalThis.navigation?.activation
+  if (activation?.navigationType !== "traverse" || !isListing(globalThis.location.pathname)) {
+    return
+  }
+  const saved = Number(read(`${SCROLL_KEY}${activation.entry.key}`, session) ?? Number.NaN)
+  if (Number.isFinite(saved)) {
+    globalThis.scrollTo(0, saved)
+  }
+}
+
 // 移る前の画面。
 globalThis.addEventListener("pageswap", (event: PageSwapEvent) => {
+  saveScroll()
   const transition = event.viewTransition
   if (transition === null) {
     return
@@ -105,6 +140,7 @@ globalThis.addEventListener("pageswap", (event: PageSwapEvent) => {
 
 // 移った後の画面。描く前に呼ばれる。
 globalThis.addEventListener("pagereveal", (event: PageRevealEvent) => {
+  restoreScroll()
   const transition = event.viewTransition
   if (transition === null) {
     return

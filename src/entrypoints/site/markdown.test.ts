@@ -58,9 +58,24 @@ describe("renderMarkdown", () => {
     const { tree } = await render("```ts\nconst a = 1\n```\n\n```nolang\nplain\n```\n")
     const [colored, plain] = elements(tree).filter((element) => element.tagName === "pre")
 
-    expect(JSON.stringify(colored?.properties)).toContain("shiki")
+    expect(colored?.properties.className).toContain("shiki")
     expect(toString(colored ?? { type: "root", children: [] })).toBe("const a = 1")
     expect(plain?.properties.className).toBeUndefined()
+  })
+
+  // 色は配色ごとのCSS変数だけにし、どちらの色を使うかはCSSに選ばせる。変数でない色があると、暗い配色でも明るい色のまま出る。
+  it("色付けした色は、明るい配色と暗い配色の変数だけで書く", async () => {
+    const { tree } = await render('```json\n{ "a": 1 }\n```\n')
+    const styles = elements(tree).flatMap((element) => {
+      const style = element.properties.style
+      return typeof style === "string" ? [style] : []
+    })
+    const names = styles.flatMap((style) => style.split(";").map((declaration) => declaration.split(":")[0]?.trim() ?? ""))
+
+    expect(styles.length).toBeGreaterThan(1)
+    expect(new Set(names.filter((name) => name !== ""))).toStrictEqual(
+      new Set(["--shiki-light", "--shiki-dark", "--shiki-light-bg", "--shiki-dark-bg"])
+    )
   })
 
   it("コードブロックは、色付けの有無によらずキーボードで選べる", async () => {

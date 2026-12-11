@@ -54,6 +54,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           node src/entrypoints/node/job.ts
 
+  # Workerが次の実行を起動できるかを確かめる。1時間ごとの起動でも動くので、デプロイが無い日も気づける。
+  dispatch-token:
+    uses: ./.github/workflows/dispatch-token.yml
+    secrets: inherit
+
   deploy:
     needs: translate
     if: ${{ needs.translate.outputs.publish == 'true' }}

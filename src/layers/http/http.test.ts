@@ -9,7 +9,7 @@ import { geminiTranslatorLayer } from "./gemini.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
 import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
-import { workflowDispatcherLayer } from "./workflow-dispatcher.ts"
+import { probeDispatchToken, workflowDispatcherLayer } from "./workflow-dispatcher.ts"
 
 interface Sent {
   readonly url: string
@@ -277,10 +277,48 @@ describe("workflowDispatcherLayer", () => {
     })
   )
 
+  it.effect("トークンが拒まれたときはエラー、それ以外の失敗は警告として残す", () =>
+    Effect.gen(function* () {
+      const levels: string[] = []
+      const capture = Logger.layer([Logger.make(({ logLevel }) => levels.push(logLevel))])
+      for (const status of [401, 403, 500]) {
+        yield* dispatch(fakeFetch(text("", status)).fetch, "token").pipe(Effect.provide(capture))
+      }
+
+      expect(levels).toStrictEqual(["Error", "Error", "Warn"])
+    })
+  )
+
   it.effect("起動できなくても失敗にしない", () =>
     Effect.gen(function* () {
       yield* dispatch(fakeFetch(text("forbidden", 403)).fetch, "token")
       yield* dispatch(fakeFetch().fetch, "token")
+    })
+  )
+})
+
+describe("probeDispatchToken", () => {
+  const options = { repo: "kkun84/ja-dev-docs", workflow: "translate.yml", ref: "main" }
+
+  it.effect("トークンを付けてワークフローを読み、状態コードと期限のヘッダーを返す", () =>
+    Effect.gen(function* () {
+      const expiring = () =>
+        new Response("{}", { status: 200, headers: { "github-authentication-token-expiration": "2026-11-23 17:12:42 UTC" } })
+      const { fetch, sent } = fakeFetch(expiring)
+      const probe = yield* probeDispatchToken({ ...options, fetch, token: "token" })
+
+      expect(probe).toStrictEqual(Option.some({ status: 200, expiration: "2026-11-23 17:12:42 UTC" }))
+      expect(sent[0]?.url).toBe("https://api.github.com/repos/kkun84/ja-dev-docs/actions/workflows/translate.yml")
+      expect(headerOf(sent[0], "authorization")).toBe("Bearer token")
+    })
+  )
+
+  it.effect("期限の無いトークンにはヘッダーが無い。応答が無ければNone", () =>
+    Effect.gen(function* () {
+      expect(yield* probeDispatchToken({ ...options, fetch: fakeFetch(text("{}", 401)).fetch, token: "token" })).toStrictEqual(
+        Option.some({ status: 401, expiration: undefined })
+      )
+      expect(yield* probeDispatchToken({ ...options, fetch: fakeFetch().fetch, token: "token" })).toStrictEqual(Option.none())
     })
   )
 })

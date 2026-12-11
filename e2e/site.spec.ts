@@ -24,6 +24,31 @@ const expectNoOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
+// これから1.5秒の間に、移り変わりの擬似要素で動いたアニメーションを、毎フレーム書き留める。
+// 「::view-transition-new(root) reveal」のように、擬似要素とアニメーションの名前で返す。
+const recordTransitions = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<ReadonlyArray<string>>((resolve) => {
+        const seen = new Set<string>()
+        const started = performance.now()
+        const tick = () => {
+          for (const animation of document.getAnimations()) {
+            const { effect } = animation
+            if (effect instanceof KeyframeEffect && effect.pseudoElement !== null) {
+              seen.add(`${effect.pseudoElement} ${animation instanceof CSSAnimation ? animation.animationName : ""}`)
+            }
+          }
+          if (performance.now() - started < 1500) {
+            requestAnimationFrame(tick)
+          } else {
+            resolve([...seen])
+          }
+        }
+        tick()
+      })
+  )
+
 // トップを開き、入力欄を返す。
 const openLookup = async (page: Page) => {
   await page.goto("/")
@@ -98,6 +123,24 @@ test.describe("訳したページの画面", () => {
     await expect(group).toHaveJSProperty("open", !wasOpen)
     await expect(page).toHaveURL(GITHUB_PAGE)
   })
+
+  for (const [name, path] of [
+    ["VS Code", VSCODE_PAGE],
+    ["GitHub Docs", GITHUB_PAGE]
+  ] as const) {
+    test(`${name}の本文の見出しは、見出しへのリンクにしても、リンクの色でなく見出しの色で出す`, async ({ page }) => {
+      await page.goto(path)
+
+      const colors = await page
+        .locator("article :is(h2, h3) a")
+        .evaluateAll((links) => links.map((link) => [getComputedStyle(link).color, getComputedStyle(link.closest("h2, h3") ?? link).color]))
+
+      expect(colors.length).toBeGreaterThan(0)
+      for (const [link, heading] of colors) {
+        expect(link).toBe(heading)
+      }
+    })
+  }
 })
 
 test.describe("訳したページを囲む枠", () => {
@@ -283,6 +326,18 @@ test.describe("帯の設定", () => {
     await expect(theme).toHaveAttribute("aria-checked", "true")
   })
 
+  test("配色を切り替えると、帯も本文と同じく押した所から円く広がって変わる", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
+    await page.goto(VSCODE_PAGE)
+
+    const moved = recordTransitions(page)
+    await page.getByRole("banner").getByRole("switch", { name: "ダークモード" }).click()
+
+    const names = await moved
+    expect(names).toContain("::view-transition-new(root) reveal")
+    expect(names.filter((name) => name.includes("(bar)"))).toEqual([])
+  })
+
   test("狭い画面では、見た目と配色と動きを1つの窓にまとめる", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: "light" })
@@ -307,6 +362,12 @@ test.describe("リリースノート", () => {
 
     await expect(page.locator(".release-metadata")).toHaveText(/Release date: November 11, 2026\s*Stable/)
     const downloads = page.locator(".release-downloads")
+    // 開閉の印と見出しは同じ1行に並ぶ。見出しがブロックのままだと、印だけが上の行に残る。
+    const summary = downloads.locator("summary")
+    const heading = summary.getByRole("heading", { name: "Downloads for 1.146.0" })
+    const [summaryBox, headingBox] = await Promise.all([summary.boundingBox(), heading.boundingBox()])
+    // 見出しが印と同じ行にあれば、見出しの上端は開閉部の一行目の中に収まる。
+    expect((headingBox?.y ?? 0) - (summaryBox?.y ?? 0)).toBeLessThan(headingBox?.height ?? 0)
     await downloads.getByText("Downloads for 1.146.0").click()
     await expect(downloads.getByRole("link", { name: "Apple silicon" })).toHaveAttribute(
       "href",

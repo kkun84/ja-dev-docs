@@ -25,7 +25,8 @@
   --subtle: light-dark(#f3f6f4, #151a17);
 }
 
-.well a {
+/* 詳細度を要素1つ分に抑え、見出しのリンクや一覧のリンクのように、クラスで色を決めた部品が勝つようにする。 */
+.well :where(a) {
   color: var(--link);
 }
 
@@ -784,6 +785,11 @@
 .release-downloads summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+/* 見出しを開閉の印と同じ行に置く。ブロックのままだと、印だけが上の行に残る。 */
+.release-downloads summary h2 {
+  display: inline;
 }
 
 .release-downloads-platform {

@@ -1,0 +1,110 @@
+{
+  "url": "https://code.visualstudio.com/updates/v1_145",
+  "repo": "microsoft/vscode-docs",
+  "file": "release-notes/v1_145.md",
+  "commit": "63090a8af58c8891a34f18f1e10e6b60c286ff46",
+  "translatedAt": "2026-12-11T10:46:07.174Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 176,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 175
+  },
+  "untranslated": [
+    11
+  ],
+  "headings": [
+    "Visual Studio Code 1.145",
+    "Release highlights",
+    "Remote agents",
+    "Browse over remote agent host connections (Preview)",
+    "Remote canvases (Preview)",
+    "Agents",
+    "Mix and match agent harnesses in one session (Preview)",
+    "Cron schedules and custom agents for local automations",
+    "Pin canvases to sidebar (Experimental)",
+    "Copilot harness",
+    "Working set improvements (Experimental)",
+    "Improved guidance when required sandboxing is unavailable",
+    "Chat",
+    "Choose agent verbosity (Experimental)",
+    "Chat performance improvements",
+    "Inline chat attachments (Experimental)",
+    "Attach files from anywhere on your computer",
+    "MCP",
+    "Support for tools provided by MCP apps",
+    "Managed MCP allowlist precedence",
+    "Editor Experience",
+    "Show specific files in excluded folders",
+    "Smart subgraph titles in Mermaid diagrams",
+    "Enterprise",
+    "Organization-required plugins can't be uninstalled",
+    "Managed MCP allowlists take precedence over registry-only access",
+    "Contributions to extensions",
+    "GitHub Pull Requests",
+    "Extension Authoring",
+    "Timeline API finalized",
+    "Fun!",
+    "Blobby jump game (Experimental)",
+    "Deprecated features and settings",
+    "New deprecations in this release",
+    "Install Extension tool removed from the Local harness",
+    "Run VS Code Command tool removed from the Local harness",
+    "Workspace creation tool and slash command removed from the Local harness",
+    "Upcoming deprecations",
+    "Notable fixes",
+    "Thank you",
+    "Issue tracking",
+    "Pull requests",
+    "<!-- RELEASE_THANK_YOU_END -->"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 176,
+      "failed": [
+        {
+          "id": 11,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 74.63
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 11,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 8.724
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
+      "sent": 1,
+      "failed": [
+        {
+          "id": 11,
+          "errors": [
+            "request"
+          ]
+        }
+      ],
+      "error": "request: HTTP 503",
+      "seconds": 182.011
+    }
+  ]
+}

@@ -90,7 +90,7 @@ describe("Mermaidのページ", () => {
   })
 
   it("見本の無い図も、図の置き場所にする", async () => {
-    const { tree } = await renderMermaid(`- item\n\n  \`\`\`mermaid\n  ${diagram.replace("\n", "\n  ")}\n  \`\`\`\n`)
+    const { tree } = await renderMermaid(`- item\n\n  \`\`\`mermaid\n  ${diagram.replaceAll("\n", "\n  ")}\n  \`\`\`\n`)
 
     expect(
       elements(tree)

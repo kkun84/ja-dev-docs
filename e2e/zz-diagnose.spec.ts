@@ -50,3 +50,52 @@ test("診断: 戻ったときのpagerevealの時点の状態", async ({ page, co
   }
   console.log("DIAG " + JSON.stringify(rows))
 })
+
+test("診断: Tabでたどったときに隠れたフォーカスの状態", async ({ page }) => {
+  test.setTimeout(400_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const reports: Array<unknown> = []
+  for (let round = 0; round < 12; round++) {
+    // eslint-disable-next-line no-await-in-loop
+    await page.goto("/code.visualstudio.com/docs/editing/codebasics/")
+    const started = Date.now()
+    for (let step = 0; step < 600; step++) {
+      // eslint-disable-next-line no-await-in-loop
+      await page.keyboard.press("Tab")
+      // eslint-disable-next-line no-await-in-loop
+      const state = await page.evaluate(() => {
+        const element = document.activeElement
+        if (!(element instanceof HTMLElement) || element === document.body) return null
+        const rects = [...element.getClientRects()].map((box) => [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)])
+        const visible = rects.some(([left = 0, top = 0, width = 0, height = 0]) => {
+          const hit = document.elementFromPoint(left + width / 2, top + height / 2)
+          return hit !== null && (element.contains(hit) || hit.contains(element))
+        })
+        return {
+          visible,
+          html: element.outerHTML.slice(0, 100),
+          rects,
+          scrollY: Math.round(scrollY),
+          innerHeight,
+          display: getComputedStyle(element).display,
+          hiddenAncestor: element.closest("[hidden],details:not([open]),[inert]")?.outerHTML.slice(0, 100) ?? null,
+          readyState: document.readyState,
+          hydrated: document.querySelectorAll(".island").length
+        }
+      })
+      if (state === null) break
+      if (!state.visible) {
+        // 少し待って、もう一度見る。
+        // eslint-disable-next-line no-await-in-loop
+        await page.waitForTimeout(500)
+        // eslint-disable-next-line no-await-in-loop
+        const later = await page.evaluate(() => {
+          const element = document.activeElement
+          return element instanceof HTMLElement ? { rects: [...element.getClientRects()].map((box) => [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)]), scrollY: Math.round(scrollY) } : null
+        })
+        reports.push({ round, step, ms: Date.now() - started, state, later })
+      }
+    }
+  }
+  console.log("DIAG-TAB " + JSON.stringify(reports))
+})

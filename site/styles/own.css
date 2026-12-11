@@ -1617,9 +1617,7 @@
 
 /* ---- 移り変わり ---- */
 
-@view-transition {
-  navigation: auto;
-}
+/* 使う宣言(@view-transition)は、scripts/document.tsが<head>に直接書く。 */
 
 ::view-transition-group(*) {
   animation-duration: calc(var(--k) * 0.32s);

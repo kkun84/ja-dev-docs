@@ -49,6 +49,21 @@ const recordTransitions = (page: Page) =>
       })
   )
 
+// 開いたページが受け取った、ページをまたぐ移り変わりの種類。移り変わりが無ければnull。
+// 先にpage.addInitScript(recordReveal)で、受け取ったものを残しておく。
+const recordReveal = () => {
+  addEventListener("pagereveal", (event) => {
+    Object.assign(globalThis, { revealed: event.viewTransition })
+  })
+}
+const revealedTypes = async (page: Page) => {
+  await page.waitForFunction(() => "revealed" in globalThis)
+  return page.evaluate(() => {
+    const revealed: unknown = Reflect.get(globalThis, "revealed")
+    return revealed instanceof ViewTransition ? [...revealed.types] : revealed
+  })
+}
+
 // トップを開き、入力欄を返す。
 const openLookup = async (page: Page) => {
   await page.goto("/")
@@ -350,6 +365,38 @@ test.describe("帯の設定", () => {
     await expect(html(page)).toHaveAttribute("data-skin", "grid")
     await expect(html(page)).toHaveAttribute("data-theme", "dark")
     await expectNoOverflow(page)
+  })
+})
+
+test.describe("ページをまたぐ移り変わり", () => {
+  test("トップの札から訳したページを開くと縮小図が広がり、戻ると縮む。回線が遅くても毎回そうなる", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    // 本番の回線では、開くときの移り変わりが飛ぶことがあった。遅さを足して、本番に近づける。
+    const cdp = await context.newCDPSession(page)
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 150,
+      downloadThroughput: -1,
+      uploadThroughput: -1
+    })
+    await page.addInitScript(recordReveal)
+    await page.goto("/")
+    const card = page.locator("a.card:has(.thumb)").first()
+    // 開いて戻るのを、残りの回数だけ順に繰り返す。
+    const roundTrips = async (left: number): Promise<void> => {
+      if (left === 0) {
+        return
+      }
+      await card.click()
+      await page.waitForURL((url) => url.pathname !== "/")
+      expect(await revealedTypes(page)).toEqual(["open"])
+      await page.goBack()
+      await page.waitForURL((url) => url.pathname === "/")
+      expect(await revealedTypes(page)).toEqual(["close"])
+      await roundTrips(left - 1)
+    }
+
+    await roundTrips(6)
   })
 })
 

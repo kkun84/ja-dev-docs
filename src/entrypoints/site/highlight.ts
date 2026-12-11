@@ -1,4 +1,5 @@
-// コードブロックを、原文のサイトと同じく色付けする。明るい画面と暗い画面の両方の色を、style属性に入れる。
+// コードブロックを、原文のサイトと同じく色付けする。明るい画面と暗い画面の両方の色を、style属性のCSS変数に入れる。
+// どちらの色を使うかは、CSS(site/styles/origin.cssの.shiki)が配色で選ぶ。
 // 配色は、GitHub DocsとMermaidはGitHubの配色、VS CodeはVS Codeの既定の配色(Light+とDark+)にする。
 import type { Element, Root } from "hast"
 import { toString } from "hast-util-to-string"
@@ -59,10 +60,17 @@ export const highlight = async (tree: Root, flavor: keyof typeof THEMES): Promis
   const shiki = await getHighlighter()
   await Promise.all([...new Set(blocks.map((block) => block.language))].map((language) => shiki.loadLanguage(language)))
   for (const { pre, code, language } of blocks) {
-    const [highlighted] = shiki.codeToHast(toString(code).replace(/\n$/, ""), { lang: language, themes: THEMES[flavor] }).children
+    // defaultColor: falseにして、明るい配色の色を、変数でない色の指定として入れさせない。入れると、暗い配色でも明るい色のままになる。
+    const [highlighted] = shiki.codeToHast(toString(code).replace(/\n$/, ""), {
+      lang: language,
+      themes: THEMES[flavor],
+      defaultColor: false
+    }).children
     if (highlighted !== undefined && isElement(highlighted)) {
       const { dataLang, dataCopy } = pre.properties
-      pre.properties = { ...highlighted.properties, dataLang, dataCopy }
+      // shikiはclassを、hastの名前(className)でなくHTMLの名前(class)で書く。
+      const { class: classes, ...properties } = highlighted.properties
+      pre.properties = { ...properties, className: typeof classes === "string" ? classes.split(/\s+/) : [], dataLang, dataCopy }
       pre.children = highlighted.children
     }
   }

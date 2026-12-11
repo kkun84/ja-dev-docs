@@ -1,0 +1,46 @@
+{
+  "url": "https://mermaid.js.org/intro/v13-alpha",
+  "repo": "mermaid-js/mermaid",
+  "file": "docs/intro/v13-alpha.md",
+  "commit": "a0f063ce84eed64854ac29d21bc43f08250d18ef",
+  "translatedAt": "2026-12-11T10:29:10.810Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 152,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 152
+  },
+  "untranslated": [],
+  "headings": [
+    "Try the Mermaid v13 beta",
+    "What works in the beta",
+    "Install",
+    "Beta builds",
+    "Alpha builds",
+    "Render a diagram",
+    "Things you can only do in v13",
+    "Packages",
+    "Which packages do I need?",
+    "The main package",
+    "Diagram types",
+    "Optional plugins",
+    "Registering plugins",
+    "Editor tooling",
+    "Before you upgrade an existing site",
+    "Give feedback"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 152,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 215.143
+    }
+  ]
+}

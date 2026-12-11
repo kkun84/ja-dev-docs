@@ -163,7 +163,7 @@ describe("displayPage", () => {
       []
     )
 
-    expect(page.release).toStrictEqual({ date: "November 11, 2026", day: "2026-11-11", edition: "Stable", version: "1.146.0" })
+    expect(page.release).toStrictEqual({ date: "November 11, 2026", edition: "Stable", version: "1.146.0" })
     expect(page.approved).toBe("11/11/2026")
   })
 

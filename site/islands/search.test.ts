@@ -43,21 +43,21 @@ describe("Search", () => {
     }).pipe(Effect.scoped)
   )
 
-  it.effect("訳していないページには未訳の印を付け、開くと翻訳をリクエストできると添える", () =>
+  it.effect("訳していないページには「英語のみ」の印を付け、開くと翻訳をリクエストできると添える", () =>
     Effect.gen(function* () {
       const search = yield* play({ search: () => Effect.succeed([hit, untranslated]) })
 
       yield* search.type(input, "terminal")
 
       yield* search.expect(Locator.className("untranslated")).toHaveCount(1)
-      yield* search.expect(Locator.className("untranslated")).toHaveText("未訳")
+      yield* search.expect(Locator.className("untranslated")).toHaveText("英語のみ")
       yield* search.expect(Locator.text("VS Code › ドキュメント › Terminal")).toExist()
-      yield* search.expect(Locator.text("未訳のページは、開くと翻訳をリクエストできます。")).toExist()
+      yield* search.expect(Locator.text("英語のみのページは、開くと翻訳をリクエストできます。")).toExist()
       yield* search.expect(status).toHaveText("2件見つかりました。")
     }).pipe(Effect.scoped)
   )
 
-  it.effect("訳したページだけが見つかれば、未訳の印も添え書きも出さない", () =>
+  it.effect("訳したページだけが見つかれば、「英語のみ」の印も添え書きも出さない", () =>
     Effect.gen(function* () {
       const search = yield* play({ search: () => Effect.succeed([hit]) })
 

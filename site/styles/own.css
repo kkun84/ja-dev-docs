@@ -1100,13 +1100,7 @@
   text-align: end;
 }
 
-/* URLではなく、文を書く行の下の段。 */
-.row-sub-text {
-  font-family: inherit;
-  font-size: 0.75rem;
-}
-
-/* 訳がまだ無いページの印。トップの版の一覧と、検索の結果で使う。 */
+/* 訳がまだ無いページの印。検索の結果で使う。 */
 .untranslated {
   display: inline-block;
   padding: 0 0.4375rem;

@@ -102,7 +102,7 @@ const announce = (
   return ""
 }
 
-/** 見つかったページの一覧。訳していないページには未訳の印を付け、開くとどうなるかを添える。 */
+/** 見つかったページの一覧。訳していないページには「英語のみ」の印を付け、開くとどうなるかを添える。 */
 const HitList = <M>(h: Html.H<M>, hits: ReadonlyArray<SearchHit>) => [
   h.ul
     .attr("aria-label", "検索の結果")
@@ -114,13 +114,13 @@ const HitList = <M>(h: Html.H<M>, hits: ReadonlyArray<SearchHit>) => [
             h.a
               .attr("href", hit.url)
               .children(
-                h.span.class("search-title").children(hit.title, hit.translated ? null : h.span.class("untranslated").children("未訳")),
+                h.span.class("search-title").children(hit.title, hit.translated ? null : h.span.class("untranslated").children("英語のみ")),
                 h.span.children(hit.excerpt)
               )
           )
       )
     ),
-  hits.some((hit) => !hit.translated) ? h.p.class("lookup-note").children("未訳のページは、開くと翻訳をリクエストできます。") : null
+  hits.some((hit) => !hit.translated) ? h.p.class("lookup-note").children("英語のみのページは、開くと翻訳をリクエストできます。") : null
 ]
 
 const SearchNoDeps = Html.component({

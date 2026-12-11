@@ -7,7 +7,6 @@ import {
   catalogFor,
   loadSite,
   NOT_FOUND_PAGE_DIRECTORY,
-  releasesFor,
   REQUEST_PAGE_DIRECTORY,
   SITES,
   untranslatedFor,
@@ -50,12 +49,7 @@ const program = Effect.gen(function* () {
   }
 
   const catalog = catalogFor(site.pages)
-  const RELEASES = 6
-  const home = yield* HtmlServer.renderToHtml(
-    homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, releases: releasesFor(site.pages, RELEASES) }),
-    {},
-    { static: true }
-  )
+  const home = yield* HtmlServer.renderToHtml(homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog }), {}, { static: true })
   const homeHtml = yield* documentOf(home, common)
   yield* Effect.promise(() => write("", homeHtml))
   const list = yield* HtmlServer.renderToHtml(listPage(catalog), {}, { static: true })

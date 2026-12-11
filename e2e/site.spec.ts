@@ -156,7 +156,7 @@ test.describe("一覧とトップ", () => {
     await expectFound(page)
   })
 
-  test("訳がまだ無いページも原文の題名で探せ、未訳と示し、開くと翻訳をリクエストする画面になる", async ({ page }) => {
+  test("訳がまだ無いページも原文の題名で探せ、「英語のみ」と示し、開くと翻訳をリクエストする画面になる", async ({ page }) => {
     await (await openLookup(page)).fill("Terminal Basics")
 
     const found = page
@@ -164,35 +164,12 @@ test.describe("一覧とトップ", () => {
       .getByRole("link", { name: /Terminal Basics/ })
       .first()
     await expect(found).toHaveAttribute("href", "/code.visualstudio.com/docs/terminal/basics/")
-    await expect(found).toContainText("未訳")
+    await expect(found).toContainText("英語のみ")
     await expect(found).toContainText("VS Code › ドキュメント › Terminal")
-    await expect(page.getByText("未訳のページは、開くと翻訳をリクエストできます。")).toBeVisible()
+    await expect(page.getByText("英語のみのページは、開くと翻訳をリクエストできます。")).toBeVisible()
     await found.click()
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
-  })
-
-  test("トップに、VS Codeの版を新しい順に並べ、訳の無い版は未訳と示す", async ({ page }) => {
-    await page.goto("/")
-
-    const section = page.getByRole("region", { name: "VS Codeの新しい版" })
-    await expect(section.locator(".row-title")).toHaveText(
-      ["1.150", "1.149", "1.148", "1.147", "1.146", "1.145"].map((version) => `Visual Studio Code ${version}`)
-    )
-    const latest = section.getByRole("link", { name: /1\.150/ })
-    await expect(latest).toContainText("2026年12月9日リリース")
-    await expect(latest).not.toContainText("未訳")
-    await expect(section.getByRole("link", { name: /1\.148/ })).toContainText("未訳")
-    const releases = section.getByRole("link")
-    await releases.nth(2).click()
-    // 訳の無いページは、末尾のスラッシュを除いた正規の形へリダイレクトされる。
-    await expect(page).toHaveURL("/code.visualstudio.com/updates/v1_148")
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
-
-    await page.goto("/")
-    await releases.first().click()
-    await expect(page).toHaveURL("/code.visualstudio.com/updates/v1_150/")
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Visual Studio Code 1.150")
   })
 
   test("トップの入力欄に原文のURLを貼ると、その日本語訳を開ける", async ({ page }) => {

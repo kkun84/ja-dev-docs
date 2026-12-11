@@ -126,37 +126,6 @@ const entriesOf = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogEntry> 
 /** 原文のサイトごと、節ごとにまとめた、訳したページの一覧。 */
 export const catalogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogHost> => catalogOf(entriesOf(pages))
 
-/** トップに並べる、VS Codeの版1つ。 */
-export interface ReleaseEntry {
-  /** 例: `1.150`。 */
-  readonly version: string
-  /** このサイトでの場所。訳が無ければ、開くと訳のリクエストの画面になる。 */
-  readonly url: string
-  /** 出た日。例: `2026年12月9日`。訳が無い版は分からないので`undefined`。 */
-  readonly day: string | undefined
-  readonly translated: boolean
-}
-
-const japaneseDay = (day: string): string => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
-  return match === null ? day : `${match[1]}年${Number(match[2])}月${Number(match[3])}日`
-}
-
-/** 訳した中で最新の版から新しい順に、`count`個の版。訳していない版も間を飛ばさずに入れる。 */
-export const releasesFor = (pages: ReadonlyArray<SitePage>, count: number): ReadonlyArray<ReleaseEntry> => {
-  const byId = new Map(pages.map((page) => [page.id, page]))
-  return latestReleases([...byId.keys()], count).map((minor) => {
-    const page = releasePage(minor)
-    const release = byId.get(page)?.primary.data.release
-    return {
-      version: `1.${minor}`,
-      url: `/${page}/`,
-      day: release === undefined ? undefined : japaneseDay(release.day),
-      translated: byId.has(page)
-    }
-  })
-}
-
 /** 検索で見つけられるようにする、訳していないページ1つ。開くと訳のリクエストの画面になる。 */
 export interface UntranslatedEntry {
   readonly url: string

@@ -2,17 +2,11 @@
 // どれも枠と同じ地の上に、平らな部品を並べる。
 //
 // 対応するサイトやページが増えても、画面の大きさが増えないようにする。トップに置くのは、件数の決まったもの
-// (入力欄、VS Codeの新しい版、開き方、上位のサイト)だけにし、ページの一覧はサイトごとの画面に分ける。
+// (入力欄、開き方、上位のサイト)だけにし、ページの一覧はサイトごとの画面に分ける。
 import { Schema } from "effect"
 import { Head, type View } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
-import type {
-  ReleaseEntry,
-  SiteCatalogEntry as CatalogEntry,
-  SiteCatalogHost as CatalogHost,
-  SITES,
-  usageOf
-} from "../src/entrypoints/site/pages.ts"
+import type { SiteCatalogEntry as CatalogEntry, SiteCatalogHost as CatalogHost, SITES, usageOf } from "../src/entrypoints/site/pages.ts"
 import { icon, islandSlot, OwnChrome, Seal, SITE_NAME } from "./chrome.ts"
 
 const SitePage = Html.component({ name: "SitePage", model: Schema.Struct({}), message: Schema.Never })
@@ -51,26 +45,6 @@ const latestOf = (host: CatalogHost): string =>
 
 /** 1つのサイトの、訳したページの一覧の場所。 */
 export const siteListPath = (host: string): string => `/list/${host}/`
-
-/** VS Codeの版1つの行。訳が無い版は、開くと翻訳をリクエストする画面になる。 */
-const ReleaseRow = <M>(h: Html.H<M>, release: ReleaseEntry) =>
-  h.li.children(
-    h.a
-      .class("row")
-      .attr("href", release.url)
-      .children(
-        SiteIcon(h, "code.visualstudio.com"),
-        h.span
-          .class("row-main")
-          .children(
-            h.span.class("row-title").children(`Visual Studio Code ${release.version}`),
-            h.span
-              .class("row-sub row-sub-text")
-              .children(release.day === undefined ? "開くと翻訳をリクエストできます" : `${release.day}リリース`)
-          ),
-        release.translated ? null : h.span.class("row-end").children(h.span.class("untranslated").children("未訳"))
-      )
-  )
 
 const SiteRow = <M>(h: Html.H<M>, host: CatalogHost) =>
   h.li.attr("data-filter-text", `${host.label} ${host.host}`).children(
@@ -120,8 +94,6 @@ interface Home {
   readonly usage: ReturnType<typeof usageOf>
   readonly sites: typeof SITES
   readonly catalog: ReadonlyArray<CatalogHost>
-  /** VS Codeの新しい版。新しい順。 */
-  readonly releases: ReadonlyArray<ReleaseEntry>
 }
 
 const field = <M>(h: Html.H<M>, label: string, value: string) => h.div.children(h.dt.children(label), h.dd.children(h.code.children(value)))
@@ -234,17 +206,6 @@ export const homePage = (home: Home) => {
               h.a.attr("href", "#shortcuts").children("ほかの開き方")
             )
         ),
-        home.releases.length === 0
-          ? null
-          : h.section
-              .class("section")
-              .attr("aria-labelledby", "releases")
-              .children(
-                h.div
-                  .class("section-head")
-                  .children(h.h2.attr("id", "releases").children("VS Codeの新しい版"), h.p.children("リリースノートを新しい順に")),
-                h.ul.class("rows").children(home.releases.map((release) => ReleaseRow(h, release)))
-              ),
         Shortcuts(h, home.usage),
         h.section
           .class("section")

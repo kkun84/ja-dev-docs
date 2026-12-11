@@ -177,8 +177,6 @@ const stripComments = (text: string): string => {
 export interface Release {
   /** 原文のサイトと同じ英語の書き方の日付。例: `November 11, 2026`。 */
   readonly date: string
-  /** フロントマターに書かれたままの日付。例: `2026-11-11`。 */
-  readonly day: string
   /** 例: `Stable`。 */
   readonly edition: string | undefined
   /** ダウンロードできる版。例: `1.146.0`。 */
@@ -284,7 +282,7 @@ const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => 
   const date = fields.get("Date")
   return date === undefined
     ? undefined
-    : { date: releaseDate(date), day: date, edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
+    : { date: releaseDate(date), edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
 }
 
 /**

@@ -5,6 +5,7 @@
     "src/entrypoints/node/translate.ts",
     "src/entrypoints/node/job.ts",
     "src/entrypoints/node/published.ts",
+    "src/entrypoints/node/check-dispatch-token.ts",
     "src/entrypoints/node/release-notes.ts",
     "src/entrypoints/worker/index.ts",
     "cloudflare.config.ts",

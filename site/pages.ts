@@ -1,12 +1,18 @@
 // このサイト独自の画面。トップ、訳したページの一覧(全体とサイトごと)、翻訳のリクエスト、開けないURL。
-// どれも枠と同じ地の上に、平らな部品を並べる。影を落とすのは、訳したページの縮小図だけ。
+// どれも枠と同じ地の上に、平らな部品を並べる。
 //
 // 対応するサイトやページが増えても、画面の大きさが増えないようにする。トップに置くのは、件数の決まったもの
-// (入力欄、最近の翻訳、上位のサイト)だけにし、ページの一覧はサイトごとの画面に分ける。
+// (入力欄、VS Codeの新しい版、開き方、上位のサイト)だけにし、ページの一覧はサイトごとの画面に分ける。
 import { Schema } from "effect"
 import { Head, type View } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
-import type { SiteCatalogEntry as CatalogEntry, SiteCatalogHost as CatalogHost, SITES, usageOf } from "../src/entrypoints/site/pages.ts"
+import type {
+  ReleaseEntry,
+  SiteCatalogEntry as CatalogEntry,
+  SiteCatalogHost as CatalogHost,
+  SITES,
+  usageOf
+} from "../src/entrypoints/site/pages.ts"
 import { icon, islandSlot, OwnChrome, Seal, SITE_NAME } from "./chrome.ts"
 
 const SitePage = Html.component({ name: "SitePage", model: Schema.Struct({}), message: Schema.Never })
@@ -20,13 +26,13 @@ const headOf = (title: string, description: string) => [
 const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, page: Parameters<typeof OwnChrome>[1], name: string, children: C) =>
   h.div.class(`page page-${name}`).children(OwnChrome(h, page), h.main.class("own").attr("id", "main").children(children))
 
-/** 原文のサイトの印と、縮小図の作り。知らないサイトは、ホスト名の頭の2文字と灰色にする。 */
-const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string; readonly thumb: string }> = new Map([
-  ["code.visualstudio.com", { mark: "VS", color: "#0078d4", thumb: "vscode" }],
-  ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }]
+/** 原文のサイトの印。知らないサイトは、ホスト名の頭の2文字と灰色にする。 */
+const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string }> = new Map([
+  ["code.visualstudio.com", { mark: "VS", color: "#0078d4" }],
+  ["docs.github.com", { mark: "GH", color: "#1f2328" }]
 ])
 
-const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66", thumb: "plain" }
+const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66" }
 
 const SiteIcon = <M>(h: Html.H<M>, host: string, large = false) =>
   h.i
@@ -40,48 +46,31 @@ const DAY = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "nu
 /** 訳した日。日本の日付で書く。 */
 const dayOf = (iso: string): string => (iso === "" ? "" : DAY.format(new Date(iso)))
 
-const hostOfPage = (id: string): string => id.split("/")[0] ?? ""
-
 const latestOf = (host: CatalogHost): string =>
   host.sections.flatMap((section) => section.pages.map((page) => page.translatedAt)).reduce((latest, at) => (at > latest ? at : latest), "")
 
 /** 1つのサイトの、訳したページの一覧の場所。 */
 export const siteListPath = (host: string): string => `/list/${host}/`
 
-/** 原文のページの縮小図。頭、左の目次、題名、本文の行を線で描く。訳したページと同じく浮かせる。 */
-const Thumb = <M>(h: Html.H<M>, host: string) =>
-  h.span
-    .class(`thumb thumb-${lookOf(host).thumb}`)
-    .attr("aria-hidden", "true")
-    .children(
-      h.i.class("t-head"),
-      h.i.class("t-logo"),
-      h.i.class("t-button"),
-      [24, 30, 36, 42, 48].map((top) => h.i.class("t-nav").attr("style", `top:${top}%`)),
-      h.i.class("t-title"),
-      [
-        [38, 56],
-        [45, 50],
-        [52, 54],
-        [63, 44],
-        [70, 52],
-        [77, 38]
-      ].map(([top, width]) => h.i.class("t-line").attr("style", `top:${top}%;width:${width}%`))
-    )
-
-const PageCard = <M>(h: Html.H<M>, page: CatalogEntry, label: string) => {
-  const host = hostOfPage(page.id)
-  return h.li.children(
+/** VS Codeの版1つの行。訳が無い版は、開くと翻訳をリクエストする画面になる。 */
+const ReleaseRow = <M>(h: Html.H<M>, release: ReleaseEntry) =>
+  h.li.children(
     h.a
-      .class("card")
-      .attr("href", `/${page.id}/`)
+      .class("row")
+      .attr("href", release.url)
       .children(
-        Thumb(h, host),
-        h.span.class("card-title").children(page.title),
-        h.span.class("card-meta").children(SiteIcon(h, host), `${label}・${dayOf(page.translatedAt)}`)
+        SiteIcon(h, "code.visualstudio.com"),
+        h.span
+          .class("row-main")
+          .children(
+            h.span.class("row-title").children(`Visual Studio Code ${release.version}`),
+            h.span
+              .class("row-sub row-sub-text")
+              .children(release.day === undefined ? "開くと翻訳をリクエストできます" : `${release.day}リリース`)
+          ),
+        release.translated ? null : h.span.class("row-end").children(h.span.class("untranslated").children("未訳"))
       )
   )
-}
 
 const SiteRow = <M>(h: Html.H<M>, host: CatalogHost) =>
   h.li.attr("data-filter-text", `${host.label} ${host.host}`).children(
@@ -131,7 +120,8 @@ interface Home {
   readonly usage: ReturnType<typeof usageOf>
   readonly sites: typeof SITES
   readonly catalog: ReadonlyArray<CatalogHost>
-  readonly recent: ReadonlyArray<CatalogEntry>
+  /** VS Codeの新しい版。新しい順。 */
+  readonly releases: ReadonlyArray<ReleaseEntry>
 }
 
 const field = <M>(h: Html.H<M>, label: string, value: string) => h.div.children(h.dt.children(label), h.dd.children(h.code.children(value)))
@@ -142,7 +132,12 @@ const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
     .class("section")
     .attr("aria-labelledby", "shortcuts")
     .children(
-      h.div.class("section-head").children(h.h2.attr("id", "shortcuts").children("すばやく開く")),
+      h.div
+        .class("section-head")
+        .children(
+          h.h2.attr("id", "shortcuts").children("原文から開く"),
+          h.p.children("原文を読んでいる途中から、このページを経ずに開けます")
+        ),
       h.ul
         .class("shortcuts")
         .children(
@@ -200,11 +195,15 @@ const Colophon = <M>(h: Html.H<M>) =>
 const byCount = (catalog: ReadonlyArray<CatalogHost>) =>
   catalog.toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label))
 
-/** トップの画面。入力欄を主役に、最近の翻訳、対応しているサイト、すばやく開く方法を載せる。 */
+/**
+ * トップの画面。読みたいページへ最短で着くことだけを考える。
+ * 1.入力欄。原文のURLか言葉で、訳したページも訳していないページも探せる。
+ * 2.VS Codeの新しい版。毎週出るリリースノートは、URLを持たずに読みに来る一番の理由なので、版の順に並べる。
+ * 3.原文から開く方法。2回目からは、このページを経ずに開いてもらう。
+ */
 export const homePage = (home: Home) => {
   const names = home.sites.map((site) => site.label).join("、")
   const total = home.catalog.reduce((sum, host) => sum + host.count, 0)
-  const example = "https://code.visualstudio.com/docs/editing/codebasics"
   const sites = byCount(home.catalog)
   return SitePage.make({
     init: () => ({}),
@@ -219,7 +218,7 @@ export const homePage = (home: Home) => {
             .class("hero-lead rise")
             .attr("style", "--i:2")
             .children(
-              `${names}の公式ドキュメントを、機械翻訳で日本語にしたものです。公式のサイトではありません。訳がまだ無いページは、原文のURLを入れると翻訳をリクエストできます。`
+              `${names}の公式ドキュメントを、機械翻訳で日本語にしています。原文のURLか、ページの題名の言葉を入れてください。訳がまだ無いページは、開くと翻訳をリクエストできます。`
             ),
           h.div
             .class("rise")
@@ -228,29 +227,25 @@ export const homePage = (home: Home) => {
           h.p
             .class("hero-example rise")
             .attr("style", "--i:4")
-            .children("例: ", h.a.attr("href", `/${example.replace("https://", "")}/`).children(example))
+            .children(
+              "原文のURLの前に ",
+              h.code.children(`${home.usage.host}/`),
+              " を付けても開けます。",
+              h.a.attr("href", "#shortcuts").children("ほかの開き方")
+            )
         ),
-        home.recent.length === 0
+        home.releases.length === 0
           ? null
           : h.section
               .class("section")
-              .attr("aria-labelledby", "recent")
+              .attr("aria-labelledby", "releases")
               .children(
                 h.div
                   .class("section-head")
-                  .children(
-                    h.h2.attr("id", "recent").children("最近の翻訳"),
-                    h.p.children(`新しい順に${home.recent.length}件`),
-                    h.a.attr("href", "/list/").children(`すべて見る(${total.toLocaleString("ja-JP")}ページ)`)
-                  ),
-                h.ul
-                  .class("cards")
-                  .children(
-                    home.recent.map((page) =>
-                      PageCard(h, page, home.catalog.find((host) => host.host === hostOfPage(page.id))?.label ?? hostOfPage(page.id))
-                    )
-                  )
+                  .children(h.h2.attr("id", "releases").children("VS Codeの新しい版"), h.p.children("リリースノートを新しい順に")),
+                h.ul.class("rows").children(home.releases.map((release) => ReleaseRow(h, release)))
               ),
+        Shortcuts(h, home.usage),
         h.section
           .class("section")
           .attr("aria-labelledby", "sites")
@@ -264,7 +259,6 @@ export const homePage = (home: Home) => {
               ),
             h.ul.class("rows").children(sites.slice(0, HOME_SITES).map((host) => SiteRow(h, host)))
           ),
-        Shortcuts(h, home.usage),
         Colophon(h)
       ])
   })

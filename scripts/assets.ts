@@ -4,13 +4,17 @@ import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { build } from "esbuild"
 import * as pagefind from "pagefind"
+import type { UntranslatedEntry } from "../src/entrypoints/site/pages.ts"
 import { ASSETS, CODICONS } from "./document.ts"
 
 // 土台、このサイト独自の面、穴の奥の原文のサイトの作り、の順。
 const STYLES = ["base.css", "own.css", "origin.css"] as const
 
-/** `out`に書き出したHTMLの横に、ブラウザで読むものと検索の索引を書く。`root`はリポジトリの場所。 */
-export const writeAssets = async (root: string, out: string): Promise<void> => {
+/**
+ * `out`に書き出したHTMLの横に、ブラウザで読むものと検索の索引を書く。`root`はリポジトリの場所。
+ * 検索の索引には、訳したページの本文のほかに、訳していないページ`untranslated`の原文の題名も入れる。
+ */
+export const writeAssets = async (root: string, out: string, untranslated: ReadonlyArray<UntranslatedEntry>): Promise<void> => {
   await build({
     entryPoints: [join(root, "site/client.ts")],
     outfile: join(out, ASSETS, "client.js"),
@@ -36,6 +40,15 @@ export const writeAssets = async (root: string, out: string): Promise<void> => {
     throw new Error("Pagefindの索引を作れませんでした")
   }
   await index.addDirectory({ path: out })
+  // 訳したページと同じ日本語の索引に入れ、1回の検索で両方を引けるようにする。
+  for (const entry of untranslated) {
+    await index.addCustomRecord({
+      url: entry.url,
+      content: `${entry.title} ${entry.trail}`,
+      language: "ja",
+      meta: { title: entry.title, trail: entry.trail, status: "untranslated" }
+    })
+  }
   await index.writeFiles({ outputPath: join(out, "pagefind") })
   await pagefind.close()
 }

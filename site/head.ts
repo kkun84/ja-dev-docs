@@ -1,7 +1,7 @@
 // 描く前に動かすスクリプト。scripts/document.tsが、ビルドしたものを<head>に直接埋め込む。
 // 1.保存した設定(見た目、配色、動き)を<html>に書く。描いてから変えると、一瞬だけ別の見た目が見えてしまうため。
-// 2.ページをまたぐ移り変わり(CSSの@view-transition)を整える。トップや一覧の札を押して訳したページを開くときは、
-//    札の縮小図が穴の形に広がる。戻るときは、その逆。動きを止めているときは、移り変わりを飛ばす。
+// 2.ページをまたぐ移り変わり(CSSの@view-transition)を整える。トップや一覧から訳したページを開くときは、
+//    後ろの画面が奥へ下がり、訳したページが浮かび上がる。戻るときは、その逆。動きを止めているときは、移り変わりを飛ばす。
 import { isSkin, PREFERENCE_KEYS } from "./skins.ts"
 
 const root = document.documentElement
@@ -46,21 +46,6 @@ const pathOf = (url: string | undefined): string | undefined => {
   return parsed.origin === globalThis.location.origin ? parsed.pathname : undefined
 }
 
-/** 札の縮小図のうち、画面に見えているもの。 */
-const thumbFor = (path: string): HTMLElement | undefined => {
-  for (const card of document.querySelectorAll<HTMLAnchorElement>("a.card")) {
-    const thumb = card.querySelector<HTMLElement>(".thumb")
-    if (new URL(card.href).pathname !== path || thumb === null) {
-      continue
-    }
-    const box = thumb.getBoundingClientRect()
-    if (box.bottom > 0 && box.top < globalThis.innerHeight) {
-      return thumb
-    }
-  }
-  return undefined
-}
-
 const nameSheet = (): HTMLElement | undefined => {
   const sheet = document.querySelector<HTMLElement>(".sheet")
   if (sheet === null || globalThis.scrollY > 4) {
@@ -89,16 +74,7 @@ globalThis.addEventListener("pageswap", (event: PageSwapEvent) => {
     return
   }
   const to = pathOf(event.activation?.entry?.url ?? undefined)
-  if (to === undefined) {
-    return
-  }
-  if (!isArticle() && !isListing(to)) {
-    const thumb = thumbFor(to)
-    if (thumb !== undefined) {
-      thumb.style.viewTransitionName = NAME
-      transition.types.add("open")
-    }
-  } else if (isArticle() && isListing(to) && nameSheet() !== undefined) {
+  if (to !== undefined && isArticle() && isListing(to) && nameSheet() !== undefined) {
     transition.types.add("close")
   }
 })
@@ -123,15 +99,6 @@ globalThis.addEventListener("pagereveal", (event: PageRevealEvent) => {
       transition.types.add("open")
       void transition.finished.finally(() => {
         clear(sheet)
-      })
-    }
-  } else if (!isArticle() && !isListing(from)) {
-    const thumb = thumbFor(from)
-    if (thumb !== undefined) {
-      thumb.style.viewTransitionName = NAME
-      transition.types.add("close")
-      void transition.finished.finally(() => {
-        clear(thumb)
       })
     }
   }

@@ -67,10 +67,6 @@ export const catalogOf = (entries: ReadonlyArray<CatalogEntry>): ReadonlyArray<C
   })
 }
 
-/** 訳した日時の新しい順に、先頭の`limit`件。同じ日時なら場所の順。 */
-export const recentOf = (entries: ReadonlyArray<CatalogEntry>, limit: number): ReadonlyArray<CatalogEntry> =>
-  entries.toSorted((left, right) => right.translatedAt.localeCompare(left.translatedAt) || left.id.localeCompare(right.id)).slice(0, limit)
-
 /** 1ページの、モデルごとの訳の1つ。 */
 export interface VariantLike {
   /** ページの場所。 */
@@ -181,6 +177,8 @@ const stripComments = (text: string): string => {
 export interface Release {
   /** 原文のサイトと同じ英語の書き方の日付。例: `November 11, 2026`。 */
   readonly date: string
+  /** フロントマターに書かれたままの日付。例: `2026-11-11`。 */
+  readonly day: string
   /** 例: `Stable`。 */
   readonly edition: string | undefined
   /** ダウンロードできる版。例: `1.146.0`。 */
@@ -286,7 +284,7 @@ const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => 
   const date = fields.get("Date")
   return date === undefined
     ? undefined
-    : { date: releaseDate(date), edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
+    : { date: releaseDate(date), day: date, edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
 }
 
 /**

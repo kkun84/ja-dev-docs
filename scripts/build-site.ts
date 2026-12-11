@@ -7,9 +7,10 @@ import {
   catalogFor,
   loadSite,
   NOT_FOUND_PAGE_DIRECTORY,
-  recentFor,
+  releasesFor,
   REQUEST_PAGE_DIRECTORY,
   SITES,
+  untranslatedFor,
   usageOf
 } from "../src/entrypoints/site/pages.ts"
 import { articlePage } from "../site/article.ts"
@@ -49,9 +50,9 @@ const program = Effect.gen(function* () {
   }
 
   const catalog = catalogFor(site.pages)
-  const RECENT = 8
+  const RELEASES = 6
   const home = yield* HtmlServer.renderToHtml(
-    homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, recent: recentFor(site.pages, RECENT) }),
+    homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, releases: releasesFor(site.pages, RELEASES) }),
     {},
     { static: true }
   )
@@ -78,13 +79,13 @@ const program = Effect.gen(function* () {
   const notFound = yield* HtmlServer.renderToHtml(notFoundPage(SITES), {}, { static: true })
   const notFoundHtml = yield* documentOf(notFound, common)
   yield* Effect.promise(() => write(NOT_FOUND_PAGE_DIRECTORY, notFoundHtml))
-  return site.pages.length
+  return { pages: site.pages.length, untranslated: untranslatedFor(site) }
 })
 
 await rm(OUT, { recursive: true, force: true })
 await cp(join(ROOT, "public"), OUT, { recursive: true })
-const pages = await Effect.runPromise(program)
+const { pages, untranslated } = await Effect.runPromise(program)
 
-await writeAssets(ROOT, OUT)
+await writeAssets(ROOT, OUT, untranslated)
 
 process.stdout.write(`${pages}ページを書き出しました\n`)

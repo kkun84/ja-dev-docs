@@ -398,23 +398,6 @@
     display: none;
   }
 
-  /* 最近の翻訳は、横にめくる。 */
-  .cards {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: 66%;
-    overflow-x: auto;
-    margin: 0 -1.25rem;
-    padding: 0.25rem 1.25rem 0.875rem;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 1.25rem;
-    scrollbar-width: none;
-  }
-
-  .cards > li {
-    scroll-snap-align: start;
-  }
-
   .shortcut code {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -851,7 +834,7 @@
   background: var(--fill-h);
 }
 
-.lookup-results a span:not(.search-title) {
+.lookup-results a > span:not(.search-title) {
   color: var(--soft);
   font-size: 0.75rem;
   overflow: hidden;
@@ -861,6 +844,16 @@
 
 .search-title {
   font-weight: 700;
+}
+
+.search-title .untranslated {
+  margin-left: 0.5rem;
+  vertical-align: 0.0625rem;
+}
+
+.lookup-results .lookup-note {
+  padding-top: 0.25rem;
+  font-size: 0.75rem;
 }
 
 .lookup-open {
@@ -1021,137 +1014,13 @@
   overflow-wrap: anywhere;
 }
 
-.hero-example a {
-  color: inherit;
+.hero-example code {
   font-family: var(--mono);
 }
 
-/* 訳したページの札。原文のページの縮小図を、訳したページと同じく浮かせる。 */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1.5rem 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  display: grid;
-  gap: 0.5rem;
+.hero-example a {
+  margin-left: 0.5em;
   color: inherit;
-  text-decoration: none;
-}
-
-.thumb {
-  position: relative;
-  display: block;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: calc(var(--hole-radius) * 0.6);
-  background: light-dark(#fff, #0d1117);
-  box-shadow: var(--ring), var(--lift-small);
-  transition:
-    translate calc(var(--k) * 0.45s) var(--out),
-    box-shadow calc(var(--k) * 0.45s) var(--out);
-}
-
-:root[data-skin="bold"] .thumb {
-  box-shadow:
-    0 0 0 2.5px var(--ink),
-    4px 4px 0 var(--ink);
-}
-
-.card:hover .thumb {
-  translate: 0 -3px;
-  box-shadow:
-    var(--ring),
-    var(--lift-small),
-    0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent);
-}
-
-.card:active .thumb {
-  translate: 0 0;
-  transition-duration: calc(var(--k) * 0.1s);
-}
-
-/* 縮小図の中身。原文のサイトの頭と、左の目次、題名、本文の行を、線で描く。 */
-.thumb i {
-  position: absolute;
-  display: block;
-  border-radius: 2px;
-  background: light-dark(#d9dde3, #30363d);
-}
-
-.thumb .t-head {
-  inset: 0 0 auto;
-  height: 15%;
-  border-radius: 0;
-  background: none;
-  box-shadow: inset 0 -1px 0 light-dark(#e5e8ec, #262c33);
-}
-
-.thumb .t-logo {
-  top: 5%;
-  left: 7%;
-  width: 6%;
-  height: 5.5%;
-}
-
-.thumb-vscode .t-logo {
-  background: #0078d4;
-  rotate: 45deg;
-  scale: 0.8;
-}
-
-.thumb-github .t-logo {
-  border-radius: 50%;
-  background: light-dark(#1f2328, #f0f6fc);
-}
-
-.thumb .t-button {
-  top: 4%;
-  right: 6%;
-  width: 14%;
-  height: 7%;
-  background: #0078d4;
-}
-
-.thumb-github .t-button {
-  display: none;
-}
-
-.thumb .t-nav {
-  left: 7%;
-  width: 16%;
-  height: 2.6%;
-}
-
-.thumb .t-title {
-  top: 24%;
-  left: 31%;
-  width: 34%;
-  height: 7%;
-  background: light-dark(#1f2328, #e6edf3);
-}
-
-.thumb .t-line {
-  left: 31%;
-  height: 3%;
-}
-
-.card-title {
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-.card-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--soft);
-  font-size: 0.75rem;
 }
 
 /* 原文のサイトの印。 */
@@ -1229,6 +1098,25 @@
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* URLではなく、文を書く行の下の段。 */
+.row-sub-text {
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+
+/* 訳がまだ無いページの印。トップの版の一覧と、検索の結果で使う。 */
+.untranslated {
+  display: inline-block;
+  padding: 0 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: min(var(--r), 999px);
+  color: var(--soft);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  white-space: nowrap;
 }
 
 /* 絞り込みの欄。 */
@@ -1626,7 +1514,7 @@
   animation-timing-function: var(--out);
 }
 
-/* 縮小図と穴の間を、形を変えながら移る。site/head.tsが、移る2つに名前を付ける。 */
+/* 訳したページを、穴の形のまま浮かび上がらせ、沈める。site/head.tsが、訳したページに名前を付ける。 */
 ::view-transition-group(sheet) {
   overflow: clip;
   border-radius: var(--hole-radius);
@@ -1731,7 +1619,7 @@
  */
 @media (forced-colors: active) {
   .rim,
-  .thumb {
+  .untranslated {
     outline: 1px solid CanvasText;
   }
 

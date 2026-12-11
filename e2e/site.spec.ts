@@ -185,7 +185,8 @@ test.describe("一覧とトップ", () => {
     await expect(section.getByRole("link", { name: /1\.148/ })).toContainText("未訳")
     const releases = section.getByRole("link")
     await releases.nth(2).click()
-    await expect(page).toHaveURL("/code.visualstudio.com/updates/v1_148/")
+    // 訳の無いページは、末尾のスラッシュを除いた正規の形へリダイレクトされる。
+    await expect(page).toHaveURL("/code.visualstudio.com/updates/v1_148")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("まだ日本語訳がありません")
 
     await page.goto("/")

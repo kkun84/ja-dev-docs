@@ -15,6 +15,7 @@ import { sourceOf } from "./source.ts"
 
 const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
+const MERMAID = "mermaid.js.org"
 // リンクに付くクエリ。表示する手順を選ぶplatformとtoolと、それ以外が混ざるもの。
 const QUERIES = ["?view=all", "?platform=mac", "?view=all&tool=cli&platform=linux", "?toolbar=1&tool=webui"] as const
 
@@ -50,6 +51,48 @@ const githubWritten = (page: string, version: Version): string => joinPath("en",
 const githubCanonical = (page: string, version: Version): string =>
   version === ENTERPRISE ? githubWritten(page, version) : githubPath(page)
 
+// Mermaidのページ。原文のリポジトリのファイルと、サイトでのパスと、原文のサイトのURLでのパス。
+// 原文のサイトのURLは、原文のサイトを見て書いた(index.mdはディレクトリ、ほかは.html)。トップページ(docs/index.md)は訳さない。
+interface MermaidPage {
+  readonly file: string
+  readonly path: string
+  readonly served: string
+}
+const MERMAID_PAGES: ReadonlyArray<MermaidPage> = [
+  { file: "docs/intro/index.md", path: "intro", served: "intro/" },
+  { file: "docs/syntax/flowchart.md", path: "syntax/flowchart", served: "syntax/flowchart.html" },
+  { file: "docs/syntax/gantt.md", path: "syntax/gantt", served: "syntax/gantt.html" },
+  { file: "docs/config/setup/README.md", path: "config/setup/README", served: "config/setup/README.html" },
+  { file: "docs/index.md", path: "", served: "" }
+]
+const mermaidUrl = (path: string): string => {
+  const page = MERMAID_PAGES.find((candidate) => candidate.path === path)
+  if (page === undefined) {
+    throw new Error(`no Mermaid page at ${path}`)
+  }
+  return `https://${MERMAID}/${page.served}`
+}
+
+// Mermaidのページから指す、ページではないもの。hrefはリンクに書く形(相対パスはfileから組み立てる)。
+// docs/の中のファイルはリポジトリのmasterから、docs/の外はGitHubのファイルのページ、/始まりは原文のサイトから読む。
+interface MermaidAsset {
+  readonly file: string
+  readonly rooted: boolean
+  readonly served: string
+}
+const MERMAID_RAW = "https://raw.githubusercontent.com/mermaid-js/mermaid/master"
+const MERMAID_ASSETS: ReadonlyArray<MermaidAsset> = [
+  { file: "docs/syntax/img/flowchart.png", rooted: false, served: `${MERMAID_RAW}/docs/syntax/img/flowchart.png` },
+  { file: "docs/intro/img/diagram", rooted: false, served: `${MERMAID_RAW}/docs/intro/img/diagram` },
+  { file: "docs/community/data.json", rooted: false, served: `${MERMAID_RAW}/docs/community/data.json` },
+  {
+    file: "packages/mermaid/src/mermaid.ts",
+    rooted: false,
+    served: "https://github.com/mermaid-js/mermaid/blob/master/packages/mermaid/src/mermaid.ts"
+  },
+  { file: "/header.png", rooted: true, served: `https://${MERMAID}/header.png` }
+]
+
 // VS Codeの画像、動画、ファイル。原文のサイトが配信している場所は、原文のサイトのURLを見て書いた。
 // mediaOnlyは拡張子の無い画像で、img要素などから参照されるときだけ現れる。
 interface VscodeAsset {
@@ -72,8 +115,11 @@ const VSCODE_ASSETS: ReadonlyArray<VscodeAsset> = [
 // GitHub Docsの画像は、サイトの/assets/から配信される。
 const GITHUB_ASSETS: ReadonlyArray<string> = ["/assets/images/help/copilot/chat.png", "/assets/cb-1234/images/help/x.gif"]
 
-// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページ。
-type Origin = { readonly site: "vscode"; readonly page: VscodePage } | { readonly site: "github"; readonly page: string }
+// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページか、Mermaidのページ。
+type Origin =
+  | { readonly site: "vscode"; readonly page: VscodePage }
+  | { readonly site: "github"; readonly page: string }
+  | { readonly site: "mermaid"; readonly page: MermaidPage }
 
 const sourceFor = (host: string) => {
   const source = sourceOf(host)
@@ -83,15 +129,20 @@ const sourceFor = (host: string) => {
   return source
 }
 
-const linkOrigin = (origin: Origin): LinkOrigin =>
-  origin.site === "vscode"
-    ? { page: { source: sourceFor(VSCODE), path: origin.page.path }, file: origin.page.file }
-    : { page: { source: sourceFor(GITHUB), path: githubPath(origin.page) }, file: `content/${origin.page}.md` }
+const linkOrigin = (origin: Origin): LinkOrigin => {
+  if (origin.site === "vscode") {
+    return { page: { source: sourceFor(VSCODE), path: origin.page.path }, file: origin.page.file }
+  }
+  if (origin.site === "mermaid") {
+    return { page: { source: sourceFor(MERMAID), path: origin.page.path }, file: origin.page.file }
+  }
+  return { page: { source: sourceFor(GITHUB), path: githubPath(origin.page) }, file: `content/${origin.page}.md` }
+}
 
 // リンク先の種類。モデルはこれだけから期待するhrefを作る。
 // page: 原文のサイトのページ。pathはページとしてのサイトでのパス。writtenAsUrlは、原文のリンクが絶対URLで書かれていたか。
 // asset: 画像などの、配信される場所が決まっているもの。
-// asWritten: 外のサイト、ほかのスキーム、GitHub Docsの#だけのリンク。書かれたまま残る。
+// asWritten: 外のサイト、ほかのスキーム、GitHub DocsとMermaidの#だけのリンク。書かれたまま残る。
 // vscodeFragment: VS Codeのページの、#だけのリンク。
 type Target =
   | {
@@ -126,12 +177,13 @@ const siteId = (host: string, path: string): string => `${host}/${path}`
 // 訳がありうるページ。Enterpriseの版は、このサイトが受け付けないので入らない。
 const ALL_IDS: ReadonlyArray<string> = [
   ...VSCODE_PAGES.map((page) => siteId(VSCODE, page.path)),
-  ...GITHUB_PAGES.map((page) => siteId(GITHUB, githubPath(page)))
+  ...GITHUB_PAGES.map((page) => siteId(GITHUB, githubPath(page))),
+  ...MERMAID_PAGES.filter((page) => page.path !== "").map((page) => siteId(MERMAID, page.path))
 ]
 
 // モデル。訳があればこのサイトの/<host>/<path>に#の後ろを付け、無ければ原文のURLにする。
 // 原文のURLは、絶対URLで書かれていれば書かれたまま(//始まりはhttps:を補う)、パスで書かれていれば、
-// 表にあるサイトでのパスから組み立てた絶対URLにクエリと#の後ろを付けたもの。画像は表の配信元にクエリと#の後ろを付ける。
+// 表にあるサイトでのパスから組み立てた絶対URL(Mermaidは表の原文のサイトのURL)にクエリと#の後ろを付けたもの。画像は表の配信元にクエリと#の後ろを付ける。
 // 外のリンクは書かれたまま。
 const asWritten = (href: string): string => (href.startsWith("//") ? `https:${href}` : href)
 
@@ -166,7 +218,11 @@ const expectedHref = (link: Link, translated: ReadonlySet<string>): string => {
   if (translated.has(id)) {
     return `/${id}${siteQuery(target.query)}${hash}`
   }
-  return target.writtenAsUrl ? asWritten(link.href) : `https://${id}${target.query}${hash}`
+  if (target.writtenAsUrl) {
+    return asWritten(link.href)
+  }
+  const url = target.host === MERMAID ? mermaidUrl(target.path) : `https://${id}`
+  return `${url}${target.query}${hash}`
 }
 
 const model = (plan: Plan): ReadonlyArray<string> => {
@@ -217,16 +273,17 @@ const OUTSIDE: ReadonlyArray<string> = [
   ""
 ]
 
-// 訳文を描画するページ。docs/index.mdを除くVS Codeのページと、GitHub Docsの2ページ。
+// 訳文を描画するページ。docs/index.mdを除くVS Codeのページと、GitHub Docsの2ページと、トップページを除くMermaidのページ。
 const ORIGINS: ReadonlyArray<Origin> = [
   ...VSCODE_PAGES.filter((page) => page.file !== "docs/index.md").map((page): Origin => ({ site: "vscode", page })),
   { site: "github", page: "copilot/x" },
-  { site: "github", page: "copilot/concepts/agents" }
+  { site: "github", page: "copilot/concepts/agents" },
+  ...MERMAID_PAGES.filter((page) => page.path !== "").map((page): Origin => ({ site: "mermaid", page }))
 ]
 
 // 生成する履歴は、shrinkできるよう、表の番号と書き方の選択だけの値にする。resolveが、それを表から引いて、
 // リンクのhrefと、モデルが使うリンク先の種類に組み立てる。
-const KINDS = ["vscodePage", "githubPage", "asset", "outside"] as const
+const KINDS = ["vscodePage", "githubPage", "mermaidPage", "asset", "outside"] as const
 const FORMS = ["url", "shortest", "dot", "detour", "root", "rootWithoutMd"] as const
 const HASHES = ["", "#usage", "#step-2_b", "#_hot-exit"] as const
 const SCHEMES = ["https://", "http://", "HTTPS://", "//"] as const
@@ -320,9 +377,38 @@ const githubPageLink = (origin: Origin, spec: LinkSpec): Link => {
   return pageLink(`/${rooted}${spec.slash && rooted !== "" ? "/" : ""}${suffix}`, GITHUB, canonical, spec, false)
 }
 
+// Mermaidのページへのリンク。Mermaidの原文からは、.mdのファイルへの相対パスで書く。
+// ほかのサイトの原文からは、原文のサイトの絶対URLで書く。末尾の/は、書き方の揺れとして付け外しする。
+// Mermaidの原文から、埋め込む要素(img要素など)で.mdのファイルを指すと、ページではなくファイルとして読む。
+const mermaidPageLink = (origin: Origin, spec: LinkSpec): Link => {
+  const page = pick(MERMAID_PAGES, spec.item)
+  if (origin.site !== "mermaid" || spec.form === "url") {
+    return pageLink(absoluteUrl(spec, MERMAID, page.served.replace(/\/$/, "")), MERMAID, page.path, spec, true)
+  }
+  const href = `${relativeHref(origin.page.file, page.file, isRelative(spec.form) ? spec.form : "shortest")}${queryOf(spec)}${spec.hash}`
+  if (spec.media) {
+    return { href, media: true, target: { kind: "asset", served: `${MERMAID_RAW}/${page.file}`, query: queryOf(spec), hash: spec.hash } }
+  }
+  return pageLink(href, MERMAID, page.path, spec, false)
+}
+
+// Mermaidの原文の、ページではないものへのリンク。/始まりのものは書いたまま、ほかは相対パスで書く。
+const mermaidAssetLink = (origin: Origin & { readonly site: "mermaid" }, spec: LinkSpec): Link => {
+  const asset = pick(MERMAID_ASSETS, spec.item)
+  const path = asset.rooted ? asset.file : relativeHref(origin.page.file, asset.file, isRelative(spec.form) ? spec.form : "shortest")
+  return {
+    href: `${path}${queryOf(spec)}${spec.hash}`,
+    media: spec.media,
+    target: { kind: "asset", served: asset.served, query: queryOf(spec), hash: spec.hash }
+  }
+}
+
 // 画像などへのリンク。VS Codeの原文では相対パスか/始まり、GitHub Docsの原文では/assets/始まり。
 const assetLink = (origin: Origin, spec: LinkSpec): Link => {
   const suffix = `${queryOf(spec)}${spec.hash}`
+  if (origin.site === "mermaid") {
+    return mermaidAssetLink(origin, spec)
+  }
   if (origin.site !== "vscode") {
     const path = pick(GITHUB_ASSETS, spec.item)
     return {
@@ -346,6 +432,9 @@ const resolveLink = (origin: Origin, spec: LinkSpec): Link => {
   }
   if (spec.kind === "githubPage") {
     return githubPageLink(origin, spec)
+  }
+  if (spec.kind === "mermaidPage") {
+    return mermaidPageLink(origin, spec)
   }
   if (spec.kind === "asset") {
     return assetLink(origin, spec)
@@ -419,9 +508,21 @@ const vscodeAsset = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   item: indexOf(VSCODE_ASSETS, (asset) => asset.file === file),
   ...spec
 })
+const mermaidPage = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "mermaidPage",
+  item: indexOf(MERMAID_PAGES, (page) => page.file === file),
+  ...spec
+})
+const mermaidAsset = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "asset",
+  item: indexOf(MERMAID_ASSETS, (asset) => asset.file === file),
+  ...spec
+})
 const outsideSpec = (item: number): LinkSpec => ({ ...DEFAULT_SPEC, kind: "outside", item })
 const originAt = (file: string): number =>
-  indexOf(ORIGINS, (origin) => (origin.site === "vscode" ? origin.page.file === file : `github:${origin.page}` === file))
+  indexOf(ORIGINS, (origin) => (origin.site === "github" ? `github:${origin.page}` === file : origin.page.file === file))
 // 訳があるページを、生成する側と同じ順に並べる。
 const translatedOnly = (...ids: ReadonlyArray<string>): ReadonlyArray<string> => ALL_IDS.filter((id) => ids.includes(id))
 
@@ -433,14 +534,17 @@ oracleProperty({
       "links to pages without a translation and links to other sites keep the source URL, and the fragment after # is kept. " +
       "Which page a link names follows the rules for source URLs: for VS Code, .md and /index are removed and release-notes/ is shown as updates/; " +
       "for GitHub Docs, the en/ language is added when missing and free-pro-team@latest/ is removed, " +
-      "and Enterprise versions are not translated, so links to them are links to pages without a translation. " +
-      "A link to a code.visualstudio.com or docs.github.com page that has a translation, whether written as a path or as an absolute http(s) URL " +
+      "and Enterprise versions are not translated, so links to them are links to pages without a translation; " +
+      "for Mermaid, .html, .md and a trailing index are removed, and the top page of mermaid.js.org is not translated. " +
+      "A link to a code.visualstudio.com, docs.github.com or mermaid.js.org page that has a translation, whether written as a path or as an absolute http(s) URL " +
       "(any letter case in the scheme and host, with or without a trailing / or a query), becomes /<host>/<page path> followed by " +
       "the platform= and tool= parameters of the link's query in their written order (as ?a&b, nothing when there are none; other parameters are dropped) " +
       "and the link's fragment. " +
       "A link to a page without a translation that is written as a path (relative to the source page, which is the repository file for VS Code " +
       "and the page URL for GitHub Docs, or from the root of the source repository or site) " +
-      "becomes that page's absolute URL on the source site, https://<host>/<page path> followed by the link's query and fragment. " +
+      "becomes that page's absolute URL on the source site, https://<host>/<page path> followed by the link's query and fragment; " +
+      "on a Mermaid page a link to a page is a relative path to a .md file under docs/, and the URL on mermaid.js.org is " +
+      "<page path>.html, or <directory>/ for an index.md (the top page for docs/index.md). " +
       "A link written as an absolute http(s) URL to a page without a translation or to another site stays as written, and a protocol-relative // link gets https:. " +
       "A link that is only a fragment, an empty link, and a link with another scheme (mailto:, vscode:, command:) stay as written, " +
       "except that on a VS Code page a link that is only a fragment gets _ after # as code.visualstudio.com heading IDs have it " +
@@ -449,14 +553,19 @@ oracleProperty({
       "a VS Code link written as an absolute URL keeps its fragment as written. " +
       "An image, video or other file of the VS Code docs resolves to where code.visualstudio.com serves it " +
       "(<dir>/images/<rest> at /assets/<dir>/<rest> with release-notes as updates, other files at their repository path), " +
-      "and a GitHub Docs /assets/ path resolves to docs.github.com, both followed by the link's query and fragment.",
+      "and a GitHub Docs /assets/ path resolves to docs.github.com, both followed by the link's query and fragment. " +
+      "On a Mermaid page, a file under docs/ that is not a .md file, or any file that an image or video element embeds, " +
+      "resolves to raw.githubusercontent.com/mermaid-js/mermaid/master/<repository path>, a path outside docs/ resolves to " +
+      "github.com/mermaid-js/mermaid/blob/master/<repository path>, and a path starting with / resolves to the same path on mermaid.js.org, " +
+      "all followed by the link's query and fragment.",
     authority:
       "The law 「リンクの向き先」 approved by the user on 2026-12-10 (訳があるページへのリンクだけがこのサイトに向き、訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。), " +
       "with the changes approved by the user on 2026-12-10: keep ?platform= and ?tool= when pointing to this site, " +
       "write Enterprise version links as links to the source site, and give VS Code heading links the _ that code.visualstudio.com uses; " +
+      "the Mermaid rules (relative .md links, files from the repository, / paths at mermaid.js.org) approved by the user on 2026-12-11; " +
       "docs/design.md (ページ内のリンク, URL) and src/core/links.ts rewriteLink",
     limits:
-      "Pages are drawn from small tables of VS Code and GitHub Docs pages, and the translating page is one of them; " +
+      "Pages are drawn from small tables of VS Code, GitHub Docs and Mermaid pages, and the translating page is one of them; " +
       "its PageRef is built with source.ts sourceOf, as production callers get it from parsePageUrl. " +
       "Not generated: paths that climb above the repository root, images at the root of the repository, " +
       "GitHub Docs links written from the root with the language (/en/...), Enterprise pages in the translated set (the site does not accept them), " +
@@ -609,6 +718,50 @@ oracleProperty({
         }
       },
       {
+        name: "Mermaid relative links to pages",
+        history: {
+          origin: originAt("docs/syntax/flowchart.md"),
+          translated: translatedOnly("mermaid.js.org/intro", "mermaid.js.org/syntax/flowchart"),
+          links: [
+            mermaidPage("docs/intro/index.md", { form: "shortest", hash: "#usage" }),
+            mermaidPage("docs/syntax/gantt.md", { form: "dot", query: true, hash: "#usage" }),
+            mermaidPage("docs/intro/index.md", { form: "detour", query: true, queryItem: 2 }),
+            mermaidPage("docs/config/setup/README.md", { form: "shortest" }),
+            mermaidPage("docs/index.md", { form: "shortest", hash: "#usage" }),
+            mermaidPage("docs/syntax/flowchart.md", { form: "dot", hash: "#usage" })
+          ]
+        }
+      },
+      {
+        name: "Mermaid images and files come from the repository or the source site",
+        history: {
+          origin: originAt("docs/intro/index.md"),
+          translated: translatedOnly("mermaid.js.org/syntax/gantt"),
+          links: [
+            mermaidAsset("docs/syntax/img/flowchart.png", { form: "shortest", media: true }),
+            mermaidAsset("docs/intro/img/diagram", { form: "dot", media: true, hash: "#usage" }),
+            mermaidAsset("docs/community/data.json", { form: "shortest", query: true }),
+            mermaidAsset("packages/mermaid/src/mermaid.ts", { form: "shortest", hash: "#usage" }),
+            mermaidAsset("/header.png", { media: true }),
+            mermaidPage("docs/syntax/gantt.md", { form: "shortest", media: true }),
+            outsideSpec(OUTSIDE.indexOf("#top"))
+          ]
+        }
+      },
+      {
+        name: "absolute Mermaid URLs from other source sites",
+        history: {
+          origin: originAt("docs/agents/overview.md"),
+          translated: translatedOnly("mermaid.js.org/intro", "mermaid.js.org/syntax/flowchart"),
+          links: [
+            mermaidPage("docs/intro/index.md", { slash: true, query: true, queryItem: 1, hash: "#usage" }),
+            mermaidPage("docs/syntax/flowchart.md", { scheme: "//" }),
+            mermaidPage("docs/syntax/gantt.md", { scheme: "HTTPS://", upperHost: true, hash: "#usage" }),
+            mermaidPage("docs/index.md", { slash: true })
+          ]
+        }
+      },
+      {
         name: "links outside the source sites stay as written",
         history: {
           origin: originAt("docs/agents/overview.md"),
@@ -702,6 +855,17 @@ oracleProperty({
         trace.map((observation) =>
           observation.checkpoint === "hrefs" && Array.isArray(observation.value)
             ? { ...observation, value: observation.value.map((href) => String(href).replace("#_", "#")) }
+            : observation
+        )
+    },
+    {
+      name: "Mermaid pages at the repository path instead of the site URL",
+      law: "link targets",
+      history: { fixed: "Mermaid relative links to pages" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" && Array.isArray(observation.value)
+            ? { ...observation, value: observation.value.map((href) => String(href).replace(".html", ".md")) }
             : observation
         )
     },

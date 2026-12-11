@@ -7,7 +7,7 @@
  * どちらでも、#の後ろは保つ。VS Codeの原文がパスや#だけで書いた見出しへのリンクは、原文のサイトと同じく#の後ろに`_`を付ける。
  * このサイトへ向けるときは、表示する手順を選ぶ`platform`と`tool`だけをクエリに残す。
  */
-import { pageId, parsePageUrl, type PageRef } from "./source.ts"
+import { pageId, parsePageUrl, rawUrl, type PageRef } from "./source.ts"
 import { capture } from "./text.ts"
 
 /** リンクを書き換えるページの、原文での場所。 */
@@ -20,6 +20,7 @@ export interface LinkOrigin {
 
 const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
+const MERMAID = "mermaid.js.org"
 
 // パスの.と..を解決する。先頭より上へは出ない。
 const normalizePath = (path: string): string => {
@@ -123,12 +124,42 @@ const resolveGithub = (parts: Parts, target: Target): string => {
   return toPage(GITHUB, target.origin.page.source.canonical(sitePath) ?? sitePath, parts, target.translated)
 }
 
+// Mermaidの原文(docs/の変換済みのMarkdown)は、ほかのページを`.md`のファイルへの相対パスで指す。
+// サイトのページは`syntax/flowchart.html`の形。/始まりは、原文のサイトのpublic/に置いたもの(`/header.png`)。
+// ページの横に置いた画像(`img/x.png`)は、サイトが名前を変えて配るので、リポジトリから読む。docs/の外は、リポジトリのファイルへ。
+const resolveMermaid = (parts: Parts, target: Target): string => {
+  if (parts.path.startsWith("/")) {
+    return `https://${MERMAID}${parts.path}${parts.query}${parts.hash}`
+  }
+  const { repo, branch } = target.origin.page.source
+  const repoPath = normalizePath(`${directoryOf(target.origin.file)}/${parts.path}`)
+  if (!repoPath.startsWith("docs/")) {
+    return `https://github.com/${repo}/blob/${branch}/${repoPath}${parts.query}${parts.hash}`
+  }
+  if (target.media || !repoPath.endsWith(".md")) {
+    return `${rawUrl(repo, branch, repoPath)}${parts.query}${parts.hash}`
+  }
+  const urlPath = target.origin.page.source.canonical(repoPath.replace(/^docs\//, "")) ?? ""
+  const id = pageId(MERMAID, urlPath)
+  if (target.translated.has(id)) {
+    return toSite(id, parts)
+  }
+  const file = urlPath === "" || repoPath.endsWith("/index.md") ? `${urlPath}/` : `${urlPath}.html`
+  return `https://${MERMAID}/${file.replace(/^\//, "")}${parts.query}${parts.hash}`
+}
+
 // 絶対URLは、原文のサイトの訳があるページを指すときだけ書き換える。原文のURLとして読むときと同じ規則で正規化する。
 const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
   const id = page === undefined ? undefined : pageId(page.source.host, page.path)
   return id !== undefined && translated.has(id) ? toSite(id, parts) : href
 }
+
+const RESOLVERS: ReadonlyMap<string, (parts: Parts, target: Target) => string> = new Map([
+  [VSCODE, resolveVscode],
+  [GITHUB, resolveGithub],
+  [MERMAID, resolveMermaid]
+])
 
 const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)
 
@@ -147,7 +178,8 @@ const resolveHref = (rawHref: string, target: Target): string => {
   if (/^https?:\/\//i.test(parts.path)) {
     return resolveAbsolute(href, parts, target.translated)
   }
-  return target.origin.page.source.host === VSCODE ? resolveVscode(parts, target) : resolveGithub(parts, target)
+  const resolve = RESOLVERS.get(target.origin.page.source.host) ?? resolveGithub
+  return resolve(parts, target)
 }
 
 /**

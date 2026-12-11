@@ -8,7 +8,7 @@ import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { display } from "../src/entrypoints/site/display.ts"
 import { textOf } from "../src/entrypoints/site/hast.ts"
-import type { Flavor, Icon } from "../src/entrypoints/site/markdown.ts"
+import { DIAGRAM_CLASS, type Flavor, type Icon } from "../src/entrypoints/site/markdown.ts"
 import { islandSlot } from "./chrome.ts"
 
 // 中身ごと落とすタグ。
@@ -308,8 +308,8 @@ const editionLinks = <M>(h: Html.H<M>, url: (edition: "stable" | "insiders") => 
   h.a.attr("href", url("insiders")).attr("role", role).children("VS Code Insidersで開く")
 ]
 
-// コードブロック。GitHub Docsは`copy`の付いたものに言語名とコピーのボタンの帯を付ける。VS Codeはすべてにコピーのボタンを付け、
-// プロンプトにはVS Codeのチャットで開くリンクを付ける。
+// コードブロック。GitHub Docsは`copy`の付いたものに言語名とコピーのボタンの帯を付ける。VS CodeとMermaidはすべてにコピーのボタンを付け、
+// VS Codeのプロンプトには、VS Codeのチャットで開くリンクを付ける。
 const codeBlock: Render = (h, node, context) => {
   const language = stringOf(node.properties, "dataLang")
   const block = nextId(context, "code")
@@ -331,7 +331,7 @@ const codeBlock: Render = (h, node, context) => {
     ]
   }
   const label = language === "" ? "" : display.vscodeLanguageLabel(language)
-  const agent = display.promptAgent(language)
+  const agent = context.flavor === "vscode" ? display.promptAgent(language) : undefined
   const prompt =
     agent === undefined ? null : editionLinks(h, (edition) => display.promptUrl(edition, agent, textOf(node).replace(/\n$/, "")))
   return [
@@ -547,8 +547,18 @@ const prompt: Render = (h, node, context) => [
     .children(octiconView(h, context.icons.get("copilot"), "copilot", ""))
 ]
 
+// Mermaidの図を描く場所。中には図の書き方を置き、ブラウザ(site/diagrams.ts)が図に描き替える。描けるまでは書き方が見える。
+const diagram: Render = (h, node) => [
+  h.div
+    .class(DIAGRAM_CLASS)
+    .attr("role", "img")
+    .attr("aria-label", "Mermaidの図")
+    .children(h.pre.class("mermaid-source").children(h.code.children(textOf(node).replace(/\n$/, ""))))
+]
+
 const COMPONENTS: ReadonlyArray<readonly [tag: string, className: string | undefined, render: Render]> = [
   ["pre", undefined, codeBlock],
+  ["div", DIAGRAM_CLASS, diagram],
   ["div", "docs-switcher", switcher],
   ["div", "ghd-codetabs", codeTabs],
   ["span", "dynamic-keybinding", keybinding],

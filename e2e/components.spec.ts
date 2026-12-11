@@ -229,6 +229,45 @@ test.describe("コードブロックのコピー", () => {
   })
 })
 
+const FLOWCHART = "flowchart LR\n  A[開始] --> B[終了]"
+const DIAGRAM = `\`\`\`mermaid
+${FLOWCHART}
+\`\`\`
+
+\`\`\`mermaid-example
+${FLOWCHART}
+\`\`\`
+`
+
+test.describe("Mermaidの図", () => {
+  test("図の書き方の後に、Mermaidで描いた図を出す", async ({ page }) => {
+    const errors: Array<string> = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await open(page, "mermaid", DIAGRAM)
+
+    const diagram = page.locator(".mermaid-diagram")
+    await expect(diagram).toHaveAttribute("data-drawn", "")
+    await expect(diagram.locator("svg")).toContainText("開始")
+    await expect(page.locator(".code-block-wrapper pre")).toContainText("A[開始] --> B[終了]")
+    const blocks = page.locator(".markdown-body > *")
+    await expect(blocks).toHaveCount(2)
+    await expect(blocks.nth(0)).toHaveClass("code-block-wrapper")
+    await expect(blocks.nth(1)).toHaveClass("mermaid-diagram")
+    expect(errors).toStrictEqual([])
+  })
+
+  test("描けない図は、図の書き方のまま残す", async ({ page }) => {
+    // 図は順に描くので、後ろの図が描けていれば、前の描けない図も試し終えている。
+    await open(page, "mermaid", `\`\`\`mermaid\nflowchart LR\n  A -->\n\`\`\`\n\n${DIAGRAM}`)
+
+    const [broken, drawn] = [page.locator(".mermaid-diagram").first(), page.locator(".mermaid-diagram").last()]
+    await expect(drawn).toHaveAttribute("data-drawn", "")
+    await expect(broken.locator("pre")).toContainText("A -->")
+    await expect(broken).not.toHaveAttribute("data-drawn")
+    await expect(page.locator("body > svg, body > div[id^='dmermaid']")).toHaveCount(0)
+  })
+})
+
 const VSCODE_ALL = `${SWITCHERS}
 ${KEYBINDING}
 設定<span class="setting" data-setting-id="chat.agent.enabled"><code>chat.agent.enabled</code></span>を有効にします。
@@ -286,7 +325,8 @@ gh auth login
 test.describe("本文の部品のアクセシビリティ", () => {
   const samples = [
     ["VS Code", "vscode", VSCODE_ALL],
-    ["GitHub Docs", "github", GITHUB_ALL]
+    ["GitHub Docs", "github", GITHUB_ALL],
+    ["Mermaid", "mermaid", DIAGRAM]
   ] as const
 
   for (const [name, flavor, markdown] of samples) {

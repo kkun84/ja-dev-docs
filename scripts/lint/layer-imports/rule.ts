@@ -37,7 +37,8 @@ const ZONES: ReadonlyArray<Zone> = [
   { prefix: "src/layers/cloudflare/", allow: ["effect"], typeOnly: [] },
   { prefix: "src/entrypoints/worker/", allow: ["effect"], typeOnly: [] },
   // 画面の部品。表示だけを書き、計算はsrc/entrypoints/siteを通す。
-  { prefix: "site/", allow: ["effect"], typeOnly: ["hast"] }
+  // mermaidは、Mermaidのページだけで読み込む図の描画(site/diagrams.ts)が使う。
+  { prefix: "site/", allow: ["effect", "mermaid"], typeOnly: ["hast"] }
 ]
 
 /** 読み込み1つ。 */

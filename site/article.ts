@@ -1,5 +1,5 @@
 // 訳したページの画面。このサイトの枠に開いた穴の奥に、原文のサイトと同じ作りで本文を出す。
-// VS Codeは左のナビゲーション、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左のナビゲーション、題名と導入文、本文と目次。
+// VS CodeとMermaidは左のナビゲーション、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左のナビゲーション、題名と導入文、本文と目次。
 // 原文への道、訳したモデルの切り替え、帰属表示のような、このサイトのものは枠(上の帯と台座)に置き、穴の中には置かない。
 import { Schema } from "effect"
 import { HtmlHead } from "effect/ui/html"
@@ -10,7 +10,7 @@ import type { Article } from "../src/entrypoints/site/pages.ts"
 import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
-import { GithubHeader, VscodeHeader } from "./origin-header.ts"
+import { GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
 import { siteListPath } from "./pages.ts"
 
 type Variant = Article["variants"][number]
@@ -216,8 +216,9 @@ const Approved = <M>(h: Html.H<M>, article: Article) =>
 const Content = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
   h.main.class("content").attr("id", "main").children(h.article.attr("data-pagefind-body", "").children(children))
 
-const vscodeView = <M>(h: Html.H<M>, article: Article) =>
-  h.div.class("layout layout-vscode").children(
+// VS CodeとMermaid(VitePress)は、どちらも左のナビゲーション、本文、右の「このページの内容」の3列。見た目はCSSで分ける。
+const sidebarView = <M>(h: Html.H<M>, article: Article) =>
+  h.div.class(`layout layout-${article.flavor}`).children(
     NavOpener(h, article.nav.title),
     SideNav(h, [
       h.nav
@@ -335,6 +336,14 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
   )
 }
 
+// 原文のサイトのヘッダーと、穴の中の作り。
+const originOf = <M>(h: Html.H<M>, article: Article) => {
+  if (article.flavor === "github") {
+    return [GithubHeader(h), githubView(h, article)]
+  }
+  return [article.flavor === "mermaid" ? MermaidHeader(h) : VscodeHeader(h), sidebarView(h, article)]
+}
+
 /** 1ページの画面を作る。サーバーでだけ描画し、ブラウザでは島だけを動かす。 */
 export const articlePage = (article: Article) =>
   Html.component({ name: "ArticlePage", model: Schema.Struct({}), message: Schema.Never }).make({
@@ -351,10 +360,6 @@ export const articlePage = (article: Article) =>
         h.div
           .class(`sheet well well-${article.flavor}`)
           .attr("id", "sheet")
-          .children(
-            article.flavor === "github" ? GithubHeader(h) : VscodeHeader(h),
-            article.flavor === "github" ? githubView(h, article) : vscodeView(h, article),
-            Attributions(h, article)
-          )
+          .children(...originOf(h, article), Attributions(h, article))
       )
   })

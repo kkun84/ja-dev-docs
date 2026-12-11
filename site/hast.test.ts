@@ -122,6 +122,20 @@ describe("hastView", () => {
     })
   )
 
+  // 囲みは、src/core/site.tsのalertsToCalloutsがGitHubのアラートから作る形。
+  it.effect("GitHubのアラートの囲みは、種類ごとの目印と見出しの目印を付けたまま組み直す", () =>
+    Effect.gen(function* () {
+      const kinds = ["note", "tip", "important", "warning", "caution"]
+      const html = yield* render(
+        kinds.map((kind) => `<div class="callout callout-${kind}"><p class="callout-title">見出し</p>\n\n本文\n\n</div>\n`).join("\n")
+      )
+
+      for (const kind of kinds) {
+        expect(html).toContain(`<div class="callout callout-${kind}"><p class="callout-title">見出し</p>`)
+      }
+    })
+  )
+
   it.effect("Mermaidの図の置き場所は、図の書き方を文字のまま持つ", () =>
     Effect.gen(function* () {
       const source = 'flowchart LR\n  A["<b>x</b>"] --> B\n'

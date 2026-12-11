@@ -105,3 +105,22 @@ describe("Mermaidのページ", () => {
     expect(toc).toStrictEqual([{ id: "_1-getting-started", text: "1. はじめに" }])
   })
 })
+
+describe("VS Codeのリリースノート", () => {
+  const release = parsePageUrl("https://code.visualstudio.com/updates/v1_146")
+  if (release === undefined) {
+    throw new Error("原文のURLを解釈できない")
+  }
+  const renderRelease = (markdown: string) =>
+    renderMarkdown(markdown, { origin: { page: release, file: "release-notes/v1_146.md" }, originalHeadings: [], translated: new Set() })
+
+  it("原文の末尾にある、先頭へ戻るボタンを出さない", async () => {
+    const { tree } = await renderRelease(
+      '## Agents\n\n本文\n\n<a id="scroll-to-top" role="button" title="Scroll to top" aria-label="scroll to top" href="#"><span class="icon"></span></a>\n<link rel="stylesheet" type="text/css" href="css/inproduct_releasenotes.css"/>\n'
+    )
+
+    expect(elements(tree).filter((element) => element.tagName === "a" && element.properties.id === "scroll-to-top")).toStrictEqual([])
+    expect(elements(tree).filter((element) => element.tagName === "p" && toString(element).trim() === "")).toStrictEqual([])
+    expect(toString(tree)).toContain("本文")
+  })
+})

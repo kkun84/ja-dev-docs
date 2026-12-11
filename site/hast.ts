@@ -188,7 +188,15 @@ const CLASSES = new Set([
   "video-link",
   "release-highlights",
   "release-update-guidance",
-  "release-section-divider"
+  "release-section-divider",
+  // GitHubのアラート(`> [!NOTE]`)を描画前に変えた囲み(src/core/site.tsのalertsToCallouts)。
+  "callout",
+  "callout-title",
+  "callout-note",
+  "callout-tip",
+  "callout-important",
+  "callout-warning",
+  "callout-caution"
 ])
 
 const CLASS_PATTERNS: ReadonlyArray<RegExp> = [/^codicon-[a-z0-9-]+$/, /^docs-feature-lifecycle-inline--[a-z]+$/, /^language-[\w+#-]+$/]

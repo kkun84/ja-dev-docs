@@ -280,23 +280,23 @@
 }
 
 .callout-note {
-  --callout: #0969da;
+  --callout: light-dark(#0969da, #4493f8);
 }
 
 .callout-tip {
-  --callout: #1a7f37;
+  --callout: light-dark(#1a7f37, #3fb950);
 }
 
 .callout-important {
-  --callout: #8250df;
+  --callout: light-dark(#8250df, #ab7df8);
 }
 
 .callout-warning {
-  --callout: #9a6700;
+  --callout: light-dark(#9a6700, #d29922);
 }
 
 .callout-caution {
-  --callout: #cf222e;
+  --callout: light-dark(#cf222e, #f85149);
 }
 
 /* 原文のサイトのヘッダー。このサイトのヘッダーの下に、原文のサイトと同じ並びで出す。 */

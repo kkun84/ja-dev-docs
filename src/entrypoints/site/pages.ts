@@ -12,7 +12,6 @@ import {
   hostLabel,
   hostOf,
   licenseOf,
-  recentOf,
   SOURCE_SITES,
   sourceFileUrl,
   type CatalogEntry,
@@ -126,9 +125,6 @@ const entriesOf = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogEntry> 
 
 /** 原文のサイトごと、節ごとにまとめた、訳したページの一覧。 */
 export const catalogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<CatalogHost> => catalogOf(entriesOf(pages))
-
-/** 最近訳したページ。新しい順に`limit`件。 */
-export const recentFor = (pages: ReadonlyArray<SitePage>, limit: number): ReadonlyArray<CatalogEntry> => recentOf(entriesOf(pages), limit)
 
 /** 対象の原文のサイト。 */
 export const SITES = SOURCE_SITES

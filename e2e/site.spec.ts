@@ -19,6 +19,12 @@ const openAbout = async (page: Page) => {
 const expectFound = (page: Page) =>
   expect(page.getByRole("list", { name: "検索の結果" }).getByRole("link", { name: /GitHubでのアクセス権限/ })).toBeVisible()
 
+// VS Codeの例のページの日本語訳を開いている。
+const expectVscodePage = async (page: Page) => {
+  await expect(page).toHaveURL(VSCODE_PAGE)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+}
+
 // 画面が横にはみ出していない。
 const expectNoOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -211,6 +217,16 @@ test.describe("一覧とトップ", () => {
     await expectFound(page)
   })
 
+  test("トップの頭で、原文のURLと前に足した形を並べ、足した形のURLで日本語訳を開ける", async ({ page }) => {
+    await page.goto("/")
+
+    const example = page.getByRole("definition").filter({ has: page.locator(".url-added") })
+    await expect(example).toContainText(/^https:\/\/\S+\/code\.visualstudio\.com\/docs\/editing\/codebasics$/)
+    await example.getByRole("link").click()
+
+    await expectVscodePage(page)
+  })
+
   test("トップの入力欄に原文のURLを貼ると、その日本語訳を開ける", async ({ page }) => {
     const field = await openLookup(page)
 
@@ -258,8 +274,7 @@ test.describe("一覧とトップ", () => {
       .getByRole("link", { name: /基本的な編集/ })
       .click()
 
-    await expect(page).toHaveURL(VSCODE_PAGE)
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("基本的な編集")
+    await expectVscodePage(page)
   })
 })
 
@@ -369,7 +384,7 @@ test.describe("帯の設定", () => {
 })
 
 test.describe("ページをまたぐ移り変わり", () => {
-  test("トップの札から訳したページを開くと縮小図が広がり、戻ると縮む。回線が遅くても毎回そうなる", async ({ page, context }) => {
+  test("トップから訳したページを開くと浮かび上がり、戻ると沈む。回線が遅くても毎回そうなる", async ({ page, context }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     // 本番の回線では、開くときの移り変わりが飛ぶことがあった。遅さを足して、本番に近づける。
     const cdp = await context.newCDPSession(page)
@@ -381,13 +396,17 @@ test.describe("ページをまたぐ移り変わり", () => {
     })
     await page.addInitScript(recordReveal)
     await page.goto("/")
-    const card = page.locator("a.card:has(.thumb)").first()
+    // 見出しの下の例の、前に足した形のURL。
+    const link = page
+      .getByRole("definition")
+      .filter({ has: page.locator(".url-added") })
+      .getByRole("link")
     // 開いて戻るのを、残りの回数だけ順に繰り返す。
     const roundTrips = async (left: number): Promise<void> => {
       if (left === 0) {
         return
       }
-      await card.click()
+      await link.click()
       await page.waitForURL((url) => url.pathname !== "/")
       expect(await revealedTypes(page)).toEqual(["open"])
       await page.goBack()

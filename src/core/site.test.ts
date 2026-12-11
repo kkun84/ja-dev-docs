@@ -9,7 +9,6 @@ import {
   hostLabel,
   hostOf,
   licenseOf,
-  recentOf,
   releaseDate,
   sectionOf,
   sourceFileUrl,
@@ -81,10 +80,6 @@ describe("一覧", () => {
       ["mermaid.js.org", 0],
       ["example.com", 1]
     ])
-  })
-
-  it("最近訳したページは、新しい順に、同じ日時なら場所の順に選ぶ", () => {
-    expect(recentOf(entries, 3).map((entry) => entry.title)).toStrictEqual(["C", "A2", "B"])
   })
 })
 

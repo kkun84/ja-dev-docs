@@ -77,10 +77,6 @@ export const catalogOf = (entries: ReadonlyArray<CatalogEntry>): ReadonlyArray<C
   })
 }
 
-/** 訳した日時の新しい順に、先頭の`limit`件。同じ日時なら場所の順。 */
-export const recentOf = (entries: ReadonlyArray<CatalogEntry>, limit: number): ReadonlyArray<CatalogEntry> =>
-  entries.toSorted((left, right) => right.translatedAt.localeCompare(left.translatedAt) || left.id.localeCompare(right.id)).slice(0, limit)
-
 /** 1ページの、モデルごとの訳の1つ。 */
 export interface VariantLike {
   /** ページの場所。 */

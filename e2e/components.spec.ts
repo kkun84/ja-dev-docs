@@ -239,6 +239,56 @@ ${FLOWCHART}
 \`\`\`
 `
 
+test.describe("本文の幅", () => {
+  // 原文の動画は、幅を書いていなくても1000pxを超える大きさのものがある。ここでは幅を書いて同じ大きさにする。
+  test("大きな動画と画像も、本文の幅に縮めて縦横の比を保つ", async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 900 })
+    await open(
+      page,
+      "vscode",
+      '<video src="https://example.com/a.mp4" width="1600" height="900" controls muted></video>\n\n<img src="https://example.com/a.png" width="1600" height="900" alt="大きな画像">\n'
+    )
+
+    const body = await page.locator(".markdown-body").boundingBox()
+    const media = await Promise.all(["video", "img"].map((tag) => page.locator(`.markdown-body ${tag}`).boundingBox()))
+    expect(body).not.toBeNull()
+    for (const box of media) {
+      expect(box).not.toBeNull()
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((body?.x ?? 0) + (body?.width ?? 0) + 1)
+    }
+    const video = media[0]
+    expect((video?.width ?? 0) / (video?.height ?? 1)).toBeCloseTo(16 / 9, 1)
+  })
+})
+
+test.describe("VS Codeの設定と機能の状態の窓", () => {
+  for (const width of [500, 1280]) {
+    for (const [name, trigger, popover] of [
+      ["設定のメニュー", "設定 chat.agent.enabled を開くVS Codeを選ぶ", ".setting-dropdown-menu"],
+      ["機能の状態の説明", "Preview: 機能の状態。説明を表示", ".docs-feature-lifecycle-popover"]
+    ] as const) {
+      test(`幅${width}pxで、${name}は押したボタンのすぐ下に、画面からはみ出さずに出る`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await open(page, "vscode", VSCODE_ALL)
+
+        const button = page.getByRole("button", { name: trigger })
+        await button.click()
+        const opened = page.locator(popover)
+        await expect(opened).toBeVisible()
+        const [from, box] = await Promise.all([button.boundingBox(), opened.boundingBox()])
+        expect(from).not.toBeNull()
+        expect(box).not.toBeNull()
+        const top = box?.y ?? 0
+        const bottom = (from?.y ?? 0) + (from?.height ?? 0)
+        expect(top).toBeGreaterThanOrEqual(bottom)
+        expect(top).toBeLessThanOrEqual(bottom + 16)
+        expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
+      })
+    }
+  }
+})
+
 test.describe("Mermaidの図", () => {
   test("図の書き方の後に、Mermaidで描いた図を出す", async ({ page }) => {
     const errors: Array<string> = []

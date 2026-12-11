@@ -398,8 +398,14 @@ button {
 }
 
 img,
-svg {
+svg,
+video {
   max-width: 100%;
+}
+
+/* 原文の動画は幅を持たないものが多く、本来の大きさ(1000pxを超えるものもある)で出て本文の枠からはみ出る。 */
+video {
+  height: auto;
 }
 
 :focus-visible {

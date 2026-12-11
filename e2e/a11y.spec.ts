@@ -144,7 +144,7 @@ test.describe("読み上げ", () => {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - link "ドキュメント日本語訳のトップへ"
+        - link "「ドキュメントを和訳します！」のトップへ"
         - button "非公式の機械翻訳 code.visualstudio.com/docs/editing/codebasics"
         - link "原文(英語)を開く"
         - navigation "サイト":
@@ -161,7 +161,7 @@ test.describe("読み上げ", () => {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - link "ドキュメント日本語訳"
+        - link "ドキュメントを和訳します！"
         - navigation "サイト":
           - /children: equal
           - button /見た目:/

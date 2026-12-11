@@ -1,52 +1,54 @@
 import { test } from "./fixtures.ts"
 
 // 一時的な調べもの。マージしない。
-test("診断: 戻ったときのpagerevealの時点の状態", async ({ page, context }) => {
-  test.setTimeout(240_000)
+test("診断: 戻ったときのスクロールの位置の移り変わり", async ({ page, context }) => {
+  test.setTimeout(300_000)
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const cdp = await context.newCDPSession(page)
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: -1, uploadThroughput: -1 })
   await page.addInitScript(() => {
-    addEventListener("pagereveal", (event) => {
-      const thumb = document.querySelector("a.card .thumb")
-      const box = thumb?.getBoundingClientRect()
-      const state = {
-        path: location.pathname,
-        transition: event.viewTransition !== null,
-        readyState: document.readyState,
-        cards: document.querySelectorAll("a.card").length,
-        sheet: document.querySelector(".sheet") !== null,
-        bodyLength: document.body?.innerHTML.length ?? -1,
-        scrollY,
-        innerHeight,
-        thumbTop: box?.top ?? null,
-        thumbBottom: box?.bottom ?? null,
-        from: (globalThis as { navigation?: { activation?: { from?: { url?: string } } } }).navigation?.activation?.from?.url ?? null
-      }
-      Object.assign(globalThis, { diag: state, revealed: event.viewTransition })
+    const log: Array<string> = []
+    const note = (label: string) => {
+      log.push(`${label}:${Math.round(scrollY)}/${document.documentElement.scrollHeight}`)
+    }
+    Object.assign(globalThis, { diag: log })
+    addEventListener("pagereveal", () => {
+      note("reveal")
+      requestAnimationFrame(() => {
+        note("raf1")
+        requestAnimationFrame(() => note("raf2"))
+      })
     })
+    addEventListener("DOMContentLoaded", () => note("dcl"))
+    addEventListener("load", () => {
+      note("load")
+      setTimeout(() => note("load+1s"), 1000)
+    })
+    addEventListener("scroll", () => note("scroll"), { passive: true })
   })
   await page.goto("/")
   const card = page.locator("a.card:has(.thumb)").first()
   const rows: Array<unknown> = []
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 30; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    await card.scrollIntoViewIfNeeded()
+    // eslint-disable-next-line no-await-in-loop
+    const before = await page.evaluate(() => Math.round(scrollY))
     // eslint-disable-next-line no-await-in-loop
     await card.click()
     // eslint-disable-next-line no-await-in-loop
     await page.waitForURL((url) => url.pathname !== "/")
     // eslint-disable-next-line no-await-in-loop
-    await page.waitForFunction(() => "diag" in globalThis)
-    // eslint-disable-next-line no-await-in-loop
-    const open = await page.evaluate(() => ({ ...Reflect.get(globalThis, "diag"), types: Reflect.get(globalThis, "revealed") instanceof ViewTransition ? [...Reflect.get(globalThis, "revealed").types] : null }))
+    await page.waitForLoadState("load")
     // eslint-disable-next-line no-await-in-loop
     await page.goBack()
     // eslint-disable-next-line no-await-in-loop
     await page.waitForURL((url) => url.pathname === "/")
     // eslint-disable-next-line no-await-in-loop
-    await page.waitForFunction(() => "diag" in globalThis)
+    await page.waitForTimeout(1300)
     // eslint-disable-next-line no-await-in-loop
-    const close = await page.evaluate(() => ({ ...Reflect.get(globalThis, "diag"), types: Reflect.get(globalThis, "revealed") instanceof ViewTransition ? [...Reflect.get(globalThis, "revealed").types] : null }))
-    rows.push({ i, open, close })
+    const log = await page.evaluate(() => Reflect.get(globalThis, "diag"))
+    rows.push({ i, before, log })
   }
   console.log("DIAG " + JSON.stringify(rows))
 })
@@ -55,10 +57,16 @@ test("診断: Tabでたどったときに隠れたフォーカスの状態", asy
   test.setTimeout(400_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   const reports: Array<unknown> = []
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < 10; round++) {
+    // 毎回、新しい文脈で開く。
+    // eslint-disable-next-line no-await-in-loop
+    const fresh = await page.context().browser()!.newPage({ viewport: { width: 1280, height: 800 }, baseURL: "http://127.0.0.1:" + new URL(page.url() === "about:blank" ? "http://x:1/" : page.url()).port })
+    // eslint-disable-next-line no-await-in-loop
+    await fresh.close()
     // eslint-disable-next-line no-await-in-loop
     await page.goto("/code.visualstudio.com/docs/editing/codebasics/")
     const started = Date.now()
+    const history: Array<unknown> = []
     for (let step = 0; step < 600; step++) {
       // eslint-disable-next-line no-await-in-loop
       await page.keyboard.press("Tab")
@@ -66,34 +74,29 @@ test("診断: Tabでたどったときに隠れたフォーカスの状態", asy
       const state = await page.evaluate(() => {
         const element = document.activeElement
         if (!(element instanceof HTMLElement) || element === document.body) return null
-        const rects = [...element.getClientRects()].map((box) => [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)])
-        const visible = rects.some(([left = 0, top = 0, width = 0, height = 0]) => {
-          const hit = document.elementFromPoint(left + width / 2, top + height / 2)
-          return hit !== null && (element.contains(hit) || hit.contains(element))
-        })
+        const box = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
         return {
-          visible,
-          html: element.outerHTML.slice(0, 100),
-          rects,
+          visible: hit !== null && (element.contains(hit) || hit.contains(element)),
+          html: element.outerHTML.slice(0, 90),
+          top: Math.round(box.top),
           scrollY: Math.round(scrollY),
-          innerHeight,
-          display: getComputedStyle(element).display,
-          hiddenAncestor: element.closest("[hidden],details:not([open]),[inert]")?.outerHTML.slice(0, 100) ?? null,
-          readyState: document.readyState,
-          hydrated: document.querySelectorAll(".island").length
+          scrollHeight: document.documentElement.scrollHeight,
+          fonts: document.fonts.status,
+          path: location.pathname + location.hash
         }
       })
       if (state === null) break
+      history.push(state)
       if (!state.visible) {
-        // 少し待って、もう一度見る。
         // eslint-disable-next-line no-await-in-loop
         await page.waitForTimeout(500)
         // eslint-disable-next-line no-await-in-loop
         const later = await page.evaluate(() => {
           const element = document.activeElement
-          return element instanceof HTMLElement ? { rects: [...element.getClientRects()].map((box) => [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)]), scrollY: Math.round(scrollY) } : null
+          return element instanceof HTMLElement ? { top: Math.round(element.getBoundingClientRect().top), scrollY: Math.round(scrollY), scrollHeight: document.documentElement.scrollHeight } : null
         })
-        reports.push({ round, step, ms: Date.now() - started, state, later })
+        reports.push({ round, step, ms: Date.now() - started, last: history.slice(-4), later })
       }
     }
   }

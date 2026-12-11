@@ -50,8 +50,12 @@ const recordTransitions = (page: Page) =>
   )
 
 // 開いたページが受け取った、ページをまたぐ移り変わりの種類。移り変わりが無ければnull。
-// 先にpage.addInitScript(recordReveal)で、受け取ったものを残しておく。最初に描く時のスクロールの位置も残す。
+// 先にpage.addInitScript(recordReveal)で、受け取ったものを残しておく。
+// ページを離れたときと、次のページを最初に描く時のスクロールの位置も残す。離れたときの位置は、戻ったページで読めるように、ページのパスごとにsessionStorageに置く。
 const recordReveal = () => {
+  addEventListener("pageswap", () => {
+    sessionStorage.setItem(`leftScroll:${location.pathname}`, String(Math.round(scrollY)))
+  })
   addEventListener("pagereveal", (event) => {
     Object.assign(globalThis, { revealed: event.viewTransition })
     requestAnimationFrame(() => {
@@ -390,8 +394,6 @@ test.describe("ページをまたぐ移り変わり", () => {
       if (left === 0) {
         return
       }
-      await card.scrollIntoViewIfNeeded()
-      const scrolled = await page.evaluate(() => Math.round(scrollY))
       await card.click()
       await page.waitForURL((url) => url.pathname !== "/")
       expect(await revealedTypes(page)).toEqual(["open"])
@@ -400,7 +402,11 @@ test.describe("ページをまたぐ移り変わり", () => {
       expect(await revealedTypes(page)).toEqual(["close"])
       // 戻ったトップは、最初に描く時から、離れたときと同じ位置にある。
       await page.waitForFunction(() => "firstFrameScroll" in globalThis)
-      expect(await page.evaluate(() => Number(Reflect.get(globalThis, "firstFrameScroll")))).toBe(scrolled)
+      const [departed, drawn] = await page.evaluate(() => [
+        Number(sessionStorage.getItem("leftScroll:/")),
+        Number(Reflect.get(globalThis, "firstFrameScroll"))
+      ])
+      expect(drawn).toBe(departed)
       await roundTrips(left - 1)
     }
 

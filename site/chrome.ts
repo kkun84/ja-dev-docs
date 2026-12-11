@@ -4,7 +4,7 @@ import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { SKINS } from "./skins.ts"
 
-export const SITE_NAME = "開発者ドキュメント日本語訳"
+export const SITE_NAME = "ドキュメント日本語訳"
 
 /** 帯から開く窓(popover)のID。帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
 const POPOVERS = { search: "search", about: "about", skins: "skins", settings: "settings" } as const
@@ -208,7 +208,7 @@ export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
     h.a
       .class("bar-name")
       .attr("href", "/")
-      .children(h.span.children("開発者ドキュメント", h.el("wbr"), "日本語訳")),
+      .children(h.span.children("ドキュメント", h.el("wbr"), "日本語訳")),
     h.span.class("bar-gap"),
     Tools(h, { search: page !== "home", list: "/list/" })
   ),

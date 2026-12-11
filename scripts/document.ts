@@ -86,6 +86,10 @@ export const fillIslands = (html: string, common: ReadonlyMap<string, Island>): 
     return result + html.slice(last)
   })
 
+// ページをまたぐ移り変わりを使う宣言。style.cssに置くと、Chromeが開いた先のページでstyle.cssを読み終える前に
+// 宣言の有無を決めることがあり、移り変わりが飛ぶ。大きなページほど起きやすい。<head>に直接書けば、必ず先に読む。
+const VIEW_TRANSITION_OPT_IN = "@view-transition{navigation:auto}"
+
 /** effect/uiがサーバーで描画した画面。 */
 export interface Rendered {
   readonly html: string
@@ -110,6 +114,7 @@ export const documentOf = (
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>${VIEW_TRANSITION_OPT_IN}</style>
 <script>${HEAD_SCRIPT}</script>
 ${rendered.head}
 ${[...styles, `${ASSETS}/style.css`].map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}

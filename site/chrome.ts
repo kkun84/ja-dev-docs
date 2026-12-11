@@ -23,7 +23,6 @@ export const islandSlot = <M>(h: Html.H<M>, name: string, props?: unknown, inlin
 const ICONS = {
   search: ["M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "m20.5 20.5-5-5"],
   external: ["M8 7h9v9", "M17 7 6.5 17.5"],
-  list: ["M8.5 6.5h11", "M8.5 12h11", "M8.5 17.5h11", "M4.5 6.5h.01", "M4.5 12h.01", "M4.5 17.5h.01"],
   chevron: ["m7 10 5 5 5-5"],
   back: ["m14 6-6 6 6 6"],
   arrow: ["M5 12h14", "m13 6 6 6-6 6"],
@@ -141,17 +140,12 @@ const SkinButton = <M>(h: Html.H<M>) =>
     )
 
 /** 帯の右の道具。狭い画面では、見た目と配色と動きを設定の窓へ移す。 */
-const Tools = <M>(h: Html.H<M>, options: { readonly search: boolean; readonly list: string }) =>
+const Tools = <M>(h: Html.H<M>, search: boolean) =>
   h.nav
     .class("bar-tools")
     .attr("aria-label", "サイト")
     .children(
-      options.search ? SearchButton(h) : null,
-      h.a
-        .class("tool tool-list")
-        .attr("href", options.list)
-        .attr("aria-label", "訳したページの一覧")
-        .children(icon(h, "list"), h.span.class("tool-text wide-only").children("一覧")),
+      search ? SearchButton(h) : null,
       SkinButton(h),
       h.span.class("wide-only").children(MotionSwitch(h)),
       h.span.class("wide-only").children(ThemeSwitch(h)),
@@ -168,7 +162,7 @@ const Pop = <M, C extends View.Children<M, never>>(h: Html.H<M>, id: string, lab
   h.div.class(`pop ${className}`).attr("id", id).attr("popover", "").attr("role", "dialog").attr("aria-label", label).children(children)
 
 /** どの画面にもある窓。見た目と、狭い画面の設定。探す窓は、トップには無い(入力欄が画面にある)。 */
-const CommonPops = <M>(h: Html.H<M>, search: boolean, list: string) => [
+const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
   search
     ? Pop(h, POPOVERS.search, "原文のURLから開く、または訳したページを探す", "pop-search", [
         islandSlot(h, "search", { autofocus: true }),
@@ -186,9 +180,7 @@ const CommonPops = <M>(h: Html.H<M>, search: boolean, list: string) => [
       .children(
         h.div.class("settings-row").children(h.span.children("ダークモード"), ThemeSwitch(h)),
         h.div.class("settings-row").children(h.span.children("動き"), MotionSwitch(h))
-      ),
-    // 狭い画面では、訳したページの帯から一覧のボタンを外す。一覧へは、ここから行ける。
-    h.a.class("button settings-list").attr("href", list).children(icon(h, "list"), "訳したページの一覧")
+      )
   ])
 ]
 
@@ -210,17 +202,15 @@ export const OwnChrome = <M>(h: Html.H<M>, page: "home" | "list" | "other") => [
       .attr("href", "/")
       .children(h.span.children("ドキュメント", h.el("wbr"), "日本語訳")),
     h.span.class("bar-gap"),
-    Tools(h, { search: page !== "home", list: "/list/" })
+    Tools(h, page !== "home")
   ),
-  ...CommonPops(h, page !== "home", "/list/")
+  ...CommonPops(h, page !== "home")
 ]
 
 /** 訳したページの帯に出す、原文の情報。 */
 interface Source {
   /** 原文のURL。 */
   readonly url: string
-  /** 訳したページの一覧(そのサイトのもの)。 */
-  readonly list: string
 }
 
 /**
@@ -250,9 +240,9 @@ export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>
         .attr("aria-label", "原文(英語)を開く")
         .children(h.span.class("tool-text").children("原文"), icon(h, "external")),
       h.span.class("bar-gap"),
-      Tools(h, { search: true, list: source.list })
+      Tools(h, true)
     ),
     Pop(h, POPOVERS.about, "この訳について", "pop-about", about),
-    ...CommonPops(h, true, source.list)
+    ...CommonPops(h, true)
   ]
 }

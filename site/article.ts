@@ -11,7 +11,6 @@ import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
 import { GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
-import { siteListPath } from "./pages.ts"
 
 type Variant = Article["variants"][number]
 
@@ -356,7 +355,7 @@ export const articlePage = (article: Article) =>
     ],
     view: (h) =>
       h.div.class("page page-article").children(
-        ArticleChrome(h, { url: article.url, list: siteListPath(new URL(article.url).host) }, About(h, article)),
+        ArticleChrome(h, { url: article.url }, About(h, article)),
         h.div
           .class(`sheet well well-${article.flavor}`)
           .attr("id", "sheet")

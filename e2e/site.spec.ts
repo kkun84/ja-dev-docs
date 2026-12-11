@@ -366,7 +366,8 @@ test.describe("リリースノート", () => {
     const summary = downloads.locator("summary")
     const heading = summary.getByRole("heading", { name: "Downloads for 1.146.0" })
     const [summaryBox, headingBox] = await Promise.all([summary.boundingBox(), heading.boundingBox()])
-    expect(summaryBox?.height).toBeLessThan((headingBox?.height ?? 0) * 1.5)
+    // 見出しが印と同じ行にあれば、見出しの上端は開閉部の一行目の中に収まる。
+    expect((headingBox?.y ?? 0) - (summaryBox?.y ?? 0)).toBeLessThan(headingBox?.height ?? 0)
     await downloads.getByText("Downloads for 1.146.0").click()
     await expect(downloads.getByRole("link", { name: "Apple silicon" })).toHaveAttribute(
       "href",

@@ -257,7 +257,7 @@ const uiColorPairs = (page: Page) =>
   })
 
 test.describe("文字以外の対比", () => {
-  for (const skin of ["aurora", "obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const) {
+  for (const skin of ["ink", "aurora", "obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const) {
     for (const theme of ["light", "dark"] as const) {
       for (const [name, path] of [
         ["トップ", "/"],

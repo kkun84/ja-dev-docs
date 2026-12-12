@@ -416,23 +416,6 @@
     text-overflow: ellipsis;
   }
 
-  /* 最近の翻訳は、横にめくる。 */
-  .cards {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: 66%;
-    overflow-x: auto;
-    margin: 0 -1.25rem;
-    padding: 0.25rem 1.25rem 0.875rem;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 1.25rem;
-    scrollbar-width: none;
-  }
-
-  .cards > li {
-    scroll-snap-align: start;
-  }
-
   .shortcut code {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -670,7 +653,7 @@
 /* 色見本は、その見た目の値を持つ。選んだ印の色は、今の見た目のものをボタンで受け取っておく。 */
 .skin {
   --pick-gap: var(--panel);
-  --pick-ring: var(--accent);
+  --pick-ring: var(--focus);
 }
 
 .skin[aria-pressed="true"] .skin-preview {
@@ -745,7 +728,7 @@
 }
 
 .lookup-form:focus-within {
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 :root[data-skin="vermilion"] .lookup-form:focus-within {
@@ -973,46 +956,27 @@
   font-weight: 650;
 }
 
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 1.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: min(var(--r), 999px);
-  background: var(--fill);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-/* 最初の表示だけ、上から順に浮かび上がる。 */
-.rise {
-  animation: rise calc(var(--k) * 0.7s) var(--out) both;
-  animation-delay: calc(var(--k) * var(--i, 0) * 55ms);
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 0.75rem;
-  }
-}
-
-/* トップの頭。入力欄を主役に、何のサイトかを短く書く。 */
+/*
+ * トップの頭。左に寄せ、何のサイトかを大きく書き、入力欄と、このサイトの仕組み(原文のURLの前に名前を付ける)を見せる。
+ * 見出しは本文の約3倍の大きさにして、階層を大きさで付ける。
+ */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  padding-top: clamp(1.5rem, 10vh, 6.5rem);
-  text-align: center;
+  justify-items: start;
+  max-width: 46rem;
+  padding-top: clamp(1.5rem, 8vh, 5rem);
 }
 
 .hero h1 {
-  margin: 1.125rem 0 0.75rem;
-  font-size: clamp(1.625rem, 4vw, 2.625rem);
-  font-weight: 750;
-  letter-spacing: -0.015em;
+  margin: 0 0 1rem;
+  font-family: var(--head);
+  font-size: clamp(2rem, 5.2vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 :root[data-skin="mat"] .hero h1 {
@@ -1021,7 +985,7 @@
 }
 
 .hero-lead {
-  max-width: 38em;
+  max-width: 36em;
   margin: 0;
   color: var(--soft);
   line-height: 1.85;
@@ -1029,32 +993,97 @@
 }
 
 .hero .island-search {
-  width: min(42.5rem, 100%);
+  width: 100%;
   margin-top: 1.75rem;
 }
 
-.hero-example {
-  max-width: 100%;
-  margin: 0.875rem 0 0;
+/* 原文のURLと、その前に名前を付けた日本語訳のURL。付けた名前だけを強調色で描く。 */
+.hero-how {
+  display: grid;
+  gap: 0.375rem;
+  width: 100%;
+  margin: 1.5rem 0 0;
+  padding: 0.875rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--fill);
+  font-size: 0.8125rem;
+}
+
+.hero-how figcaption {
+  margin-bottom: 0.25rem;
   color: var(--soft);
+}
+
+.hero-how p {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.hero-how-label {
+  color: var(--soft);
+}
+
+@media (max-width: 45rem) {
+  .hero-how p {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.hero-how code {
+  font-family: var(--mono);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
-.hero-example a {
+.hero-how a {
   color: inherit;
-  font-family: var(--mono);
 }
 
-/* 訳したページの札。原文のページの縮小図を、訳したページと同じく浮かせる。 */
-.cards {
+.hero-how mark {
+  padding: 0 0.125rem;
+  border-radius: 0.125rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 最近の翻訳。いちばん新しい1件を縮小図で大きく出し、残りは右に線で区切った行で並べる。 */
+.recent {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1.5rem 1.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 2.5rem;
+  align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
+.recent > li:first-child {
+  grid-row: 1 / span var(--rest, 1);
+}
+
+.recent > li:nth-child(2) {
+  border-top: 1px solid var(--rule);
+}
+
+.recent .card-title {
+  font-size: 1.0625rem;
+}
+
+@media (max-width: 45rem) {
+  .recent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recent > li:first-child {
+    grid-row: auto;
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* 訳したページの札。原文のページの縮小図を、訳したページと同じく浮かせる。 */
 
 .card {
   display: grid;
@@ -1082,17 +1111,12 @@
     4px 4px 0 var(--ink);
 }
 
+/* 押せる札は、持ち上げずに、縁の色で示す。 */
 .card:hover .thumb {
-  translate: 0 -3px;
   box-shadow:
     var(--ring),
     var(--lift-small),
     0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent);
-}
-
-.card:active .thumb {
-  translate: 0 0;
-  transition-duration: calc(var(--k) * 0.1s);
 }
 
 /* 縮小図の中身。原文のサイトの頭と、左の目次、題名、本文の行を、線で描く。 */
@@ -1286,7 +1310,7 @@
 }
 
 .filter:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .filter input {
@@ -1417,20 +1441,19 @@
 }
 
 /* すばやく開く方法。 */
+/* 3つの道は、箱に入れずに、上の線で区切って並べる。 */
 .shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1rem;
+  gap: 1.5rem 2rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .shortcut {
-  padding: 1.125rem 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: min(calc(var(--r) + 0.25rem), 1rem);
-  background: var(--fill);
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
   font-size: 0.8125rem;
 }
 

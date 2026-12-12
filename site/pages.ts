@@ -70,16 +70,29 @@ const Thumb = <M>(h: Html.H<M>, host: string) =>
       ].map(([top, width]) => h.i.class("t-line").attr("style", `top:${top}%;width:${width}%`))
     )
 
-const PageCard = <M>(h: Html.H<M>, page: CatalogEntry, label: string) => {
+/**
+ * 最近の翻訳の1件。いちばん新しい1件(`featured`)は、縮小図を付けた札で大きく出す。
+ * 残りは、線で区切った行にする。縮小図は、トップから訳したページへの移り変わりの起点にもなる(site/head.ts)。
+ */
+const RecentItem = <M>(h: Html.H<M>, page: CatalogEntry, label: string, featured: boolean) => {
   const host = hostOfPage(page.id)
+  const day = `${dayOf(page.translatedAt)}に翻訳`
   return h.li.children(
     h.a
-      .class("card")
+      .class(featured ? "card" : "row")
       .attr("href", `/${page.id}/`)
       .children(
-        Thumb(h, host),
-        h.span.class("card-title").children(page.title),
-        h.span.class("card-meta").children(SiteIcon(h, host), `${label}・${dayOf(page.translatedAt)}`)
+        featured
+          ? [
+              Thumb(h, host),
+              h.span.class("card-title").children(page.title),
+              h.span.class("card-meta").children(SiteIcon(h, host), `${label}、${day}`)
+            ]
+          : [
+              SiteIcon(h, host),
+              h.span.class("row-main").children(h.span.class("row-title").children(page.title), h.span.class("row-sub").children(label)),
+              h.span.class("row-end").children(day)
+            ]
       )
   )
 }
@@ -94,7 +107,7 @@ const SiteRow = <M>(h: Html.H<M>, host: CatalogHost) =>
         h.span.class("row-main").children(h.span.class("row-title").children(host.label), h.span.class("row-sub").children(host.host)),
         h.span
           .class("row-end")
-          .children(host.count === 0 ? "まだありません" : `${host.count.toLocaleString("ja-JP")}ページ・${dayOf(latestOf(host))}`)
+          .children(host.count === 0 ? "まだありません" : `${host.count.toLocaleString("ja-JP")}ページ、${dayOf(latestOf(host))}に更新`)
       )
   )
 
@@ -137,7 +150,7 @@ interface Home {
 
 const field = <M>(h: Html.H<M>, label: string, value: string) => h.div.children(h.dt.children(label), h.dd.children(h.code.children(value)))
 
-// 原文を読んでいる途中から、このサイトを経ずに開く3つの道。
+// 原文を読んでいる途中から、このサイトを経ずに開く道。URLの前に名前を付ける道は、トップの頭で見せる。
 const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
   h.section
     .class("section")
@@ -147,18 +160,6 @@ const Shortcuts = <M>(h: Html.H<M>, usage: Home["usage"]) =>
       h.ul
         .class("shortcuts")
         .children(
-          h.li
-            .class("shortcut")
-            .children(
-              h.h3.children("URLの前に付ける"),
-              h.p.children(
-                "アドレスバーで、原文のURLの前に ",
-                h.code.children(`${usage.host}/`),
-                " を付けます。",
-                h.code.children("https://"),
-                " は、あってもなくても開けます。"
-              )
-            ),
           h.li
             .class("shortcut")
             .children(
@@ -214,22 +215,26 @@ export const homePage = (home: Home) => {
     view: (h) =>
       ownPage(h, "home", "home", [
         h.section.class("hero").children(
-          h.span.class("tag rise").attr("style", "--i:0").children(h.span.class("lamp").attr("aria-hidden", "true"), "非公式・機械翻訳"),
-          h.h1.class("rise").attr("style", "--i:1").children("開発者向けドキュメントを日本語で読めます"),
+          h.h1.children("開発者のドキュメントを、日本語で読む"),
           h.p
-            .class("hero-lead rise")
-            .attr("style", "--i:2")
+            .class("hero-lead")
             .children(
-              `${names}の公式ドキュメントを、機械翻訳で日本語にしたものです。公式のサイトではありません。訳がまだ無いページは、原文のURLを入れると翻訳をリクエストできます。`
+              `${names}の公式ドキュメントを機械翻訳した、非公式のサイトです。原文のURLを入れると、その日本語訳が開きます。訳がまだ無いページは、その場で翻訳をリクエストできます。`
             ),
-          h.div
-            .class("rise")
-            .attr("style", "--i:3;width:100%;display:grid;justify-items:center")
-            .children(islandSlot(h, "search", { autofocus: false })),
-          h.p
-            .class("hero-example rise")
-            .attr("style", "--i:4")
-            .children("例: ", h.a.attr("href", `/${example.replace("https://", "")}/`).children(example))
+          islandSlot(h, "search", { autofocus: false }),
+          // このサイトの仕組みそのもの。原文のURLの前に、このサイトの名前を付けると日本語訳になる。
+          h.figure
+            .class("hero-how")
+            .children(
+              h.figcaption.children("原文のURLの前に、このサイトの名前を付けても開けます。"),
+              h.p.children(h.span.class("hero-how-label").children("原文"), h.code.children(example)),
+              h.p.children(
+                h.span.class("hero-how-label").children("日本語訳"),
+                h.a
+                  .attr("href", `/${example.replace("https://", "")}/`)
+                  .children(h.code.children(h.mark.children(`${home.usage.host}/`), example.replace("https://", "")))
+              )
+            )
         ),
         home.recent.length === 0
           ? null
@@ -244,12 +249,15 @@ export const homePage = (home: Home) => {
                     h.p.children(`新しい順に${home.recent.length}件`),
                     h.a.attr("href", "/list/").children(`すべて見る(${total.toLocaleString("ja-JP")}ページ)`)
                   ),
+                // いちばん新しい1件を縮小図で大きく出し、残りは線で区切った行にする。
                 h.ul
-                  .class("cards")
+                  .class("recent")
+                  .attr("style", `--rest:${home.recent.length - 1}`)
                   .children(
-                    home.recent.map((page) =>
-                      PageCard(h, page, home.catalog.find((host) => host.host === hostOfPage(page.id))?.label ?? hostOfPage(page.id))
-                    )
+                    home.recent.map((page, index) => {
+                      const label = home.catalog.find((host) => host.host === hostOfPage(page.id))?.label ?? hostOfPage(page.id)
+                      return RecentItem(h, page, label, index === 0)
+                    })
                   )
               ),
         h.section
@@ -260,7 +268,7 @@ export const homePage = (home: Home) => {
               .class("section-head")
               .children(
                 h.h2.attr("id", "sites").children("対応しているサイト"),
-                h.p.children(`${sites.length}サイト・${total.toLocaleString("ja-JP")}ページ`),
+                h.p.children(`${sites.length}サイトの${total.toLocaleString("ja-JP")}ページ`),
                 sites.length > HOME_SITES ? h.a.attr("href", "/list/").children(`すべてのサイトを表示(${sites.length})`) : null
               ),
             h.ul.class("rows").children(sites.slice(0, HOME_SITES).map((host) => SiteRow(h, host)))
@@ -348,8 +356,8 @@ export const siteListPage = (host: CatalogHost, home: string | undefined) =>
               h.h1.children(host.label),
               h.p.children(
                 home === undefined ? host.host : h.a.attr("href", home).children(host.host),
-                `・${host.count.toLocaleString("ja-JP")}ページを翻訳済み`,
-                host.count === 0 ? null : `・最終更新 ${dayOf(latestOf(host))}`
+                `の${host.count.toLocaleString("ja-JP")}ページを翻訳済みです。`,
+                host.count === 0 ? null : `最終更新は${dayOf(latestOf(host))}です。`
               )
             )
           ),

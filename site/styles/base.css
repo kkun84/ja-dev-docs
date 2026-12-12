@@ -7,7 +7,7 @@
  *   影を落とすのは、訳したページ(穴の中のページと、トップの縮小図)と、その上に開く窓だけにする。
  *   影があれば原文のサイトのもの、という1つの規則で、どこまでがこのサイトのものかを見分けられるようにする。
  *
- * 見た目(data-skin)は7種類あり、読者が選ぶ。既定は極光(aurora)。選んだ見た目、配色(data-theme)、
+ * 見た目(data-skin)は8種類あり、読者が選ぶ。既定は墨と橙(ink)。選んだ見た目、配色(data-theme)、
  * 動き(data-motion)は、<head>の短いスクリプト(scripts/document.ts)が、描く前に<html>へ書く。
  */
 
@@ -129,6 +129,8 @@
   --hole-wide: 1.125rem;
   --hole-narrow: 0.875rem;
   --deco: none;
+  /* フォーカスの輪。強調色が地と3:1の差を取れない見た目では、字の色にする。 */
+  --focus: var(--accent);
 }
 
 :root[data-theme="light"] {
@@ -158,8 +160,32 @@
 
 /* ---- 見た目 ---- */
 
-/* 極光: 4色の光がにじむ地と、白い板の窓。既定。 */
+/*
+ * 墨と橙: 既定。題材から決めた見た目。原文(英語)を墨で、このサイトが足す物(印、原文のURLの前に付ける名前、押す物)を
+ * 印と同じ橙(#F26A10)で描く。地は青みの灰の紙で、飾りの模様や光を置かない。影は、原文を写した縮小図と窓にだけ落とす。
+ */
 :root,
+:root[data-skin="ink"],
+.skin-preview[data-preview="ink"] {
+  --bg: light-dark(oklch(0.965 0.004 250), oklch(0.2 0.008 255));
+  --ink: light-dark(oklch(0.21 0.012 255), oklch(0.95 0.004 255));
+  --soft: light-dark(oklch(0.44 0.012 255), oklch(0.78 0.008 255));
+  --line: light-dark(oklch(0.21 0.012 255 / 0.16), oklch(0.95 0.004 255 / 0.16));
+  --rule: var(--line);
+  --fill: light-dark(#fff, oklch(0.25 0.008 255));
+  --fill-h: light-dark(oklch(0.985 0.003 250), oklch(0.29 0.008 255));
+  --knob: light-dark(#fff, oklch(0.38 0.008 255));
+  --accent: light-dark(#f26a10, oklch(0.74 0.16 52));
+  --on-accent: oklch(0.18 0.03 45);
+  --focus: var(--ink);
+  --panel: light-dark(#fff, oklch(0.24 0.008 255));
+  --shadow: 0 12px 32px -12px light-dark(oklch(0.21 0.012 255 / 0.28), rgb(0 0 0 / 0.75)), 0 0 0 1px var(--line);
+  --ring: 0 0 0 1px var(--line);
+  --r: 0.375rem;
+  --swatch: linear-gradient(135deg, #f26a10 0 42%, oklch(0.965 0.004 250) 42%);
+}
+
+/* 極光: 4色の光がにじむ地と、白い板の窓。 */
 :root[data-skin="aurora"],
 .skin-preview[data-preview="aurora"] {
   --bg: light-dark(oklch(0.955 0.018 300), oklch(0.18 0.035 285));
@@ -408,7 +434,7 @@ video {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

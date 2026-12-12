@@ -2,6 +2,7 @@
 // 帯の窓(site/chrome.ts)、描く前に設定を当てるスクリプト(site/head.ts)、切り替え(site/client.ts)が使う。
 
 export const SKINS = [
+  { id: "ink", label: "墨と橙" },
   { id: "aurora", label: "極光" },
   { id: "obsidian", label: "黒曜" },
   { id: "mat", label: "額装" },

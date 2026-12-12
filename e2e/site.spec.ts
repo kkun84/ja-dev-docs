@@ -322,7 +322,7 @@ test.describe("帯の設定", () => {
 
     await page.locator("#skins").getByRole("button", { name: "ランダム" }).click()
 
-    await expect(html(page)).toHaveAttribute("data-skin", /^(?!aurora$)/)
+    await expect(html(page)).toHaveAttribute("data-skin", /^(?!ink$)/)
   })
 
   test("配色と動きの切り替えは、押すたびに状態を変え、次に開いたページでも使う", async ({ page }) => {
@@ -462,7 +462,7 @@ test.describe("アクセシビリティ", () => {
     })
   }
 
-  const skins = ["obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const
+  const skins = ["aurora", "obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const
   for (const skin of skins) {
     for (const theme of ["light", "dark"] as const) {
       for (const [name, path] of [

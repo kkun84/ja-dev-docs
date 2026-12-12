@@ -10,11 +10,13 @@ describe("bindingD1Client", () => {
   it.effect("SQLと値をバインディングに渡し、行を返す", () =>
     Effect.gen(function* () {
       const seen: unknown[] = []
+
       const db: D1Binding = {
         prepare: (sql) => ({
           bind: (...values) => ({
             all: () => {
               seen.push(sql, values)
+
               return Promise.resolve({ results: [{ n: 1 }] })
             }
           })
@@ -40,12 +42,15 @@ describe("bindingD1Client", () => {
 describe("publishedPagesLayer", () => {
   const has = (status: number | undefined) => {
     const urls: string[] = []
+
     const assets = {
       fetch: (url: string) => {
         urls.push(url)
+
         return status === undefined ? Promise.reject(new Error("down")) : Promise.resolve(new Response("", { status }))
       }
     }
+
     return PublishedPages.use((pages) => pages.has("code.visualstudio.com/docs/a")).pipe(
       Effect.provide(publishedPagesLayer(assets, "https://ja-dev-docs.keke.works/api/status?page=x")),
       Effect.map((published) => ({ published, urls }))

@@ -3,6 +3,7 @@ import { axeViolations, expect, test } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
+
 // 原文のURLか、探す言葉を入れる欄の名前。
 const LOOKUP = "原文のURL、または探す言葉"
 
@@ -32,19 +33,23 @@ const recordTransitions = (page: Page) =>
       new Promise<ReadonlyArray<string>>((resolve) => {
         const seen = new Set<string>()
         const started = performance.now()
+
         const tick = () => {
           for (const animation of document.getAnimations()) {
             const { effect } = animation
+
             if (effect instanceof KeyframeEffect && effect.pseudoElement !== null) {
               seen.add(`${effect.pseudoElement} ${animation instanceof CSSAnimation ? animation.animationName : ""}`)
             }
           }
+
           if (performance.now() - started < 1500) {
             requestAnimationFrame(tick)
           } else {
             resolve([...seen])
           }
         }
+
         tick()
       })
   )
@@ -63,10 +68,19 @@ const recordReveal = () => {
     })
   })
 }
+
+declare global {
+  // recordRevealが、ページの中に置く。
+  var revealed: unknown
+  var firstFrameScroll: unknown
+}
+
 const revealedTypes = async (page: Page) => {
   await page.waitForFunction(() => "revealed" in globalThis)
+
   return page.evaluate(() => {
-    const revealed: unknown = Reflect.get(globalThis, "revealed")
+    const { revealed } = globalThis
+
     return revealed instanceof ViewTransition ? [...revealed.types] : revealed
   })
 }
@@ -74,6 +88,7 @@ const revealedTypes = async (page: Page) => {
 // トップを開き、入力欄を返す。
 const openLookup = async (page: Page) => {
   await page.goto("/")
+
   return page.getByRole("textbox", { name: LOOKUP })
 }
 
@@ -155,6 +170,7 @@ test.describe("訳したページの画面", () => {
         .evaluateAll((links) => links.map((link) => [getComputedStyle(link).color, getComputedStyle(link.closest("h2, h3") ?? link).color]))
 
       expect(colors.length).toBeGreaterThan(0)
+
       for (const [link, heading] of colors) {
         expect(link).toBe(heading)
       }
@@ -360,11 +376,13 @@ test.describe("ページをまたぐ移り変わり", () => {
     await page.addInitScript(recordReveal)
     await page.goto("/")
     const card = page.locator("a.card:has(.thumb)").first()
+
     // 開いて戻るのを、残りの回数だけ順に繰り返す。
     const roundTrips = async (left: number): Promise<void> => {
       if (left === 0) {
         return
       }
+
       await card.click()
       await page.waitForURL((url) => url.pathname !== "/")
       expect(await revealedTypes(page)).toEqual(["open"])
@@ -373,10 +391,12 @@ test.describe("ページをまたぐ移り変わり", () => {
       expect(await revealedTypes(page)).toEqual(["close"])
       // 戻ったトップは、最初に描く時から、離れたときと同じ位置にある。
       await page.waitForFunction(() => "firstFrameScroll" in globalThis)
+
       const [departed, drawn] = await page.evaluate(() => [
         Number(sessionStorage.getItem("leftScroll:/")),
-        Number(Reflect.get(globalThis, "firstFrameScroll"))
+        Number(globalThis.firstFrameScroll)
       ])
+
       expect(drawn).toBe(departed)
       await roundTrips(left - 1)
     }

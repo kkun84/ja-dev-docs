@@ -5,8 +5,8 @@
 // 食い違いはpnpm check-envが検出する。
 amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
 
-// content/は翻訳のジョブが書く訳文、test/fixtures/は原文の写しなので、整えない。
-local generated = List("content/**", "test/fixtures/**")
+// content/は翻訳のジョブが書く訳文、test/fixtures/は原文の写し、tools/oxlint/anti-slop/は写したlintの規則なので、整えない。
+local generated = List("content/**", "test/fixtures/**", "tools/oxlint/anti-slop/**")
 
 // 3つの手順が同じファイルを書き換えるので、dependsで直列に動かす。
 local fixers = new Mapping<String, Step> {

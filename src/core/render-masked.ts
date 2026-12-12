@@ -20,12 +20,14 @@ export interface RenderOptions {
 const renderKeybinding = (masked: Masked, options: RenderOptions): string => {
   const command = capture(/kb\(([\w.-]+)\)/.exec(masked.original), 1)
   const keys = options.keybinding?.(command)
+
   return keys === undefined ? `\`${command}\`` : keybindingHtml(command, keys)
 }
 
 const renderFeature = (masked: Masked, options: RenderOptions): string => {
   const id = capture(/feature\(([\w-]+)\)/.exec(masked.original), 1)
   const status = options.feature?.(id)
+
   return status === undefined ? masked.original : featureHtml(id, status)
 }
 
@@ -35,23 +37,30 @@ const renderMasked = (options: RenderOptions, masker: Masker): ((masked: Masked)
     if (masked.kind === "kbd") {
       return renderKeybinding(masked, options)
     }
+
     if (masked.kind === "feature") {
       return renderFeature(masked, options)
     }
+
     if (masked.kind === "directive") {
       return directiveHtml(masked.original, (value) => masker.unmask(value, render)) ?? masked.original
     }
+
     if (masked.kind !== "variable") {
       return masked.original
     }
+
     const path = capture(/variables\.([\w.-]+)/.exec(masked.original), 1)
+
     return options.glossary[path] ?? masked.meaning
   }
+
   return render
 }
 
 /** 訳文のMarkdownの目印を、書く形に戻す関数。 */
 export const unmaskWith = (masker: Masker, options: RenderOptions): ((text: string) => string) => {
   const render = renderMasked(options, masker)
+
   return (text) => masker.unmask(text, render)
 }

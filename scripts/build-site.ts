@@ -39,10 +39,12 @@ const program = Effect.gen(function* () {
     const article = articleOf(site, page)
     const rendered = yield* HtmlServer.renderToHtml(articlePage(article), {}, { static: true })
     const islands = new Map(common)
+
     if (article.variants.length > 1) {
       const models = article.variants.map(({ model, label }) => ({ model, label }))
       islands.set("model-switch", yield* renderModelSwitch(models))
     }
+
     const styles = article.flavor === "vscode" ? [CODICONS] : []
     const scripts = article.flavor === "mermaid" ? [DIAGRAMS] : []
     const html = yield* documentOf(rendered, islands, styles, scripts)
@@ -51,16 +53,19 @@ const program = Effect.gen(function* () {
 
   const catalog = catalogFor(site.pages)
   const RECENT = 8
+
   const home = yield* HtmlServer.renderToHtml(
     homePage({ usage: usageOf(SITE_URL), sites: SITES, catalog, recent: recentFor(site.pages, RECENT) }),
     {},
     { static: true }
   )
+
   const homeHtml = yield* documentOf(home, common)
   yield* Effect.promise(() => write("", homeHtml))
   const list = yield* HtmlServer.renderToHtml(listPage(catalog), {}, { static: true })
   const listHtml = yield* documentOf(list, common)
   yield* Effect.promise(() => write("list", listHtml))
+
   // 原文のサイトごとの一覧。ページが増えても、トップと一覧の入口の大きさは変わらない。
   for (const host of catalog) {
     const rendered = yield* HtmlServer.renderToHtml(
@@ -68,9 +73,11 @@ const program = Effect.gen(function* () {
       {},
       { static: true }
     )
+
     const html = yield* documentOf(rendered, common)
     yield* Effect.promise(() => write(siteListPath(host.host).slice(1, -1), html))
   }
+
   // 訳がまだ無いページの画面。Workerが読んで返す(src/core/request-page.ts)。
   const request = yield* HtmlServer.renderToHtml(requestPage(), {}, { static: true })
   const requestHtml = yield* documentOf(request, common)
@@ -79,11 +86,14 @@ const program = Effect.gen(function* () {
   const notFound = yield* HtmlServer.renderToHtml(notFoundPage(SITES), {}, { static: true })
   const notFoundHtml = yield* documentOf(notFound, common)
   yield* Effect.promise(() => write(NOT_FOUND_PAGE_DIRECTORY, notFoundHtml))
+
   return site.pages.length
 })
 
 await rm(OUT, { recursive: true, force: true })
+
 await cp(join(ROOT, "public"), OUT, { recursive: true })
+
 const pages = await Effect.runPromise(program)
 
 await writeAssets(ROOT, OUT)

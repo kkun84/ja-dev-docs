@@ -61,10 +61,12 @@ const known = (scope: Scope, value: string): boolean => CHOICES[scope].some((cho
 const prefixed = (name: string): Toggle | undefined => {
   for (const scope of ["platform", "tool"] as const) {
     const value = name.slice(scope.length + 1)
+
     if (name.startsWith(`${scope}-`) && known(scope, value)) {
       return { scope, value }
     }
   }
+
   return undefined
 }
 
@@ -76,18 +78,24 @@ const prefixed = (name: string): Toggle | undefined => {
 export const toggleOf = (classes: ReadonlyArray<string>): Toggle | undefined => {
   if (classes.includes("ghd-tool")) {
     const platform = classes.find((name) => known("platform", name))
+
     if (platform !== undefined) {
       return { scope: "platform", value: platform }
     }
+
     const tool = classes.find((name) => known("tool", name))
+
     return tool === undefined ? undefined : { scope: "tool", value: tool }
   }
+
   for (const name of classes) {
     const toggle = prefixed(name)
+
     if (toggle !== undefined) {
       return toggle
     }
   }
+
   return undefined
 }
 
@@ -98,6 +106,7 @@ export const choicesOf = (scope: Scope, found: ReadonlySet<string>): ReadonlyArr
 /** ブラウザのUAから、原文のサイトの`parseUserAgent`と同じ規則でOSの名前を取り出す。iPhoneとiPadは`mac`にする。 */
 export const osOfUserAgent = (userAgent: string): string => {
   const ua = userAgent.toLowerCase()
+
   const patterns: ReadonlyArray<readonly [RegExp, string]> = [
     [/(?:iphone os|ipad os|cpu os) [^);]+/, "mac"],
     [/mac os x [^);]+/, "mac"],
@@ -106,6 +115,7 @@ export const osOfUserAgent = (userAgent: string): string => {
     [/cros [^);]+/, "cros"],
     [/linux [^);]+/, "linux"]
   ]
+
   return patterns.find(([pattern]) => pattern.test(ua))?.[1] ?? "other"
 }
 
@@ -131,12 +141,15 @@ export const choosePlatform = (
   if (valid(choices, signals.query)) {
     return signals.query
   }
+
   if (signals.defaultValue !== undefined && signals.defaultValue !== "") {
     return signals.defaultValue
   }
+
   if (valid(choices, signals.cookie)) {
     return signals.cookie
   }
+
   return valid(choices, signals.os) ? signals.os : (choices.at(-1)?.value ?? "")
 }
 
@@ -148,10 +161,13 @@ export const chooseTool = (choices: ReadonlyArray<Choice>, signals: Signals & { 
   if (valid(choices, signals.query)) {
     return signals.query
   }
+
   if (valid(choices, signals.cookie)) {
     return signals.cookie
   }
+
   const fallback = [signals.defaultValue, "webui", "cli"].find((value) => valid(choices, value))
+
   return fallback ?? choices[0]?.value ?? ""
 }
 
@@ -160,6 +176,7 @@ export const chooseTab = (choices: ReadonlyArray<Choice>, signals: Signals): str
   if (valid(choices, signals.query)) {
     return signals.query
   }
+
   return valid(choices, signals.cookie) ? signals.cookie : (choices[0]?.value ?? "")
 }
 
@@ -172,6 +189,7 @@ export const tabValue = (label: string, index: number): string => {
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "")
+
   return value === "" ? `tab-${index}` : value
 }
 
@@ -183,9 +201,11 @@ export const keyOsOfUserAgent = (userAgent: string): KeyOs | undefined => {
   if (userAgent.includes("Macintosh")) {
     return "osx"
   }
+
   if (userAgent.includes("Windows")) {
     return "win"
   }
+
   return userAgent.includes("Linux") ? "linux" : undefined
 }
 
@@ -212,15 +232,22 @@ const OTHERS: Readonly<Record<KeyOs, readonly [[KeyOs, string], [KeyOs, string]]
   ]
 }
 
+interface KeyLabel {
+  readonly text: string
+  readonly title: string
+}
+
 /**
  * 読者のOSのキーと、ほかのOSのキーを並べた`title`。VS Codeのサイトの`/dist/index.js`と同じ書き方にする。
  * 読者のOSに割り当てが無ければ、コマンドの名前を出す。
  */
-export const keyFor = (os: KeyOs, keys: Keys): { readonly text: string; readonly title: string } => {
+export const keyFor = (os: KeyOs, keys: Keys): KeyLabel => {
   const own = keys[os]
   const others = OTHERS[os].flatMap(([other, name]) => (keys[other] === "" ? [] : [`${name}: ${keys[other]}`]))
+
   if (others.length > 0) {
     return { text: own === "" ? keys.command || "unassigned" : own, title: others.join(", ") }
   }
+
   return own === "" ? { text: keys.command || "unassigned", title: keys.command } : { text: own, title: "" }
 }

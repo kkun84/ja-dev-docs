@@ -16,21 +16,27 @@ const attributesOf = (source: string): ReadonlyMap<string, string> =>
  */
 export const directiveHtml = (tag: string, resolve: (value: string) => string): string | undefined => {
   const match = TAG.exec(tag)
+
   if (match === null) {
     return undefined
   }
+
   if (capture(match, 1) === "/") {
     return "</div>"
   }
+
   const attributes = attributesOf(capture(match, 3))
   const attribute = (name: string, fallback = ""): string => escapeForMarkdownHtml(resolve(attributes.get(name) ?? fallback))
   const name = capture(match, 2)
+
   if (name === "tabs") {
     return `<div class="docs-switcher" data-switcher-id="${attribute("id")}">`
   }
+
   if (name === "tab") {
     return `<div class="docs-switcher-panel" data-label="${attribute("label")}">`
   }
+
   // 原文のaction-cardは、displayを書かなければ本文の中に出す。
   return `<div class="action-card" data-title="${attribute("title")}" data-display="${attribute("display", "inline")}">`
 }

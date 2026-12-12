@@ -30,8 +30,10 @@ const fixLine = (line: string): string => {
     .replaceAll(/`(<kbd(?: title="[^"`]*")?>[^<`]*<\/kbd>)`/g, "$1")
     .replaceAll(/`setting\(([\w.-]+)\)`/g, (_all, id: string) => {
       const escaped = escapeForMarkdownHtml(id)
+
       return `<span class="setting" data-setting-id="${escaped}"><code>${escaped}</code></span>`
     })
+
   return outsideCodeSpans(withKeys, (text) =>
     text.replaceAll(CJK_UNDERSCORE, (_all, before?: string, inner?: string, before2?: string, inner2?: string) =>
       inner === undefined ? `${before2 ?? ""}*${inner2 ?? ""}*` : `${before ?? ""}*${inner}*`

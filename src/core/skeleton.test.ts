@@ -11,6 +11,7 @@ describe("skeletonOf", () => {
 
   it("見出しの深さ、リンク先、リストの項目数、コードの中身、表の列数の違いを見分ける", () => {
     const base = skeletonOf("## A\n\n[x](https://a.example)\n\n- a\n- b\n\n```\ncode\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n")
+
     const variants = [
       "### A\n\n[x](https://a.example)\n\n- a\n- b\n\n```\ncode\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
       "## A\n\n[x](https://b.example)\n\n- a\n- b\n\n```\ncode\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",

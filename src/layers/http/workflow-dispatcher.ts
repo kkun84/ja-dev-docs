@@ -23,16 +23,20 @@ interface WorkflowOptions {
  */
 export const workflowDispatcherLayer = (options: WorkflowOptions): Layer.Layer<WorkflowDispatcher> => {
   const { token } = options
+
   if (token === undefined || token === "") {
     return Layer.succeed(WorkflowDispatcher, { dispatch: Effect.void })
   }
+
   const url = `https://api.github.com/repos/${options.repo}/actions/workflows/${options.workflow}/dispatches`
+
   const dispatch = Effect.tryPromise(async () => {
     const response = await options.fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "ja-dev-docs" },
       body: JSON.stringify({ ref: options.ref })
     })
+
     return { status: response.status, body: response.status < 300 ? "" : (await response.text()).slice(0, MAX_BODY) }
   }).pipe(
     // GitHubの答えの本文には、トークンの期限切れや権限の不足など、直すのに要る理由が書いてある。
@@ -44,6 +48,7 @@ export const workflowDispatcherLayer = (options: WorkflowOptions): Layer.Layer<W
     ),
     Effect.catch((error) => Effect.logWarning("workflow dispatch failed", error))
   )
+
   return Layer.succeed(WorkflowDispatcher, { dispatch })
 }
 
@@ -57,5 +62,6 @@ export const probeDispatchToken = (options: WorkflowOptions) =>
     const response = await options.fetch(`https://api.github.com/repos/${options.repo}/actions/workflows/${options.workflow}`, {
       headers: { authorization: `Bearer ${options.token ?? ""}`, accept: "application/vnd.github+json", "user-agent": "ja-dev-docs" }
     })
+
     return { status: response.status, expiration: response.headers.get("github-authentication-token-expiration") ?? undefined }
   }).pipe(Effect.option)

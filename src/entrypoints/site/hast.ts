@@ -14,12 +14,14 @@ const visitCode = (node: MdastRoot | MdastContent): void => {
   if (node.type === "code" && node.meta !== null && node.meta !== undefined) {
     node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataMeta: node.meta } }
   }
+
   if ("children" in node) {
     for (const child of node.children) {
       visitCode(child)
     }
   }
 }
+
 const keepCodeMeta = () => visitCode
 
 const processor = unified()
@@ -39,6 +41,7 @@ export const isElement = (node: RootContent | ElementContent): node is Element =
 /** 要素のclassの並び。 */
 export const classesOf = (element: Element): ReadonlyArray<string> => {
   const value = element.properties.className
+
   return Array.isArray(value) ? value.map(String) : []
 }
 

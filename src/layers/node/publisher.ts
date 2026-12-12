@@ -19,13 +19,16 @@ interface PublisherOptions {
  */
 export const gitPublisherLayer = (options: PublisherOptions): Layer.Layer<Publisher> => {
   const git = (...args: ReadonlyArray<string>) => runCommand("git", args, options.repository)
+
   const publish = Effect.gen(function* () {
     yield* git("add", "--", options.directory)
+
     // 変更が無ければ、diff --quietが成功する。訳文のディレクトリの外の変更は、ステージされていても見ない。
     const unchanged = yield* git("diff", "--cached", "--quiet", "--", options.directory).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false)
     )
+
     if (!unchanged) {
       yield* git("commit", "-m", options.message, "--", options.directory)
       // ほかの変更が作業ツリーに残っていても取り込めるよう、一時的に退避させる。
@@ -33,5 +36,6 @@ export const gitPublisherLayer = (options: PublisherOptions): Layer.Layer<Publis
       yield* git("push", "origin", `HEAD:${options.branch}`)
     }
   }).pipe(Effect.mapError((failure) => new PublishFailed({ detail: `${failure.command}: ${failure.detail}` })))
+
   return Layer.succeed(Publisher, { publish })
 }

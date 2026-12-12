@@ -8,8 +8,10 @@ const darkScheme = globalThis.matchMedia("(prefers-color-scheme: dark)")
 const dark = (): boolean => (root.dataset["theme"] === undefined ? darkScheme.matches : root.dataset["theme"] === "dark")
 
 const places = [...document.querySelectorAll<HTMLElement>(".mermaid-diagram")]
+
 // 図の書き方。描いた図に置き換えた後も、描き直すために覚えておく。
 const sources = new Map(places.map((place) => [place, place.textContent]))
+
 // 図ごとに描いた配色。配色が変わったら描き直す。
 const drawn = new Map<HTMLElement, boolean>()
 let count = 0
@@ -19,6 +21,7 @@ const render = async (place: HTMLElement, source: string, isDark: boolean): Prom
   // 描けなかったときに、Mermaidが誤りの図をページの末尾に足さないようにする。
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: isDark ? "dark" : "default" })
   count += 1
+
   try {
     const { svg } = await mermaid.render(`mermaid-diagram-${count}`, source)
     place.innerHTML = svg
@@ -31,9 +34,11 @@ const render = async (place: HTMLElement, source: string, isDark: boolean): Prom
 const draw = (place: HTMLElement): void => {
   const source = sources.get(place)
   const isDark = dark()
+
   if (source === undefined || drawn.get(place) === isDark) {
     return
   }
+
   drawn.set(place, isDark)
   // Mermaidの描画は設定を共有するので、1つずつ順に描く。
   queue = queue.then(() => render(place, source, isDark))
@@ -61,5 +66,7 @@ const redraw = (): void => {
     observer.observe(place)
   }
 }
+
 darkScheme.addEventListener("change", redraw)
+
 new MutationObserver(redraw).observe(root, { attributes: true, attributeFilter: ["data-theme"] })

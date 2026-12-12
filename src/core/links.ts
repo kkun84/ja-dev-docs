@@ -25,6 +25,7 @@ const MERMAID = "mermaid.js.org"
 // パスの.と..を解決する。先頭より上へは出ない。
 const normalizePath = (path: string): string => {
   const resolved: string[] = []
+
   for (const segment of path.split("/")) {
     if (segment === "..") {
       resolved.pop()
@@ -32,6 +33,7 @@ const normalizePath = (path: string): string => {
       resolved.push(segment)
     }
   }
+
   return resolved.join("/")
 }
 
@@ -46,12 +48,14 @@ interface Parts {
 
 const splitAt = (text: string, mark: string): readonly [before: string, after: string] => {
   const index = text.indexOf(mark)
+
   return index === -1 ? [text, ""] : [text.slice(0, index), text.slice(index)]
 }
 
 const partsOf = (href: string): Parts => {
   const [beforeHash, hash] = splitAt(href, "#")
   const [path, query] = splitAt(beforeHash, "?")
+
   return { path, query, hash }
 }
 
@@ -60,9 +64,11 @@ const partsOf = (href: string): Parts => {
 // release-notes/images/1_147/y.pngは/assets/updates/1_147/y.pngになる。
 const vscodeAsset = (repoPath: string): string => {
   const match = /^(.*?)\/images\/(.+)$/.exec(repoPath)
+
   if (match === null) {
     return `https://${VSCODE}/${repoPath}`
   }
+
   return `https://${VSCODE}/assets/${capture(match, 1).replace(/^release-notes$/, "updates")}/${match[2]}`
 }
 
@@ -82,6 +88,7 @@ const keptQuery = (query: string): string => {
     .slice(1)
     .split("&")
     .filter((pair) => KEPT_QUERY.has(splitAt(pair, "=")[0]))
+
   return kept.length === 0 ? "" : `?${kept.join("&")}`
 }
 
@@ -97,6 +104,7 @@ const vscodeFragment = (hash: string): string => (hash.length <= 1 || hash.start
 // 原文のサイトのページへのリンク。訳があればこのサイトへ、無ければ原文のURLへ。
 const toPage = (host: string, urlPath: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const id = pageId(host, urlPath)
+
   return translated.has(id) ? toSite(id, parts) : `https://${host}/${urlPath}${parts.query}${parts.hash}`
 }
 
@@ -104,13 +112,16 @@ const toPage = (host: string, urlPath: string, parts: Parts, translated: Readonl
 const resolveVscode = (parts: Parts, target: Target): string => {
   const repoPath = normalizePath(parts.path.startsWith("/") ? parts.path : `${directoryOf(target.origin.file)}/${parts.path}`)
   const isAsset = !repoPath.endsWith(".md") && /\.\w{2,5}$/.test(repoPath)
+
   if (target.media || isAsset) {
     return `${vscodeAsset(repoPath)}${parts.query}${parts.hash}`
   }
+
   const urlPath = repoPath
     .replace(/\.md$/, "")
     .replace(/\/index$/, "")
     .replace(/^release-notes\//, "updates/")
+
   return toPage(VSCODE, urlPath, { ...parts, hash: vscodeFragment(parts.hash) }, target.translated)
 }
 
@@ -120,7 +131,9 @@ const resolveGithub = (parts: Parts, target: Target): string => {
   if (parts.path.startsWith("/assets/")) {
     return `https://${GITHUB}${parts.path}${parts.query}${parts.hash}`
   }
+
   const sitePath = normalizePath(parts.path.startsWith("/") ? `en${parts.path}` : `${directoryOf(target.origin.page.path)}/${parts.path}`)
+
   return toPage(GITHUB, target.origin.page.source.canonical(sitePath) ?? sitePath, parts, target.translated)
 }
 
@@ -131,20 +144,27 @@ const resolveMermaid = (parts: Parts, target: Target): string => {
   if (parts.path.startsWith("/")) {
     return `https://${MERMAID}${parts.path}${parts.query}${parts.hash}`
   }
+
   const { repo, branch } = target.origin.page.source
   const repoPath = normalizePath(`${directoryOf(target.origin.file)}/${parts.path}`)
+
   if (!repoPath.startsWith("docs/")) {
     return `https://github.com/${repo}/blob/${branch}/${repoPath}${parts.query}${parts.hash}`
   }
+
   if (target.media || !repoPath.endsWith(".md")) {
     return `${rawUrl(repo, branch, repoPath)}${parts.query}${parts.hash}`
   }
+
   const urlPath = target.origin.page.source.canonical(repoPath.replace(/^docs\//, "")) ?? ""
   const id = pageId(MERMAID, urlPath)
+
   if (target.translated.has(id)) {
     return toSite(id, parts)
   }
+
   const file = urlPath === "" || repoPath.endsWith("/index.md") ? `${urlPath}/` : `${urlPath}.html`
+
   return `https://${MERMAID}/${file.replace(/^\//, "")}${parts.query}${parts.hash}`
 }
 
@@ -152,6 +172,7 @@ const resolveMermaid = (parts: Parts, target: Target): string => {
 const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
   const id = page === undefined ? undefined : pageId(page.source.host, page.path)
+
   return id !== undefined && translated.has(id) ? toSite(id, parts) : href
 }
 
@@ -170,15 +191,20 @@ const resolveHref = (rawHref: string, target: Target): string => {
   if (rawHref.startsWith("#") && target.origin.page.source.host === VSCODE) {
     return vscodeFragment(rawHref)
   }
+
   if (rawHref === "" || rawHref.startsWith("#") || isOtherScheme(rawHref)) {
     return rawHref
   }
+
   const href = rawHref.startsWith("//") ? `https:${rawHref}` : rawHref
   const parts = partsOf(href)
+
   if (/^https?:\/\//i.test(parts.path)) {
     return resolveAbsolute(href, parts, target.translated)
   }
+
   const resolve = RESOLVERS.get(target.origin.page.source.host) ?? resolveGithub
+
   return resolve(parts, target)
 }
 

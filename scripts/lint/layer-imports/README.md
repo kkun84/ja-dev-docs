@@ -3,7 +3,7 @@
 層ごとに、読み込んでよい外部パッケージを許可リストで決め、それ以外の読み込みを検出します。
 
 - 対象: `src/core`、`src/services`、Workerの中で動く層(`src/layers`の`shared`、`d1`、`http`、`cloudflare`と`src/entrypoints/worker`)、`site`
-- 対象外: 外とのやりとりを受け持つ殻(`src/layers/node`、`src/entrypoints/node`、`src/entrypoints/site`)と、テスト
+- 対象外: 外とのやりとりを受け持つ殻(`src/layers/node`、`src/entrypoints/node`、`src/entrypoints/site`)と、テスト(`*.test.ts`と、tearのモデルテスト`*.tear.ts`)
 - 実行: `node scripts/lint/layer-imports/cli.ts`
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)
 

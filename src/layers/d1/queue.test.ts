@@ -16,6 +16,7 @@ const withQueue = <A, E>(effect: Effect.Effect<A, E, RequestQueue>, client: D1Cl
 
 const stateOf = (page: string) =>
   RequestQueue.use((queue) => queue.status(page)).pipe(Effect.map(Option.map((status) => status.state)), Effect.map(Option.getOrUndefined))
+
 const positionOf = (page: string) =>
   RequestQueue.use((queue) => queue.status(page)).pipe(
     Effect.map(Option.map((status) => status.position)),
@@ -27,6 +28,7 @@ describe("順番待ちの列", () => {
     withQueue(
       Effect.gen(function* () {
         const queue = yield* RequestQueue
+
         for (const page of ["a", "b", "c", "c"]) {
           yield* queue.add(page)
           yield* TestClock.adjust("1 minute")
@@ -110,6 +112,7 @@ describe("順番待ちの列", () => {
     withQueue(
       Effect.gen(function* () {
         const queue = yield* RequestQueue
+
         for (let index = 0; index < DAILY_NEW_PAGES; index += 1) {
           expect(yield* queue.add(`p${index}`)).toBe(true)
         }

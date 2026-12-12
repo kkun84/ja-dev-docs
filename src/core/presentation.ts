@@ -113,18 +113,22 @@ const capitalize = (word: string): string => word.charAt(0).toUpperCase() + word
 export const vscodeLanguageLabel = (language: string): string => {
   const lower = language.toLowerCase()
   const known = VSCODE_LANGUAGES.get(lower)
+
   if (known !== undefined) {
     return known
   }
+
   return lower.startsWith("prompt-") ? `Prompt (${capitalize(language.slice("prompt-".length))})` : capitalize(language)
 }
 
 /** VS Codeのチャットに渡すプロンプトのコードブロックなら、チャットのエージェントの名前。`prompt`は`agent`。 */
 export const promptAgent = (language: string): string | undefined => {
   const lower = language.toLowerCase()
+
   if (lower === "prompt") {
     return "agent"
   }
+
   return lower.startsWith("prompt-") && lower.length > "prompt-".length ? lower.slice("prompt-".length) : undefined
 }
 
@@ -148,6 +152,7 @@ const YOUTUBE_EMBED = /^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/(
  */
 export const youtubeWatchUrl = (src: string): string | undefined => {
   const id = YOUTUBE_EMBED.exec(src)?.[1]
+
   return id === undefined ? undefined : `https://www.youtube.com/watch?v=${id}`
 }
 
@@ -156,6 +161,7 @@ const RELEASE_NOTE = /^code\.visualstudio\.com\/updates\/v1_(\d+)$/
 /** VS Codeのリリースノートのページなら、1.の後の版の番号。 */
 export const releaseMinor = (page: string): number | undefined => {
   const match = RELEASE_NOTE.exec(page)
+
   return match?.[1] === undefined ? undefined : Number(match[1])
 }
 
@@ -169,13 +175,17 @@ const LISTED_RELEASES = 20
 export const releaseNotesNav = (pages: ReadonlyArray<string>): NavTree | undefined => {
   const minors = pages.flatMap((page) => {
     const minor = releaseMinor(page)
+
     return minor === undefined ? [] : [minor]
   })
+
   if (minors.length === 0) {
     return undefined
   }
+
   const latest = Math.max(...minors)
   const versions = Array.from({ length: Math.min(LISTED_RELEASES, latest) }, (_, index) => latest - index)
+
   return {
     title: "Updates",
     page: undefined,
@@ -203,6 +213,7 @@ export const childPagesMarkdown = (children: ReadonlyArray<ChildPage>): string =
     .map((child) => {
       const link = `- [${child.title.replaceAll(/[[\]\\]/g, (char) => `\\${char}`)}](${child.path})`
       const intro = child.intro?.trim() ?? ""
+
       return intro === "" ? link : `${link}\n\n${intro.replaceAll(/^/gm, "  ")}`
     })
     .join("\n")

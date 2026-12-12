@@ -45,8 +45,10 @@ const queries = (client: D1Client) => {
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(schema))),
       Effect.catchTag("SchemaError", (issue) => Effect.fail(new QueueUnavailable({ detail: String(issue) })))
     )
+
   const first = <S extends Schema.Codec<unknown, unknown>>(schema: S, sql: string, params: ReadonlyArray<SqlValue>) =>
     rows(schema, sql, params).pipe(Effect.map((found) => Option.fromUndefinedOr(found[0])))
+
   const count = (sql: string, params: ReadonlyArray<SqlValue>) =>
     first(Count, sql, params).pipe(
       Effect.map((row) =>
@@ -56,7 +58,9 @@ const queries = (client: D1Client) => {
         )
       )
     )
+
   const run = (sql: string, params: ReadonlyArray<SqlValue>) => Effect.asVoid(client.query(sql, params))
+
   return { rows, first, count, run }
 }
 
@@ -66,21 +70,27 @@ const make = (client: D1Client): RequestQueue["Service"] => {
   const add = Effect.fn("RequestQueue.add")(function* (page: string) {
     const now = yield* Clock.currentTimeMillis
     const known = (yield* count("SELECT COUNT(*) AS n FROM requests WHERE page = ?1", [page])) > 0
+
     // 新しいページは、その日に受け付けた数が上限に達していたら受け付けない。
     if (!known && (yield* count("SELECT COUNT(*) AS n FROM requests WHERE first_requested_at >= ?1", [utcDate(now)])) >= DAILY_NEW_PAGES) {
       return false
     }
+
     yield* run(ADD, [page, isoTime(now)])
+
     return true
   })
 
   const status = Effect.fn("RequestQueue.status")(function* (page: string) {
     const row = yield* first(RequestRow, "SELECT * FROM requests WHERE page = ?1", [page])
+
     if (Option.isNone(row)) {
       return Option.none<RequestStatus>()
     }
+
     const { state, count: requests, first_requested_at: since } = row.value
     const position = state === "queued" ? (yield* count(AHEAD, [requests, since])) + 1 : 0
+
     return Option.some<RequestStatus>({ state, position })
   })
 
@@ -88,6 +98,7 @@ const make = (client: D1Client): RequestQueue["Service"] => {
     const now = yield* Clock.currentTimeMillis
     const pages = (yield* rows(PageName, TAKE, [staleBefore(now), limit])).map(({ page }) => page)
     yield* run(MARK_TRANSLATING, [JSON.stringify(pages), isoTime(now)])
+
     return pages
   })
 
@@ -105,6 +116,7 @@ const make = (client: D1Client): RequestQueue["Service"] => {
     const day = pacificDate(yield* Clock.currentTimeMillis)
     yield* run(RESERVE, [day, model])
     const used = yield* first(Usage, "SELECT count FROM usage WHERE day = ?1 AND model = ?2", [day, model])
+
     return (
       Option.getOrElse(
         Option.map(used, (row) => row.count),

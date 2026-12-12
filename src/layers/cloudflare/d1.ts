@@ -12,6 +12,7 @@ export const bindingD1Client = (db: D1Binding): D1Client => ({
           .prepare(sql)
           .bind(...params)
           .all()
+
         return results
       },
       catch: (error) => new QueueUnavailable({ detail: String(error) })

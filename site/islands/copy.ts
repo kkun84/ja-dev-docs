@@ -24,6 +24,7 @@ class CopyCode extends Command.Service<CopyCode>()("site/CopyCode", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const clipboard = yield* CodeClipboard
+
       return ({ block }) => clipboard.copy(block).pipe(Effect.map((ok) => CopyMessage.CopiedCode({ ok })))
     })
   )
@@ -60,9 +61,12 @@ const CopyButtonNoDeps = Html.component({
   },
   view: (h, model) => {
     const { language, look } = h.props
+
     const label =
       model.status === "idle" ? `${language === "" ? "コード" : `${language}のコード`}をクリップボードにコピー` : LABELS[model.status]
+
     const button = h.button.attr("type", "button").attr("aria-label", label).attr("title", label).on("click", CopyMessage.ClickedCopy())
+
     return look === "vscode"
       ? button
           .class("code-block-copy-btn")

@@ -211,6 +211,7 @@ const allowedClass = (name: string): boolean =>
 /** 通すclassだけを残す。 */
 const classValue = (value: string): string | undefined => {
   const kept = value.split(/\s+/).filter((name) => allowedClass(name))
+
   return kept.length === 0 ? undefined : kept.join(" ")
 }
 
@@ -227,6 +228,7 @@ const STYLE_VALUE = /^[#\w(),.%\s-]+$/
 
 const safeDeclaration = (declaration: string): boolean => {
   const colon = declaration.indexOf(":")
+
   return (
     declaration.trim() === "" ||
     (colon !== -1 && STYLE_NAME.test(declaration.slice(0, colon).trim()) && STYLE_VALUE.test(declaration.slice(colon + 1).trim()))
@@ -239,9 +241,11 @@ const attributeValue = (value: Properties[string]): string | undefined => {
   if (value === true) {
     return ""
   }
+
   if (value === false || value === null || value === undefined) {
     return undefined
   }
+
   return Array.isArray(value) ? value.join(" ") : String(value)
 }
 
@@ -268,6 +272,7 @@ interface Context extends HastViewOptions {
 
 const nextId = (context: Context, kind: string): string => {
   context.counter.value += 1
+
   return `${context.prefix}-${kind}-${context.counter.value}`
 }
 
@@ -276,10 +281,13 @@ const attributeName = (property: string, value: string, context: Context): strin
   if (property === "style") {
     return context.inCode && safeStyle(value) ? "style" : undefined
   }
+
   const allowed = VALUES.get(property)
+
   if (allowed !== undefined) {
     return allowed.has(value) ? property : undefined
   }
+
   return ATTRIBUTES.get(property)
 }
 
@@ -287,9 +295,11 @@ const attributesOf = (tagName: string, properties: Properties, context: Context)
   Object.entries(properties).flatMap(([property, raw]) => {
     const value = property === "className" ? classValue(attributeValue(raw) ?? "") : attributeValue(raw)
     const name = value === undefined ? undefined : attributeName(property, value, context)
+
     if (value === undefined || name === undefined) {
       return []
     }
+
     return [[name === "id" && context.stashIds && /^h[1-6]$/.test(tagName) ? "data-id" : name, value] as const]
   })
 
@@ -304,9 +314,11 @@ const generic = <M>(h: Html.H<M>, node: Element, context: Context, extra: Readon
   const inner: Context = { ...context, inCode: context.inCode || node.tagName === "pre" }
   const children = node.children.flatMap((child) => toView(h, child, inner))
   let element = h.el(node.tagName)
+
   for (const [name, value] of [...attributesOf(node.tagName, node.properties, inner), ...extra]) {
     element = element.attr(name, value)
   }
+
   return children.length === 0 ? element : element.children(children)
 }
 
@@ -322,11 +334,14 @@ const codeBlock: Render = (h, node, context) => {
   const language = stringOf(node.properties, "dataLang")
   const block = nextId(context, "code")
   const pre = generic(h, node, context, [["data-code-block", block]])
+
   if (context.flavor === "github") {
     if (node.properties["dataCopy"] === undefined) {
       return [pre]
     }
+
     const label = language === "" ? "" : display.githubLanguageLabel(language)
+
     return [
       h.div
         .class("code-example")
@@ -338,10 +353,13 @@ const codeBlock: Render = (h, node, context) => {
         )
     ]
   }
+
   const label = language === "" ? "" : display.vscodeLanguageLabel(language)
   const agent = context.flavor === "vscode" ? display.promptAgent(language) : undefined
+
   const prompt =
     agent === undefined ? null : editionLinks(h, (edition) => display.promptUrl(edition, agent, textOf(node).replace(/\n$/, "")))
+
   return [
     h.div.class("code-block-wrapper").children(
       h.div
@@ -378,6 +396,7 @@ const tabGroup =
     const panels = childElements(node).filter((child) => classesOf(child.properties).includes(kind.panel))
     const tabs = panels.map((panel, index) => ({ ...kind.tab(panel, index), id: `${base}-tab-${index}`, panel: `${base}-panel-${index}` }))
     const switcherId = kind.look === "vscode" ? stringOf(node.properties, "dataSwitcherId") : undefined
+
     return [
       h.div
         .class(kind.container)
@@ -407,6 +426,7 @@ const switcher = tabGroup({
   group: (node) => `switcher:${stringOf(node.properties, "dataSwitcherId")}`,
   tab: (panel, index) => {
     const label = stringOf(panel.properties, "dataLabel")
+
     return { value: display.tabValue(label, index), label }
   },
   valueAttribute: "data-tab-value",
@@ -422,6 +442,7 @@ const codeTabs = tabGroup({
   tab: (panel) => {
     const language = stringOf(panel.properties, "dataLang")
     const label = stringOf(panel.properties, "dataLabel")
+
     return { value: language, label: label === "" ? display.codeTabLabel(language) : label }
   },
   valueAttribute: "data-lang",
@@ -449,6 +470,7 @@ const CHEVRON = "M7.976 10.072l4.357-4.357.62.618L8.284 11h-.618L3 6.333l.619-.6
 const setting: Render = (h, node, context) => {
   const id = stringOf(node.properties, "dataSettingId")
   const menu = nextId(context, "setting-menu")
+
   return [
     h.span.class("setting").children(
       h.span
@@ -489,6 +511,7 @@ const featureStatus: Render = (h, node, context) => {
   const popover = nextId(context, "feature-status")
   const status = stringOf(node.properties, "dataStatus")
   const label = textOf(node).trim()
+
   return [
     h.span
       .class(classValue(attributeValue(node.properties.className) ?? "") ?? "")
@@ -540,6 +563,7 @@ export const octiconView = <M>(h: Html.H<M>, icon: Icon | undefined, name: strin
 const octicon: Render = (h, node, context) => {
   const name = stringOf(node.properties, "dataOcticon")
   const view = octiconView(h, context.icons.get(name), name, stringOf(node.properties, "ariaLabel"))
+
   return view === null ? [] : [view]
 }
 
@@ -579,6 +603,7 @@ const COMPONENTS: ReadonlyArray<readonly [tag: string, className: string | undef
 
 const componentOf = (node: Element): Render | undefined => {
   const classes = classesOf(node.properties)
+
   return COMPONENTS.find(([tag, className]) => node.tagName === tag && (className === undefined || classes.includes(className)))?.[2]
 }
 
@@ -586,18 +611,23 @@ const toView = <M>(h: Html.H<M>, node: RootContent | ElementContent, context: Co
   if (node.type === "text") {
     return [node.value]
   }
+
   if (node.type !== "element" || DROPPED.has(node.tagName)) {
     return []
   }
+
   if (!ALLOWED.has(node.tagName)) {
     return childrenOf(h, node, context)
   }
+
   const component = componentOf(node)
+
   return component === undefined ? [generic(h, node, context)] : component(h, node, context)
 }
 
 /** 描画した訳文の木を、effect/uiの子要素にする。 */
 export const hastView = <M>(h: Html.H<M>, nodes: ReadonlyArray<RootContent>, options: HastViewOptions): View.Children<M, never> => {
   const context: Context = { ...options, inCode: false, counter: { value: 0 } }
+
   return nodes.flatMap((node) => toView(h, node, context))
 }

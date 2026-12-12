@@ -1,4 +1,5 @@
 import { differs, oracleProperty, pass, type Observation } from "@tanstack/oracles"
+import { Match } from "effect"
 import * as fc from "fast-check"
 import type { Nodes } from "mdast"
 import remarkGfm from "remark-gfm"
@@ -35,6 +36,7 @@ interface Target {
 }
 
 const WORDS = ["Use", "the", "editor", "to", "open", "files", "Settings", "and", "run", "Copilot", "workflow", "jobs"] as const
+
 // リンク先と画像の場所。原文に書く形(dest)と、解析して得られる値(url)の組。
 const LINK_TARGETS: readonly [Target, ...Target[]] = [
   { dest: "https://code.visualstudio.com/docs/editor/codebasics", url: "https://code.visualstudio.com/docs/editor/codebasics" },
@@ -45,17 +47,21 @@ const LINK_TARGETS: readonly [Target, ...Target[]] = [
   { dest: "https://example.com/a_(b)", url: "https://example.com/a_(b)" },
   { dest: "<https://example.com/with space>", url: "https://example.com/with space" }
 ]
+
 const IMAGE_TARGETS: readonly [Target, ...Target[]] = [
   { dest: "images/editor.png", url: "images/editor.png" },
   { dest: "/assets/images/help/repository/code-button.png", url: "/assets/images/help/repository/code-button.png" },
   { dest: "https://code.visualstudio.com/assets/docs/a.gif", url: "https://code.visualstudio.com/assets/docs/a.gif" },
   { dest: "<images/with space.png>", url: "images/with space.png" }
 ]
+
 const LINK_TEXTS = ["docs", "the `settings.json` file", "**bold** guide", "Visual Studio Code", ""] as const
 const ALT_TEXTS = ["screenshot of the editor", "", "Logo"] as const
+
 // コードスパン。中のURLやリンクの形は、リンクにならない。
 const CODE_SPANS = ["`npm install`", "`` a`b ``", "`[not a link](https://in.code.example/)`", "`{{ github.token }}`"] as const
 const BARE_URLS = ["https://github.com/features/copilot", "https://code.visualstudio.com/download"] as const
+
 // Liquid、行内のHTML、コメント、強調。どれもリンクや画像を持たない。
 const RAW = [
   "{% data variables.product.prodname_vscode %}",
@@ -67,11 +73,15 @@ const RAW = [
   // 原文にもともと書かれた目印の形の文字列。本番の目印の表に無い。
   "⟦note⟧"
 ] as const
+
 const HTML_IMAGES = ["/assets/inline.png", "images/icon.svg"] as const
+
 // 参照リンクのラベル。定義の行(`[ラベル]: 行き先`)があれば、リンクや画像になる。大文字と小文字は区別しない。
 const REF_LABELS = ["guide", "Setup Docs", "missing"] as const
+
 // 参照の書き方。full(`[docs][ラベル]`)、collapsed(`[ラベル][]`)、shortcut(`[ラベル]`)、ラベルを大文字で書いたfull。
 const REF_STYLES = ["full", "collapsed", "shortcut", "upper"] as const
+
 // コードブロックの中身。Markdownに見える行、Liquid、コメント、URLを入れ、そのまま残ることを見る。
 const CODE_LINES = [
   "const x = 1",
@@ -86,20 +96,24 @@ const CODE_LINES = [
   "https://in.code.example/bare",
   ""
 ] as const
+
 // 情報文字列。空白の後ろはmetaになる。
 // HTMLの<pre>の中身。英語の文を入れ、コードとして訳されずに残ることを見る。
 const PRE_LINES = ["Use the editor to open files", "const x = 1", "Run the workflow and the jobs"] as const
 const preLines = (lines: ReadonlyArray<number>): string => (lines.length === 0 ? [0] : lines).map((line) => at(PRE_LINES, line)).join("\n")
+
 // 情報文字列。空白の後ろはmetaになる。
 const INFOS = ["", "json", "bash", "shell copy"] as const
 const ALERTS = ["", "NOTE", "WARNING"] as const
 const SUMMARIES = ["Show the steps", "Details"] as const
+
 // フロントマター。1行の文として訳すキー、Markdownとして訳すキー(intro、permissions、product、childPages)、訳さないキー(type)を混ぜる。
 const FRONT_KEYS = ["title", "shortTitle", "intro", "type", "PageTitle", "MetaDescription", "permissions", "product", "childPages"] as const
 const MARKDOWN_KEYS: ReadonlySet<string> = new Set(["intro", "permissions", "product", "childPages"])
 const TRANSLATED_KEYS: ReadonlySet<string> = new Set(["title", "shortTitle", "PageTitle", "MetaDescription", ...MARKDOWN_KEYS])
 const FRONT_LINK = "https://code.visualstudio.com/docs"
 const FRONT_IMAGE = "images/editor.png"
+
 // 値。番号と行内コードだけの値は訳す文字が無いので、訳さない。
 // :と空白を含む値と、*で始まる値は、引用符で囲まなければYAMLとして読めない。*で始まる値は別名(alias)の記法なので、囲まずに書いたときは訳さない。
 const FRONT_VALUES = [
@@ -116,6 +130,7 @@ const FRONT_VALUES = [
   // 二重引用符で囲むと、\nが改行になって表になる。
   "| Use | the editor |\\n| --- | --- |\\n| Run | the jobs |"
 ] as const
+
 const TABLE_VALUE = 9
 
 // --- 履歴 ---
@@ -172,6 +187,7 @@ type Block =
 // フロントマターの1行。nestedは、値を持たず下に入れ子の行を持つキー(versions)。
 // styleのcommentは、値の後ろにYAMLのコメントを書く。blockは、値を|の後ろの字下げした行に書く(1行の値ではないので訳さない)。
 type FrontStyle = "plain" | "single" | "double" | "comment" | "block"
+
 type FrontEntry =
   | { readonly kind: "scalar"; readonly key: number; readonly value: number; readonly style: FrontStyle }
   | { readonly kind: "nested" }
@@ -230,12 +246,15 @@ const refText = (inline: Extract<Inline, { kind: "ref" }>): string => {
   const label = at(REF_LABELS, inline.label)
   const style = at(REF_STYLES, inline.style)
   const bang = inline.image ? "!" : ""
+
   if (style === "collapsed") {
     return `${bang}[${label}][]`
   }
+
   if (style === "shortcut") {
     return `${bang}[${label}]`
   }
+
   return `${bang}[docs][${style === "upper" ? label.toUpperCase() : label}]`
 }
 
@@ -243,30 +262,38 @@ const inlineText = (inline: Inline): string => {
   if (inline.kind === "word") {
     return at(WORDS, inline.word)
   }
+
   if (inline.kind === "code") {
     return at(CODE_SPANS, inline.span)
   }
+
   if (inline.kind === "raw") {
     return at(RAW, inline.raw)
   }
+
   if (inline.kind === "link") {
     return `[${at(LINK_TEXTS, inline.text)}](${at(LINK_TARGETS, inline.target).dest}${inline.title ? TITLE : ""})`
   }
+
   if (inline.kind === "image") {
     return `![${at(ALT_TEXTS, inline.alt)}](${at(IMAGE_TARGETS, inline.target).dest}${inline.title ? TITLE : ""})`
   }
+
   if (inline.kind === "ref") {
     return refText(inline)
   }
+
   if (inline.kind === "autolink") {
     return `<${at(BARE_URLS, inline.url)}>`
   }
+
   return inline.kind === "bare" ? at(BARE_URLS, inline.url) : `<img src="${at(HTML_IMAGES, inline.url)}" alt="icon">`
 }
 
 // 行の部品。裸のURLが行末に来ると、硬い改行の\までURLに入るので、その後ろに語を足す。
 const pieces = (line: Line): ReadonlyArray<Inline> => {
   const all: ReadonlyArray<Inline> = [{ kind: "word", word: line.first }, ...line.rest]
+
   return all.at(-1)?.kind === "bare" ? [...all, { kind: "word", word: line.first }] : all
 }
 
@@ -280,9 +307,11 @@ const separator = (kind: Break, prefix: string, joined: boolean): string => {
   if (kind === "spaces") {
     return `  \n${prefix}`
   }
+
   if (kind === "backslash") {
     return `\\\n${prefix}`
   }
+
   return joined ? " " : `\n${prefix}`
 }
 
@@ -292,10 +321,13 @@ const paragraphText = (lines: ReadonlyArray<Line>, breaks: ReadonlyArray<Break>,
 // コードブロックの行。字下げのコードブロックの空行は先頭や末尾で落ちるので除き、1行も無ければ1行足す。
 const codeLines = (code: Code): ReadonlyArray<string> => {
   const lines = code.lines.map((index) => at(CODE_LINES, index))
+
   if (code.fence !== "indent") {
     return lines
   }
+
   const filled = lines.filter((text) => text !== "")
+
   return filled.length === 0 ? [CODE_LINES[0]] : filled
 }
 
@@ -304,6 +336,7 @@ const codeText = (code: Code, indent: string): string => {
     code.fence === "indent"
       ? codeLines(code).map((text) => `    ${text}`)
       : [`${code.fence}${at(INFOS, code.info)}`, ...codeLines(code), code.fence]
+
   return lines.map((text) => (text === "" ? (indent.startsWith(">") ? ">" : "") : indent + text)).join("\n")
 }
 
@@ -316,6 +349,7 @@ const placed = (code: Code, previous: Block | undefined): Code =>
 
 const itemText = (item: Item, marker: string): string => {
   const head = marker + lineText(item.line)
+
   return item.code === undefined ? head : `${head}\n\n${codeText(fencedOnly(item.code), " ".repeat(marker.length))}`
 }
 
@@ -323,6 +357,7 @@ const quoteText = (block: Extract<Block, { kind: "quote" }>, joined: boolean): s
   const alert = at(ALERTS, block.alert)
   const head = alert === "" ? "" : `> [!${alert}]\n`
   const body = `> ${paragraphText(block.lines, block.breaks, "> ", joined)}`
+
   return head + body + (block.code === undefined ? "" : `\n>\n${codeText(fencedOnly(block.code), "> ")}`)
 }
 
@@ -332,10 +367,13 @@ const headingLevel = (block: Extract<Block, { kind: "heading" }>): number =>
 const headingText = (block: Extract<Block, { kind: "heading" }>): string => {
   const text = lineText(block.line)
   const level = headingLevel(block)
+
   if (block.style === "setext") {
     return `${text}\n${level === 1 ? "===" : "---"}`
   }
+
   const hashes = "#".repeat(level)
+
   return block.style === "closed" ? `${hashes} ${text} ${hashes}` : `${hashes} ${text}`
 }
 
@@ -348,6 +386,7 @@ const tableRows = (block: Extract<Block, { kind: "table" }>): ReadonlyArray<Read
 const tableText = (block: Extract<Block, { kind: "table" }>): string => {
   const header = block.header.map((cell) => lineText(cell))
   const rows = tableRows(block).map((row) => tableRow(row.map((cell) => (cell === undefined ? "" : lineText(cell)))))
+
   return [tableRow(header), tableRow(header.map(() => "---")), ...rows].join("\n")
 }
 
@@ -355,33 +394,43 @@ const blockText = (block: Block, previous: Block | undefined, joined: boolean): 
   if (block.kind === "heading") {
     return headingText(block)
   }
+
   if (block.kind === "paragraph") {
     return paragraphText(block.lines, block.breaks, "", joined)
   }
+
   if (block.kind === "code") {
     return codeText(placed(block.code, previous), "")
   }
+
   if (block.kind === "list") {
     return block.items.map((item, index) => itemText(item, block.ordered ? `${index + 1}. ` : "- ")).join("\n")
   }
+
   if (block.kind === "quote") {
     return quoteText(block, joined)
   }
+
   if (block.kind === "table") {
     return tableText(block)
   }
+
   if (block.kind === "details") {
     return `<details>\n<summary>${at(SUMMARIES, block.summary)}</summary>\n\n${lineText(block.body)}\n\n</details>`
   }
+
   if (block.kind === "pre") {
     return `<pre>\n${preLines(block.lines)}\n</pre>`
   }
+
   if (block.kind === "figure") {
     return `<p align="center">\n<img src="${at(IMAGE_TARGETS, block.target).url}" alt="Logo">\n</p>`
   }
+
   if (block.kind === "definition") {
     return `[${at(REF_LABELS, block.label)}]: ${at(LINK_TARGETS, block.target).dest}`
   }
+
   // ページの頭の---はフロントマターの始まりと読まれるので、区切り線は***で書く。
   return "***"
 }
@@ -409,6 +458,7 @@ const needsQuotes = (value: string): boolean => /^[|>&*![{]/.test(value)
 // YAMLとして読んだ値。二重引用符で囲んだ値だけ、\nなどの書き方が文字になる。
 const frontValue = (value: string, style: FrontStyle): string => {
   const parsed: unknown = style === "double" ? parseYaml(FRONT_STYLES.double(value)) : value
+
   return typeof parsed === "string" ? parsed : value
 }
 
@@ -417,10 +467,12 @@ const frontLine = (entry: FrontEntry, echo: boolean): readonly [key: string, tex
   if (entry.kind === "nested") {
     return ["versions", "versions:\n  fpt: '*'\n  ghec: '*'"]
   }
+
   const key = at(FRONT_KEYS, entry.key)
   const value = at(FRONT_VALUES, entry.value)
   const quoted = entry.style === "single" || entry.style === "double"
   const rewritten = echo && entry.style !== "block" && (quoted || !needsQuotes(value)) && TRANSLATED_KEYS.has(key) && frontHasText(value)
+
   return [key, `${key}: ${rewritten ? JSON.stringify(frontValue(value, entry.style)) : FRONT_STYLES[entry.style](value)}`]
 }
 
@@ -459,19 +511,24 @@ const normalizeLabel = (label: string): string => label.toLowerCase()
 // 定義の行。同じラベルは最初の定義が効く。
 const definitionsOf = (blocks: ReadonlyArray<Block>): ReadonlyMap<string, string> => {
   const definitions = new Map<string, string>()
+
   for (const block of blocks) {
     const label = block.kind === "definition" ? normalizeLabel(at(REF_LABELS, block.label)) : undefined
+
     if (block.kind === "definition" && label !== undefined && !definitions.has(label)) {
       definitions.set(label, at(LINK_TARGETS, block.target).url)
     }
   }
+
   return definitions
 }
 
 const lineSkeleton = (line: Line, counting: Counting): void => {
   const { links, images, definitions } = counting
+
   for (const inline of pieces(line)) {
     const resolved = inline.kind === "ref" ? definitions.get(normalizeLabel(at(REF_LABELS, inline.label))) : undefined
+
     if (inline.kind === "ref" && resolved !== undefined) {
       const list = inline.image ? images : links
       list.push(resolved)
@@ -490,6 +547,7 @@ const lineSkeleton = (line: Line, counting: Counting): void => {
 const codeBlock = (code: Code): CodeBlock => {
   const info = code.fence === "indent" ? "" : at(INFOS, code.info)
   const [lang = "", ...meta] = info.split(" ")
+
   return { lang: lang === "" ? null : lang, meta: meta.length === 0 ? null : meta.join(" "), value: codeLines(code).join("\n") }
 }
 
@@ -498,15 +556,19 @@ const blockLines = (block: Block): ReadonlyArray<Line> => {
   if (block.kind === "heading") {
     return [block.line]
   }
+
   if (block.kind === "paragraph" || block.kind === "quote") {
     return block.lines
   }
+
   if (block.kind === "list") {
     return block.items.map((item) => item.line)
   }
+
   if (block.kind === "table") {
     return [...block.header, ...tableRows(block).flat()].filter((cell) => cell !== undefined)
   }
+
   return block.kind === "details" ? [block.body] : []
 }
 
@@ -515,18 +577,27 @@ const blockCode = (block: Block, previous: Block | undefined): ReadonlyArray<Cod
   if (block.kind === "code") {
     return [codeBlock(placed(block.code, previous))]
   }
+
   if (block.kind === "pre") {
     return [{ lang: PRE, meta: null, value: preLines(block.lines) }]
   }
-  const inner = block.kind === "list" ? block.items.map((item) => item.code) : block.kind === "quote" ? [block.code] : []
-  return inner.filter((code) => code !== undefined).map((code) => codeBlock(fencedOnly(code)))
+
+  const inner: ReadonlyArray<Code | undefined> = Match.value(block).pipe(
+    Match.when({ kind: "list" }, (list) => list.items.map((item) => item.code)),
+    Match.when({ kind: "quote" }, (quote) => [quote.code]),
+    Match.orElse(() => [])
+  )
+
+  return inner.flatMap((code) => (code === undefined ? [] : [codeBlock(fencedOnly(code))]))
 }
 
 const blockSkeleton = (block: Block, previous: Block | undefined, counting: Counting): void => {
   for (const line of blockLines(block)) {
     lineSkeleton(line, counting)
   }
+
   counting.code.push(...blockCode(block, previous))
+
   if (block.kind === "figure") {
     counting.images.push(at(IMAGE_TARGETS, block.target).url)
   }
@@ -537,17 +608,22 @@ const LINKED_VALUE = 7
 
 const modelSkeleton = (source: Source): Skeleton => {
   const skeleton: Counting = { code: [], links: [], images: [], definitions: definitionsOf(source.blocks) }
+
   for (const [index, block] of source.blocks.entries()) {
     blockSkeleton(block, source.blocks[index - 1], skeleton)
   }
+
   for (const entry of frontEntries(source.front ?? [])) {
     const linked = entry.kind === "scalar" && at(FRONT_VALUES, entry.value) === FRONT_VALUES[LINKED_VALUE]
+
     if (linked && entry.style !== "block" && MARKDOWN_KEYS.has(frontKey(entry))) {
       skeleton.links.push(FRONT_LINK)
       skeleton.images.push(FRONT_IMAGE)
     }
   }
+
   const { code, links, images } = skeleton
+
   return { code, links, images, headings: source.blocks.filter((block) => block.kind === "heading").length }
 }
 
@@ -559,10 +635,13 @@ const frontKinds = (source: Source): ReadonlyMap<string, SegmentKind> =>
       if (entry.kind === "nested" || entry.style === "block") {
         return []
       }
+
       const [key, text] = frontLine(entry, false)
+
       if (!MARKDOWN_KEYS.has(key)) {
         return TRANSLATED_KEYS.has(key) ? [[text, "front"]] : []
       }
+
       return entry.style === "double" && at(FRONT_VALUES, entry.value) === FRONT_VALUES[TABLE_VALUE] ? [[text, "cell"]] : []
     })
   )
@@ -586,18 +665,23 @@ const KEPT = /⟦[^⟧]*⟧|<[^>]*>|[[\]()!\\`*_~|<>"]/g
 const rewriteText = (text: string, rewrite: ReadonlyArray<string | null>, counter: { next: number }): string => {
   let out = ""
   let position = 0
+
   const replace = (prose: string): string => {
     const replacement = rewrite[counter.next % rewrite.length] ?? null
     counter.next += 1
+
     return replacement ?? prose
   }
+
   for (const match of text.matchAll(KEPT)) {
     if (match.index > position) {
       out += replace(text.slice(position, match.index))
     }
+
     out += match[0]
     position = match.index + match[0].length
   }
+
   return out + (position < text.length ? replace(text.slice(position)) : "")
 }
 
@@ -610,6 +694,7 @@ const PRE_BLOCK = /^<pre>\n([\s\S]*)\n<\/pre>$/
 
 const splitPage = (page: string): { readonly front: string | undefined; readonly body: string } => {
   const match = FRONT.exec(page)
+
   return match === null ? { front: undefined, body: page } : { front: match[1], body: page.slice(match[0].length) }
 }
 
@@ -618,12 +703,14 @@ const frontMarkdown = (front: string | undefined): ReadonlyArray<string> =>
   (front ?? "").split("\n").flatMap((line) => {
     try {
       const value: unknown = parseYaml(line)
+
       return typeof value === "object" && value !== null
         ? Object.entries(value).flatMap(([key, text]) => (MARKDOWN_KEYS.has(key) && typeof text === "string" ? [text] : []))
         : []
     } catch {
       // Liquidや:を含み、YAMLとして読めない行。本番と同じく、キーの後ろをそのまま値とする。
       const match = /^(\w+):[ \t]+(.+)$/.exec(line)
+
       return match !== null && MARKDOWN_KEYS.has(match[1] ?? "") ? [match[2] ?? ""] : []
     }
   })
@@ -638,6 +725,7 @@ const destination = (node: Nodes, definitions: ReadonlyMap<string, string>): str
   if (node.type === "link" || node.type === "image") {
     return node.url
   }
+
   return node.type === "linkReference" || node.type === "imageReference"
     ? (definitions.get(node.identifier) ?? `undefined ${node.identifier}`)
     : undefined
@@ -646,6 +734,7 @@ const destination = (node: Nodes, definitions: ReadonlyMap<string, string>): str
 const countNode = (node: Nodes, counting: Counting): void => {
   const { code, links, images } = counting
   const target = destination(node, counting.definitions)
+
   if (target !== undefined) {
     const list = node.type === "link" || node.type === "linkReference" ? links : images
     list.push(target)
@@ -660,21 +749,26 @@ const countNode = (node: Nodes, counting: Counting): void => {
 
 const pageSkeleton = (page: string): Skeleton => {
   const { front, body } = splitPage(page)
-  const counting = { code: [] as CodeBlock[], links: [] as string[], images: [] as string[] }
+  const counting: Omit<Counting, "definitions"> = { code: [], links: [], images: [] }
   let headings = 0
+
   for (const markdown of [body, ...frontMarkdown(front)]) {
     const nodes = nodesOf(parser.parse(markdown))
     const definitions = new Map<string, string>()
+
     for (const node of nodes) {
       if (node.type === "definition" && !definitions.has(node.identifier)) {
         definitions.set(node.identifier, node.url)
       }
     }
+
     for (const node of nodes) {
       countNode(node, { ...counting, definitions })
     }
+
     headings += nodes.filter((node) => node.type === "heading").length
   }
+
   return { ...counting, headings }
 }
 
@@ -692,15 +786,19 @@ const containerMark = (node: Nodes): string | undefined => {
   if (node.type === "list") {
     return `list ${JSON.stringify([node.ordered, node.start, node.children.length])}`
   }
+
   if (node.type === "listItem") {
     return `item ${String(node.checked)}`
   }
+
   if (node.type === "table") {
     return `table ${JSON.stringify(node.align)}`
   }
+
   if (node.type === "tableRow") {
     return `row ${node.children.length}`
   }
+
   return PLAIN_MARKS.has(node.type) ? node.type : undefined
 }
 
@@ -708,18 +806,23 @@ const structureMark = (node: Nodes): string | undefined => {
   if (node.type === "heading") {
     return `heading ${node.depth}`
   }
+
   if (node.type === "code") {
     return `code ${JSON.stringify([node.lang, node.meta, node.value])}`
   }
+
   if (node.type === "link" || node.type === "image") {
     return `${node.type} ${JSON.stringify([node.url, node.title])}`
   }
+
   if (node.type === "definition") {
     return `definition ${JSON.stringify([node.identifier, node.url, node.title])}`
   }
+
   if (node.type === "html") {
     return `html ${(node.value.match(/<[^>]*>/g) ?? []).join("")}`
   }
+
   return referenceMark(node) ?? containerMark(node)
 }
 
@@ -729,6 +832,7 @@ const sameStructure = (left: ReadonlyArray<string>, right: ReadonlyArray<string>
 const marksOf = (nodes: ReadonlyArray<Nodes>): ReadonlyArray<string> =>
   nodes.flatMap((node) => {
     const mark = structureMark(node)
+
     return mark === undefined ? [] : [mark]
   })
 
@@ -737,7 +841,9 @@ const markdownStructure = (node: Nodes): ReadonlyArray<string> => {
   if (node.type !== "paragraph") {
     return [...marksOf([node]), ...childrenOf(node).flatMap((child) => markdownStructure(child))]
   }
+
   const inside = childrenOf(node).flatMap((child) => nodesOf(child))
+
   return [
     ...marksOf([node]),
     ...marksOf(inside.filter((child) => child.type !== "link")),
@@ -748,6 +854,7 @@ const markdownStructure = (node: Nodes): ReadonlyArray<string> => {
 /** ページの文書構造。本文と、フロントマターのMarkdownの値を、文書ごとに並べる。 */
 const structureOf = (page: string): ReadonlyArray<string> => {
   const { front, body } = splitPage(page)
+
   return [body, ...frontMarkdown(front)].flatMap((markdown, document) =>
     [`document ${document}`].concat(markdownStructure(parser.parse(markdown)))
   )
@@ -767,13 +874,18 @@ const spaceBareUrl = (text: string, id: string): string =>
     .replaceAll(new RegExp(`⟦${id}⟧(?=[^\\s)\\]>.,;:!?])`, "g"), `⟦${id}⟧ `)
 
 const normalized = (plan: PagePlan, source: string, translation: string): string => {
-  const bare = [...source.matchAll(/⟦([^⟧]*)⟧/g)].map((match) => match[1] ?? "").filter((id) => plan.masker.get(id)?.kind === "bareurl")
+  const bare = [...source.matchAll(/⟦([^⟧]*)⟧/g)].flatMap((match) =>
+    plan.masker.get(match[1] ?? "")?.kind === "bareurl" ? [match[1] ?? ""] : []
+  )
+
   const tidied = bare.reduce(
     (text, id) => spaceBareUrl(text, id),
     AROUND_CJK.reduce((text, pattern) => text.replaceAll(pattern, ""), translation)
   )
+
   const marker = LEADING_MARKER.exec(source)?.[0]
   const sign = marker?.trimEnd() ?? ""
+
   return marker === undefined || tidied.startsWith(marker) || !tidied.startsWith(sign)
     ? tidied
     : marker + tidied.slice(sign.length).trimStart()
@@ -784,17 +896,21 @@ const normalized = (plan: PagePlan, source: string, translation: string): string
 // 断片の検査にかける種類。フロントマターの断片は、原文を書いた側が知っている行の種類から決める。本文の断片はplanPageの種類を使う。
 const segmentKinds = (plan: PagePlan, kinds: ReadonlyMap<string, SegmentKind>): ReadonlyMap<number, SegmentKind | undefined> => {
   const lineOf = new Map<number, string>()
+
   for (const [index, segment] of plan.frontSegments) {
     lineOf.set(segment.id, plan.frontLines?.[index] ?? "")
   }
+
   for (const [index, prepared] of plan.frontMarkdown) {
     for (const segment of prepared.segments) {
       lineOf.set(segment.id, plan.frontLines?.[index] ?? "")
     }
   }
+
   return new Map(
     plan.segments.map((segment) => {
       const line = lineOf.get(segment.id)
+
       return [segment.id, line === undefined ? plan.kinds.get(segment.id) : (kinds.get(line) ?? "paragraph")]
     })
   )
@@ -806,10 +922,12 @@ const expectedFailures = (
   accepted: ReadonlyArray<readonly [number, string]>
 ): ReadonlyArray<readonly [number, ReadonlyArray<string>]> => {
   const taken = new Set(accepted.map(([id]) => id))
+
   return errors.flatMap(([id, found]): ReadonlyArray<readonly [number, ReadonlyArray<string>]> => {
     if (found.length > 0) {
       return [[id, found]]
     }
+
     return taken.has(id) ? [] : [[id, ["page structure"]]]
   })
 }
@@ -910,6 +1028,7 @@ const frontEntry: fc.Arbitrary<FrontEntry> = fc.oneof(
 // 訳の文字。日本語、英数字、空白、句読点と、Markdownの記号。
 const TRANSLATION_CHARS = ["訳", "文", "の", "日本語", "。", "、", "a", "Z", "7", " ", ".", ",", ":", "1", "&", "!", "?", ";"] as const
 const MARKUP_CHARS = ["[", "]", "(", ")", "\\", "`", "*", "_", "~", "|", " | ", "<", ">", '"', "-", "#", "+", "=", "1."] as const
+
 const translationUnit = fc.oneof(
   { weight: 3, arbitrary: fc.constantFrom(...TRANSLATION_CHARS) },
   { weight: 1, arbitrary: fc.constantFrom(...MARKUP_CHARS) }
@@ -1314,50 +1433,67 @@ oracleProperty({
         verdict.failed.map((failure) => [failure.id, [...failure.errors]]).toSorted(([left], [right]) => Number(left) - Number(right))
       )
       observe("translated", renderPage(plan, verdict.accepted, options))
-      const shaped = new Map(plan.segments.map((segment) => [segment.id, normalized(plan, segment.text, output.get(segment.id) ?? "")]))
-      observe("shaped", [...shaped])
+
+      const normalizedById = new Map(
+        plan.segments.map((segment) => [segment.id, normalized(plan, segment.text, output.get(segment.id) ?? "")])
+      )
+
+      observe("shaped", [...normalizedById])
       // 整形した訳を、断片の種類ごとの検査にかけた結果。
       const kinds = segmentKinds(plan, frontKinds(chosen.source))
+
       const errors = plan.segments.map(
-        (segment) => [segment.id, segmentErrors(segment.text, shaped.get(segment.id), kinds.get(segment.id))] as const
+        (segment) => [segment.id, segmentErrors(segment.text, normalizedById.get(segment.id), kinds.get(segment.id))] as const
       )
+
       observe("errors", errors)
       // 整形した訳が断片の検査を通るのに採られなかった断片ごとに、採った訳に足して組み立てたページ。
       observe(
         "trials",
         errors
           .filter(([id, found]) => found.length === 0 && !verdict.accepted.has(id))
-          .map(([id]) => [id, renderPage(plan, new Map([...verdict.accepted, [id, shaped.get(id) ?? ""]]), options)])
+          .map(([id]) => [id, renderPage(plan, new Map([...verdict.accepted, [id, normalizedById.get(id) ?? ""]]), options)])
       )
     } catch (error) {
       observe("error", String(error))
     }
   },
   check: (_history, observations: ReadonlyArray<Observation>, expected) => {
-    const observed = (checkpoint: string): unknown => observations.find((observation) => observation.checkpoint === checkpoint)?.value
+    const observed = (checkpoint: string): Observation | undefined =>
+      observations.find((observation) => observation.checkpoint === checkpoint)
+
     const page = (checkpoint: string): string => {
-      const value = observed(checkpoint)
+      const value = observed(checkpoint)?.value
+
       return typeof value === "string" ? value : ""
     }
+
     const pairs = (checkpoint: string): ReadonlyArray<readonly [number, string]> => {
-      const value = observed(checkpoint)
+      const value = observed(checkpoint)?.value
+
       return Array.isArray(value) ? value.filter((pair): pair is [number, string] => Array.isArray(pair) && pair.length === 2) : []
     }
-    const shaped = new Map(pairs("shaped"))
+
+    const normalizedById = new Map(pairs("shaped"))
     const accepted = pairs("accepted")
+
     const failures = (checkpoint: string): ReadonlyArray<readonly [number, ReadonlyArray<string>]> => {
-      const value = observed(checkpoint)
+      const value = observed(checkpoint)?.value
+
       return Array.isArray(value)
         ? value.filter((pair): pair is [number, ReadonlyArray<string>] => Array.isArray(pair) && pair.length === 2)
         : []
     }
+
     // 文書構造を変えないのに採られなかった断片。
     const refused = pairs("trials")
       .filter(([, trial]) => sameStructure(structureOf(trial), expected.structure))
       .map(([id]) => id)
+
     const error = observations.find((observation) => observation.checkpoint === "error")?.value
     const echo = splitPage(page("echo"))
     const translated = pageSkeleton(page("translated"))
+
     return (
       differs("error", "production does not fail", error ?? null, null) ??
       differs("untranslated", "no translation gives back the source", page("untranslated"), expected.source) ??
@@ -1372,7 +1508,7 @@ oracleProperty({
         "accepted",
         "judge accepts a translation in the shape judge gives it",
         accepted,
-        accepted.map(([id]) => [id, shaped.get(id)])
+        accepted.map(([id]) => [id, normalizedById.get(id)])
       ) ??
       differs(
         "failed",

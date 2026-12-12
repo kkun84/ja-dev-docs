@@ -55,36 +55,43 @@ const finish = <E>(name: string, effect: Effect.Effect<Rendered, E, Layer.Succes
     Effect.mapError((cause) => new IslandRenderError({ island: name, cause }))
   )
 
-/** 本文の島を描画する。部品が島の場所に書いた値(props)をdecodeして使う。 */
-export const renderIsland = (name: string, props: unknown, key: string): Effect.Effect<Island, IslandRenderError> => {
+/** 本文の島を描画する。部品が島の場所にJSONで書いた値(props)をdecodeして使う。 */
+export const renderIsland = (name: string, props: string, key: string): Effect.Effect<Island, IslandRenderError> => {
   const options = { ...OPTIONS, key }
+
   switch (name) {
     case "picker":
       return finish(
         name,
-        Schema.decodeUnknownEffect(Picker.props)(props).pipe(Effect.flatMap((decoded) => HtmlServer.renderToHtml(Picker, decoded, options)))
+        Schema.decodeEffect(Schema.fromJsonString(Picker.props))(props).pipe(
+          Effect.flatMap((decoded) => HtmlServer.renderToHtml(Picker, decoded, options))
+        )
       )
     case "tabs":
       return finish(
         name,
-        Schema.decodeUnknownEffect(Tabs.props)(props).pipe(Effect.flatMap((decoded) => HtmlServer.renderToHtml(Tabs, decoded, options)))
+        Schema.decodeEffect(Schema.fromJsonString(Tabs.props))(props).pipe(
+          Effect.flatMap((decoded) => HtmlServer.renderToHtml(Tabs, decoded, options))
+        )
       )
     case "keybinding":
       return finish(
         name,
-        Schema.decodeUnknownEffect(Keybinding.props)(props).pipe(
+        Schema.decodeEffect(Schema.fromJsonString(Keybinding.props))(props).pipe(
           Effect.flatMap((decoded) => HtmlServer.renderToHtml(Keybinding, decoded, options))
         )
       )
     case "search":
       return finish(
         name,
-        Schema.decodeUnknownEffect(Search.props)(props).pipe(Effect.flatMap((decoded) => HtmlServer.renderToHtml(Search, decoded, options)))
+        Schema.decodeEffect(Schema.fromJsonString(Search.props))(props).pipe(
+          Effect.flatMap((decoded) => HtmlServer.renderToHtml(Search, decoded, options))
+        )
       )
     case "copy":
       return finish(
         name,
-        Schema.decodeUnknownEffect(CopyButton.props)(props).pipe(
+        Schema.decodeEffect(Schema.fromJsonString(CopyButton.props))(props).pipe(
           Effect.flatMap((decoded) => HtmlServer.renderToHtml(CopyButton, decoded, options))
         )
       )

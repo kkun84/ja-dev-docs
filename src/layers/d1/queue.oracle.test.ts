@@ -14,10 +14,13 @@ import { requestQueueLayer } from "./queue.ts"
 
 const PAGES = ["a", "b", "c", "d"] as const
 const MODELS = ["x", "y"] as const
+
 // 1日に受け付ける新しいページの上限を超えるための、ほかのページ。
 const DAILY_NEW_PAGES = 200
 const OTHER_PAGES = Array.from({ length: DAILY_NEW_PAGES }, (_, index) => `p${index}`)
+
 type Page = string
+
 type Finish = "translated" | "requeue" | "failed"
 
 type Action =
@@ -31,6 +34,7 @@ type Action =
 type History = ReadonlyArray<Action>
 
 type State = "queued" | "translating" | "translated" | "done" | "failed"
+
 interface Row {
   readonly count: number
   // 最初にリクエストされた時刻と、最後に変わった時刻。STARTからの秒。
@@ -75,15 +79,19 @@ const queuedCount = (queue: ModelQueue): number => [...queue.rows.values()].filt
 
 const modelAdd = (queue: ModelQueue, page: Page, at: number): Reply => {
   const row = queue.rows.get(page)
+
   if (row === undefined) {
     const today = [...queue.rows.values()].filter((other) => utcDay(other.since) === utcDay(at)).length
+
     if (today >= DAILY_NEW_PAGES) {
       return false
     }
+
     queue.rows.set(page, { count: 1, since: at, updated: at, state: "queued" })
   } else {
     queue.rows.set(page, { ...row, count: row.count + 1, updated: at, state: row.state === "failed" ? "queued" : row.state })
   }
+
   return true
 }
 
@@ -93,17 +101,21 @@ const modelTake = (queue: ModelQueue, limit: number, at: number): Reply => {
     .filter(([, row]) => row.state === "queued" || (row.state === "translating" && row.updated < at - STALE_SECONDS))
     .toSorted(([, left], [, right]) => (ahead(left, right) ? -1 : 1))
     .slice(0, limit)
+
   for (const [page, row] of next) {
     queue.rows.set(page, { ...row, updated: at, state: "translating" })
   }
+
   return next.map(([page]) => page)
 }
 
 const modelFinish = (queue: ModelQueue, page: Page, outcome: Finish, at: number): Reply => {
   const row = queue.rows.get(page)
+
   if (row !== undefined) {
     queue.rows.set(page, { ...row, updated: at, state: OUTCOME_STATE[outcome] })
   }
+
   return null
 }
 
@@ -113,6 +125,7 @@ const modelPublish = (queue: ModelQueue, at: number): Reply => {
       queue.rows.set(page, { ...row, updated: at, state: "done" })
     }
   }
+
   return null
 }
 
@@ -120,6 +133,7 @@ const modelReserve = (queue: ModelQueue, name: string, limit: number, at: number
   const key = `${pacificDay(at)}:${name}`
   const used = (queue.usage.get(key) ?? 0) + 1
   queue.usage.set(key, used)
+
   return used <= limit
 }
 
@@ -128,27 +142,35 @@ const modelStep = (queue: ModelQueue, action: Action, at: number): Reply => {
   if (action.kind === "add") {
     return modelAdd(queue, action.page, at)
   }
+
   if (action.kind === "take") {
     return modelTake(queue, action.limit, at)
   }
+
   if (action.kind === "finish") {
     return modelFinish(queue, action.page, action.outcome, at)
   }
+
   if (action.kind === "publish") {
     return modelPublish(queue, at)
   }
+
   return action.kind === "reserve" ? modelReserve(queue, action.model, action.limit, at) : null
 }
 
 const modelStatus = (queue: ModelQueue): Expected["status"] => {
   const queued = [...queue.rows.values()].filter((row) => row.state === "queued")
+
   return Object.fromEntries(
     PAGES.map((page) => {
       const row = queue.rows.get(page)
+
       if (row === undefined) {
         return [page, null]
       }
+
       const position = row.state === "queued" ? queued.filter((other) => ahead(other, row)).length + 1 : 0
+
       return [page, { state: row.state, position }]
     })
   )
@@ -158,13 +180,16 @@ const model = (history: History): Expected => {
   const queue: ModelQueue = { rows: new Map(), usage: new Map() }
   const replies: Array<Reply> = []
   let now = 0
+
   for (const action of history) {
     now += action.kind === "wait" ? action.minutes * SECONDS_PER_MINUTE : STEP_SECONDS
     replies.push(modelStep(queue, action, now))
+
     if (action.kind === "take" || action.kind === "publish") {
       replies.push(queuedCount(queue))
     }
   }
+
   return { replies, status: modelStatus(queue) }
 }
 
@@ -176,8 +201,10 @@ const run = (history: History) =>
     yield* TestClock.setTime(START)
     const queue = yield* RequestQueue
     const replies: Array<Reply> = []
+
     for (const action of history) {
       yield* TestClock.adjust(action.kind === "wait" ? `${action.minutes} minutes` : `${STEP_SECONDS} second`)
+
       if (action.kind === "add") {
         replies.push(yield* queue.add(action.page))
       } else if (action.kind === "take") {
@@ -193,19 +220,24 @@ const run = (history: History) =>
       } else {
         replies.push(null)
       }
+
       if (action.kind === "take" || action.kind === "publish") {
         replies.push(yield* queue.countQueued)
       }
     }
+
     const status: Record<string, { readonly state: string; readonly position: number } | null> = {}
+
     for (const page of PAGES) {
       status[page] = Option.getOrNull(yield* queue.status(page))
     }
+
     return { replies, status }
   }).pipe(Effect.provide(Layer.mergeAll(requestQueueLayer(memoryD1Client()), TestClock.layer())))
 
 // 法則の多くは4つのページで足りる。ほかのページは、新しいページの上限のためにたまに混ぜる。
 const page = fc.oneof({ weight: 9, arbitrary: fc.constantFrom(...PAGES) }, { weight: 1, arbitrary: fc.constantFrom(...OTHER_PAGES) })
+
 const action: fc.Arbitrary<Action> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ kind: fc.constant("add" as const), page }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant("take" as const), limit: fc.integer({ min: 1, max: 3 }) }) },
@@ -330,6 +362,7 @@ oracleProperty({
   },
   check: (_history, observations: ReadonlyArray<Observation>, expected) => {
     const valueOf = (checkpoint: string) => observations.find((observation) => observation.checkpoint === checkpoint)?.value
+
     return (
       differs("error", "production does not fail", valueOf("error") ?? null, null) ??
       differs("replies", "replies of each step", valueOf("replies"), expected.replies) ??
@@ -364,8 +397,11 @@ oracleProperty({
 
 const FIELDS = ["n", "page", "count", "state"] as const
 const OPERATIONS = ["add", "status", "takeNext", "countQueued", "reserveCall"] as const
+
 type Field = (typeof FIELDS)[number]
+
 type Operation = (typeof OPERATIONS)[number]
+
 interface Broken {
   readonly field: Field
   readonly operation: Operation
@@ -405,17 +441,20 @@ const operate = (operation: Operation) =>
       countQueued: Effect.asVoid(queue.countQueued),
       reserveCall: Effect.asVoid(queue.reserveCall("x", 1))
     }
+
     return operations[operation]
   })
 
 const runBroken = ({ field, operation }: Broken) => {
   const broken = { active: false }
+
   return Effect.gen(function* () {
     yield* TestClock.setTime(START)
     const queue = yield* RequestQueue
     yield* queue.add("a")
     yield* queue.reserveCall("x", 1)
     broken.active = true
+
     // 失敗は、種類と、原因を調べられる説明が付いているかで記録する。
     return yield* operate(operation).pipe(
       Effect.match({

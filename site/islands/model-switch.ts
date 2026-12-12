@@ -27,6 +27,7 @@ class ShowModel extends Command.Service<ShowModel>()("site/ShowModel", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const preference = yield* ModelPreference
+
       return ({ model, remember }) => preference.show(model, remember).pipe(Effect.as(ModelSwitchMessage.ShowedModel()))
     })
   )

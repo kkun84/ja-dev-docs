@@ -25,12 +25,15 @@ const HEADINGS = "h1,h2,h3,h4,h5,h6"
 
 const showVariant = (model: string): void => {
   const blocks = [...document.querySelectorAll<HTMLElement>("[data-model]")]
+
   if (!blocks.some((block) => block.dataset["model"] === model)) {
     return
   }
+
   for (const block of blocks) {
     const visible = block.dataset["model"] === model
     block.hidden = !visible
+
     // 見えている訳だけが見出しのIDを持つ。
     for (const heading of block.querySelectorAll<HTMLElement>(HEADINGS)) {
       if (visible && heading.dataset["id"] !== undefined) {
@@ -49,6 +52,7 @@ const browserModelPreference = Layer.succeed(ModelPreference, {
   show: (model, remember) =>
     Effect.sync(() => {
       showVariant(model)
+
       if (remember) {
         try {
           storage()?.setItem(MODEL_KEY, model)
@@ -63,6 +67,7 @@ const browserModelPreference = Layer.succeed(ModelPreference, {
 const readCookie = (name: string): string | undefined => {
   for (const pair of document.cookie.split(";")) {
     const [key = "", ...rest] = pair.trim().split("=")
+
     if (key === name) {
       try {
         return decodeURIComponent(rest.join("="))
@@ -71,6 +76,7 @@ const readCookie = (name: string): string | undefined => {
       }
     }
   }
+
   return undefined
 }
 
@@ -98,6 +104,7 @@ const TOGGLED = ".ghd-tool, [class*='platform-'], [class*='tool-']"
 const showPicked = (scope: Scope, value: string): void => {
   for (const element of document.querySelectorAll<HTMLElement>(`main ${TOGGLED}`)) {
     const toggle = display.toggleOf([...element.classList])
+
     if (toggle?.scope === scope) {
       element.hidden = toggle.value !== value
     }
@@ -114,6 +121,7 @@ const browserPickerPreference = Layer.succeed(PickerPreference, {
   show: (scope, value, remember) =>
     Effect.sync(() => {
       showPicked(scope, value)
+
       if (remember) {
         writeCookie(PICKER_COOKIES[scope], value)
         writeQuery(scope, value)
@@ -123,8 +131,10 @@ const browserPickerPreference = Layer.succeed(PickerPreference, {
 
 // 本文のタブの組。VS Codeのタブは`switcher:ID`、GitHub Docsのコードのタブは`codetabs`。
 const SWITCHER = "switcher:"
+
 // GitHub Docsのコードのタブの言語を覚えるcookie。原文のサイトと同じ名前。
 const CODE_LANGUAGE_COOKIE = "code_sample_language_preferred"
+
 // VS Codeのタブを覚える保存領域の鍵の接頭辞。原文のサイトと同じ。
 const SWITCHER_STORAGE = "docs-switcher:"
 
@@ -141,9 +151,11 @@ const panelValue = (panel: HTMLElement): string | undefined => panel.dataset["ta
 // URLのハッシュが指す要素。
 const hashTarget = (): HTMLElement | undefined => {
   const id = globalThis.location.hash.slice(1)
+
   if (id === "") {
     return undefined
   }
+
   try {
     return document.querySelector<HTMLElement>(`#${CSS.escape(decodeURIComponent(id))}`) ?? undefined
   } catch {
@@ -157,14 +169,17 @@ const hashedTab = (): { readonly group: string; readonly value: string } | undef
   const switcher = panel?.parentElement
   const id = switcher?.dataset["switcherId"]
   const value = panel === null || panel === undefined ? undefined : panelValue(panel)
+
   return id === undefined || value === undefined ? undefined : { group: `${SWITCHER}${id}`, value }
 }
 
 const showTab = (group: string, value: string): void => {
   const panels = panelsOf(group)
+
   // その値の区画が無い組(コードのタブで言語が無いものなど)は、そのままにする。
   for (const container of new Set(panels.map((panel) => panel.parentElement))) {
     const own = panels.filter((panel) => panel.parentElement === container)
+
     if (own.some((panel) => panelValue(panel) === value)) {
       for (const panel of own) {
         panel.hidden = panelValue(panel) !== value
@@ -180,6 +195,7 @@ const rememberTab = (group: string, value: string): void => {
     } catch {
       // 覚えられなくても、切り替えは済んでいる。
     }
+
     writeQuery(group.slice(SWITCHER.length), value)
   } else {
     writeCookie(CODE_LANGUAGE_COOKIE, value)
@@ -192,35 +208,44 @@ const browserTabGroups = Layer.effect(
   Effect.gen(function* () {
     const selections = yield* PubSub.unbounded<{ readonly group: string; readonly value: string }>()
     const publish = (group: string, value: string) => PubSub.publish(selections, { group, value })
+
     // ハッシュが変わったら、そのタブを開き、指す要素まで動かす。
     const followHash = Effect.gen(function* () {
       const hashed = hashedTab()
+
       if (hashed !== undefined) {
         showTab(hashed.group, hashed.value)
         hashTarget()?.scrollIntoView()
         yield* publish(hashed.group, hashed.value)
       }
     })
+
     yield* Stream.fromEventListener(globalThis, "hashchange").pipe(
       Stream.runForEach(() => followHash),
       Effect.forkScoped
     )
+
     return {
       read: (group: string) =>
         Effect.sync(() => {
           const hashed = hashedTab()
+
           if (hashed?.group === group) {
             return { query: hashed.value, cookie: undefined }
           }
+
           if (group.startsWith(SWITCHER)) {
             const id = group.slice(SWITCHER.length)
+
             return { query: queryOf(id), cookie: storage()?.getItem(`${SWITCHER_STORAGE}${id}`) ?? undefined }
           }
+
           return { query: undefined, cookie: readCookie(CODE_LANGUAGE_COOKIE) }
         }),
       select: (group: string, value: string, remember: boolean) =>
         Effect.gen(function* () {
           showTab(group, value)
+
           if (remember) {
             rememberTab(group, value)
             yield* publish(group, value)
@@ -245,6 +270,7 @@ const browserReaderOs = Layer.succeed(ReaderOs, {
 const browserCodeClipboard = Layer.succeed(CodeClipboard, {
   copy: (block) => {
     const code = document.querySelector(`pre[data-code-block="${CSS.escape(block)}"]`)?.textContent ?? ""
+
     return Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(code.replace(/\n$/, ""))).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false)
@@ -257,29 +283,34 @@ const PAGEFIND = "/pagefind/pagefind.js"
 const pagefindUrl = (): string => new URL(PAGEFIND, globalThis.location.origin).href
 const MAX_HITS = 8
 
-interface Pagefind {
-  readonly search: (query: string) => Promise<unknown>
-}
-const isPagefind = (value: unknown): value is Pagefind =>
-  typeof value === "object" && value !== null && "search" in value && typeof value.search === "function"
-
-interface PagefindResult {
-  readonly data: () => Promise<unknown>
-}
-const isResult = (value: unknown): value is PagefindResult =>
-  typeof value === "object" && value !== null && "data" in value && typeof value.data === "function"
-
 const PagefindResults = Schema.Struct({ results: Schema.Array(Schema.Unknown) })
+
 const PagefindData = Schema.Struct({
   url: Schema.String,
   excerpt: Schema.String,
   meta: Schema.Struct({ title: Schema.optional(Schema.String) })
 })
 
+// Pagefindの関数が返すと書かれている形。読み込んだJSが本当にそう返すかは、decodeで確かめる。
+interface Pagefind {
+  readonly search: (query: string) => Promise<typeof PagefindResults.Encoded>
+}
+
+const isPagefind = (value: unknown): value is Pagefind =>
+  typeof value === "object" && value !== null && "search" in value && typeof value.search === "function"
+
+interface PagefindResult {
+  readonly data: () => Promise<typeof PagefindData.Encoded>
+}
+
+const isResult = (value: unknown): value is PagefindResult =>
+  typeof value === "object" && value !== null && "data" in value && typeof value.data === "function"
+
 const plainText = (html: string): string => new DOMParser().parseFromString(html, "text/html").body.textContent
 
-const failed = (error: unknown) => new SearchFailed({ detail: String(error) })
+const failed = (cause: unknown) => new SearchFailed({ detail: String(cause) })
 
+// SAFETY: 読み込んだモジュールの形は、すぐ後のisPagefindで確かめる
 const loadPagefind = Effect.tryPromise({ try: () => import(pagefindUrl()) as Promise<unknown>, catch: failed }).pipe(
   Effect.filterOrFail(isPagefind, () => failed("pagefind is not loaded")),
   Effect.cached
@@ -289,15 +320,17 @@ const browserSiteIndex = Layer.effect(
   SiteIndex,
   Effect.gen(function* () {
     const pagefind = yield* loadPagefind
+
     return {
       search: (query: string) =>
         Effect.gen(function* () {
           const module = yield* pagefind
           const found = yield* Effect.tryPromise({ try: () => module.search(query), catch: failed })
-          const { results } = yield* Schema.decodeUnknownEffect(PagefindResults)(found).pipe(Effect.mapError(failed))
+          const { results } = yield* Schema.decodeEffect(PagefindResults)(found).pipe(Effect.mapError(failed))
+
           return yield* Effect.forEach(results.filter((result) => isResult(result)).slice(0, MAX_HITS), (result) =>
             Effect.tryPromise({ try: () => result.data(), catch: failed }).pipe(
-              Effect.flatMap((data) => Schema.decodeUnknownEffect(PagefindData)(data).pipe(Effect.mapError(failed))),
+              Effect.flatMap((data) => Schema.decodeEffect(PagefindData)(data).pipe(Effect.mapError(failed))),
               Effect.map((data): SearchHit => ({ url: data.url, title: data.meta.title ?? data.url, excerpt: plainText(data.excerpt) }))
             )
           )
@@ -316,6 +349,7 @@ const browserPageOpener = Layer.succeed(PageOpener, {
 const requestIsland = (slot: HTMLElement) => {
   const page = slot.dataset["page"]
   const siteKey = slot.dataset["siteKey"]
+
   return page === undefined || siteKey === undefined
     ? Layer.empty
     : BrowserHost.mount(RequestPanel, { page, siteKey }, slot).pipe(Layer.provide(Layer.mergeAll(browserRequestApi, browserTurnstile)))
@@ -334,12 +368,14 @@ const RenderState = Schema.StructWithRest(
 const stateOf = (slot: HTMLElement) => {
   const script = slot.nextElementSibling
   const text = script instanceof HTMLScriptElement && script.dataset["islandState"] !== undefined ? script.text : "{}"
+
   return Schema.decodeEffect(Schema.fromJsonString(RenderState))(text)
 }
 
 const hydrateIsland = (slot: HTMLElement) =>
   Effect.gen(function* () {
     const state = yield* stateOf(slot)
+
     switch (slot.dataset["island"] ?? "") {
       case "model-switch":
         return HtmlHydrate.hydrate(ModelSwitch, HtmlHydrate.decodeProps(ModelSwitch, state), slot, state).pipe(
@@ -374,24 +410,30 @@ const main = Effect.forEach([...document.querySelectorAll<HTMLElement>("[data-is
 // 入力欄への近道。`/`か、CtrlかCommandと`K`で、検索の窓を開く。窓の無い画面(トップ)では、本文の入力欄へ移る。
 // 帯の探すボタンも、トップでは同じく本文の入力欄へ移る。
 const SEARCH_POPOVER = "search"
+
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
 
 /** 検索の入力欄を出す。出せたかを返す。 */
 const openSearch = (): boolean => {
   const popover = document.querySelector<HTMLElement>(`#${SEARCH_POPOVER}`)
+
   if (popover !== null) {
     popover.showPopover()
+
     return true
   }
+
   const input = document.querySelector<HTMLInputElement>(".lookup input")
   input?.focus()
+
   return input !== null
 }
 
 document.addEventListener("keydown", (event) => {
   const combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k"
   const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing(event.target)
+
   if ((combo || slash) && openSearch()) {
     event.preventDefault()
   }
@@ -409,4 +451,5 @@ document.querySelector<HTMLAnchorElement>("a.source")?.addEventListener("click",
 })
 
 startPreferences()
+
 Effect.runFork(main)

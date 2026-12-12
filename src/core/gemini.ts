@@ -58,6 +58,7 @@ interface GeminiRequest {
 export const geminiRequest = (spec: string, segments: ReadonlyArray<Segment>, legend: Readonly<Record<string, string>>): GeminiRequest => {
   const { model, level } = parseSpec(spec)
   const input = Object.keys(legend).length === 0 ? { segments } : { placeholders: legend, segments }
+
   return {
     url: `${ENDPOINT}/${model}:generateContent`,
     body: JSON.stringify({
@@ -113,15 +114,19 @@ const decodeTranslation = Schema.decodeUnknownOption(Translation)
  */
 export const parseGeminiResponse = (body: string): ModelOutput => {
   const candidate = Option.getOrUndefined(decodeResponse(body))?.candidates?.[0]
+
   // 推論の過程(thought)は訳ではないので除く。
   const text = (candidate?.content?.parts ?? [])
     .filter((part) => part.thought !== true)
     .map((part) => part.text ?? "")
     .join("")
+
   const items = Option.getOrUndefined(decodeTranslations(text))?.translations ?? []
+
   const translations = new Map(
     items.flatMap((item) => Option.toArray(decodeTranslation(item))).map(({ id, text: translated }) => [id, translated])
   )
+
   return { translations, finishReason: candidate?.finishReason }
 }
 
@@ -142,9 +147,12 @@ export const classifyGeminiFailure = (status: number, body: string): GeminiFailu
   if (status === TOO_MANY_REQUESTS && /PerDay/i.test(body)) {
     return { kind: "quota" }
   }
+
   if (!RETRYABLE_STATUS.has(status)) {
     return { kind: "fatal" }
   }
+
   const delay = /"retryDelay":\s*"(\d+)s"/.exec(body)?.[1]
+
   return { kind: "retry", delaySeconds: delay === undefined ? undefined : Number(delay) }
 }

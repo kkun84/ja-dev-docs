@@ -14,8 +14,10 @@ export const countedCallBudgetLayer: Layer.Layer<CallBudget, never, RequestQueue
   Effect.gen(function* () {
     const queue = yield* RequestQueue
     const unavailable = yield* Ref.make(false)
+
     const giveUp = (error: QueueUnavailable) =>
       Effect.logWarning(`usage counter unavailable: ${error.detail}`).pipe(Effect.andThen(Ref.set(unavailable, true)), Effect.as(true))
+
     return {
       reserve: (model) =>
         Ref.get(unavailable).pipe(

@@ -21,6 +21,8 @@
         pkgs.git
         # Gitのフック。設定はhk.pklにある。
         pkgs.hk
+        # tearのモデルテスト(pnpm test:tear)は、テストをBunで動かす。
+        pkgs.bun
         pkgs.shellcheck
         pkgs.actionlint
       ];

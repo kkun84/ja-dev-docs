@@ -34,9 +34,11 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
     Effect.gen(function* () {
       const url = `https://${SAMPLE_PATHS[flavor].slice(1, -1)}`
       const origin = parsePageUrl(url)
+
       if (origin === undefined) {
         return yield* Effect.die(new Error(`見本の場所を読めません: ${url}`))
       }
+
       const render = (text: string | undefined) =>
         text === undefined
           ? undefined
@@ -45,13 +47,17 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
               originalHeadings: [],
               translated: new Set()
             })
+
       const childPages = options.children === undefined ? undefined : childPagesMarkdown(options.children)
+
       const [rendered, lead, permissions, product, children] = yield* Effect.promise(() =>
         Promise.all([render(markdown), render(options.lead), render(options.permissions), render(options.product), render(childPages)])
       )
+
       if (rendered === undefined) {
         return yield* Effect.die(new Error("見本の本文を描画できません"))
       }
+
       const article: Article = {
         id: SAMPLE_PATHS[flavor].slice(1, -1),
         flavor,
@@ -75,7 +81,9 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
           }
         ]
       }
+
       const page = yield* HtmlServer.renderToHtml(articlePage(article), {}, { static: true })
+
       return yield* documentOf(page, new Map(), flavor === "vscode" ? [CODICONS] : [], flavor === "mermaid" ? [DIAGRAMS] : [])
     })
   )

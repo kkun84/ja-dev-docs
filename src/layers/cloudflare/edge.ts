@@ -12,6 +12,7 @@ export const publishedPagesLayer = (assets: AssetsBinding, origin: string): Laye
     has: (page) =>
       Effect.tryPromise(async () => {
         const response = await assets.fetch(new URL(`/${page}/`, origin).toString())
+
         return response.ok
       }).pipe(Effect.orElseSucceed(() => false))
   })
@@ -24,6 +25,7 @@ export const rateLimiterLayer = (limiter?: RateLimitBinding): Layer.Layer<RateLi
         ? Effect.succeed(true)
         : Effect.tryPromise(async () => {
             const { success } = await limiter.limit({ key })
+
             return success
           }).pipe(Effect.orElseSucceed(() => true))
   })

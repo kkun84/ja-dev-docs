@@ -7,12 +7,15 @@ import { SourceRepository } from "./ports.ts"
 /** 候補のファイルを順に読み、最初に見つかったものを返す。 */
 export const readFirst = Effect.fn("readFirst")(function* (repo: string, revision: string, files: ReadonlyArray<string>) {
   const repository = yield* SourceRepository
+
   for (const file of files) {
     const text = yield* repository.read(repo, revision, file)
+
     if (Option.isSome(text)) {
       return Option.some({ file, text: text.value })
     }
   }
+
   return Option.none<{ readonly file: string; readonly text: string }>()
 })
 

@@ -8,6 +8,7 @@ import { Option, Schema } from "effect"
 import { escapeForMarkdownHtml } from "./text.ts"
 
 const State = Schema.Literals(["experimental", "preview", "deprecated", "pending-deprecation"])
+
 type State = typeof State.Type
 
 const Registry = Schema.fromJsonString(
@@ -23,6 +24,7 @@ const Registry = Schema.fromJsonString(
     )
   })
 )
+
 const decodeRegistry = Schema.decodeUnknownOption(Registry)
 
 /** 1つの機能の状態。 */
@@ -43,8 +45,10 @@ export const featureFile = "build/feature-lifecycle.json"
 export const featureTable = (json: string | undefined): ((id: string) => FeatureStatus | undefined) => {
   const registry = json === undefined ? Option.none() : decodeRegistry(json)
   const features = new Map(Object.entries(Option.match(registry, { onNone: () => ({}), onSome: (value) => value.features })))
+
   return (id) => {
     const feature = features.get(id)
+
     return feature === undefined ? undefined : { state: feature.state, label: feature.label, message: feature.message, date: feature.date }
   }
 }
@@ -60,12 +64,15 @@ const description = (status: FeatureStatus): string => {
   if (status.state === "preview") {
     return `${status.label}はプレビュー版です。一般提供の前に変わることがあります。`
   }
+
   if (status.state === "experimental") {
     return `${status.label}は試験的な機能です。変わったり、削除されたりすることがあります。`
   }
+
   if (status.message !== undefined) {
     return status.message
   }
+
   return status.state === "deprecated"
     ? `${status.label}は非推奨です。`
     : `${status.label}は${status.date === undefined ? "今後" : `${status.date}に`}非推奨になる予定です。`

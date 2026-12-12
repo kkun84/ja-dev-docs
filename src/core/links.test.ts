@@ -4,9 +4,11 @@ import { parsePageUrl } from "./source.ts"
 
 const at = (url: string, file: string): LinkOrigin => {
   const page = parsePageUrl(url)
+
   if (page === undefined) {
     throw new Error(`解釈できない原文のURL: ${url}`)
   }
+
   return { page, file }
 }
 
@@ -14,6 +16,7 @@ const vscode = at("https://code.visualstudio.com/docs/agents/overview", "docs/ag
 const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/v1_147.md")
 const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
 const mermaid = at("https://mermaid.js.org/syntax/flowchart.html", "docs/syntax/flowchart.md")
+
 const translated = new Set([
   "mermaid.js.org/syntax/gantt",
   "code.visualstudio.com/docs/agents/quickstart",

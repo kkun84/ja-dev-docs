@@ -45,10 +45,13 @@ export const fetchSource = Effect.fn("fetchSource")(function* (ref: PageRef) {
   const commit = yield* (yield* SourceRepository).latestCommit(source.repo, source.branch)
   const revision = Option.getOrElse(commit, () => source.branch)
   const found = yield* readFirst(source.repo, revision, source.candidates(ref.path))
+
   if (Option.isNone(found)) {
     return yield* new SourceNotFound({ page: pageId(source.host, ref.path) })
   }
+
   const fetched: FetchedSource = { ...found.value, commit: Option.getOrUndefined(commit), revision }
+
   return fetched
 })
 
@@ -63,17 +66,22 @@ const fetchDataNeeds = Effect.fn("fetchDataNeeds")(function* (source: Source, re
   const features = new Map(data.features)
   const reusables = new Map(data.reusables)
   const files = new Map(data.files)
+
   for (const name of needs.features) {
     features.set(name, featureEnabled(yield* read(`data/features/${name}.yml`)))
   }
+
   for (const path of needs.reusables) {
     reusables.set(path, yield* read(`data/reusables/${path}.md`))
   }
+
   for (const path of needs.files) {
     files.set(path, parseDataFile(yield* read(`data/${path}.yml`)))
   }
+
   const apiVersions = needs.apiVersions ? restApiVersions(yield* read(REST_CONFIG)) : data.apiVersions
   const next: LiquidData = { ...data, features, reusables, files, apiVersions }
+
   return next
 })
 
@@ -87,11 +95,14 @@ const readLinked = (source: Source, revision: string, path: string) => readFirst
 const linkedTitle = Effect.fn("linkedTitle")(function* (source: Source, revision: string, href: string) {
   const path = githubContentPath(href)
   const page = yield* readLinked(source, revision, path)
+
   if (Option.isSome(page)) {
     return frontMatterTitle(page.value.text)
   }
+
   const moved = yield* (yield* SourceSite).redirect(`https://${source.host}/en/${path}`)
   const target = Option.isSome(moved) ? yield* readLinked(source, revision, githubContentPath(moved.value)) : Option.none()
+
   return Option.getOrUndefined(Option.flatMap(target, ({ text }) => Option.fromUndefinedOr(frontMatterTitle(text))))
 })
 
@@ -110,9 +121,11 @@ interface ExpandedTexts {
 const expandAll = <R>(texts: ReadonlyArray<string>, fetchNeeds: Fetcher<R>): Effect.Effect<ExpandedTexts, SourceUnavailable, R> =>
   Effect.gen(function* () {
     let data = EMPTY_LIQUID_DATA
+
     for (let round = 0; ; round += 1) {
       const current = data
       const results = texts.map((text) => expandLiquid(text, current))
+
       const needs: LiquidNeeds = {
         features: new Set(results.flatMap((result) => [...result.needs.features])),
         reusables: new Set(results.flatMap((result) => [...result.needs.reusables])),
@@ -120,9 +133,11 @@ const expandAll = <R>(texts: ReadonlyArray<string>, fetchNeeds: Fetcher<R>): Eff
         files: new Set(results.flatMap((result) => [...result.needs.files])),
         apiVersions: results.some((result) => result.needs.apiVersions)
       }
+
       if (isSatisfied(needs) || round >= MAX_ROUNDS) {
         return { texts: results.map((result) => result.text), unresolved: [...new Set(results.flatMap((result) => result.unresolved))] }
       }
+
       data = yield* fetchNeeds(data, needs)
     }
   })
@@ -134,9 +149,11 @@ const githubFetcher =
     Effect.gen(function* () {
       const next = yield* fetchDataNeeds(source, revision, data, needs)
       const titles = new Map(data.titles)
+
       for (const path of needs.titles) {
         titles.set(path, yield* linkedTitle(source, revision, path))
       }
+
       return { ...next, titles }
     })
 
@@ -144,21 +161,25 @@ const githubFetcher =
 const childPages = Effect.fn("childPages")(function* (ref: PageRef, revision: string, children: ReadonlyArray<string>) {
   const repository = yield* SourceRepository
   const pages: ChildPage[] = []
+
   for (const child of children) {
     const href = childHref(ref.path, child)
     const found = yield* readLinked(ref.source, revision, githubContentPath(href))
     const front = Option.isSome(found) ? readFrontMatter(splitFrontMatter(found.value.text).front ?? "") : undefined
     const features = new Map<string, boolean>()
+
     for (const name of front === undefined ? [] : versionFeatures(front)) {
       features.set(
         name,
         featureEnabled(Option.getOrUndefined(yield* repository.read(ref.source.repo, revision, `data/features/${name}.yml`)))
       )
     }
+
     if (front?.title !== undefined && inFreeProTeam(front, (name) => features.get(name) === true)) {
       pages.push({ href, title: front.title, intro: front.intro })
     }
   }
+
   return pages
 })
 
@@ -180,20 +201,24 @@ export const expandGithubLiquid = Effect.fn("expandGithubLiquid")(function* (tex
   const parsed = front === undefined ? undefined : readFrontMatter(front)
   const fields = parsed === undefined ? new Map<string, string>() : new Map(liquidFields(parsed))
   const children = parsed?.children ?? []
+
   if (children.length > 0) {
     fields.set(CHILD_PAGES_KEY, childPagesMarkdown(yield* childPages(ref, revision, children)))
   }
+
   const keys = [...fields.keys()]
   const expanded = yield* expandAll([body, ...fields.values()], githubFetcher(ref.source, revision))
   const values = new Map(keys.map((key, index) => [key, (expanded.texts[index + 1] ?? "").trim()]))
   const prefix = front === undefined ? "" : `---\n${replaceFields(front, values)}\n---\n`
   const page: ExpandedPage = { text: prefix + (expanded.texts[0] ?? ""), unresolved: expanded.unresolved }
+
   return page
 })
 
 // 変数の値のLiquidを、読者の版(fpt)で展開する。展開できないタグが残れば`undefined`。
 const expandVariable = Effect.fn("expandVariable")(function* (value: string, source: Source, revision: string) {
   const result = yield* expandAll([value], (data, needs) => fetchDataNeeds(source, revision, data, needs))
+
   return result.unresolved.length === 0 ? result.texts[0] : undefined
 })
 
@@ -210,20 +235,24 @@ export const loadVariables = Effect.fn("loadVariables")(function* (text: string,
   const files = new Map<string, string | undefined>()
   const expanded = new Map<string, string | undefined>()
   let paths: string[] = [...variablePaths(text)]
+
   for (let round = 0; round < MAX_VARIABLE_ROUNDS && paths.length > 0; round += 1) {
     for (const file of new Set(paths.map((path) => variableFile(path)))) {
       if (!files.has(file)) {
         files.set(file, Option.getOrUndefined(yield* repository.read(source.repo, revision, variableFilePath(file))))
       }
     }
+
     const raw = rawVariables(files)
     const withLiquid = paths.filter((path) => !expanded.has(path) && hasLiquid(raw(path) ?? ""))
     paths = []
+
     for (const path of withLiquid) {
       const value = source.host === "docs.github.com" ? yield* expandVariable(raw(path) ?? "", source, revision) : undefined
       expanded.set(path, value)
       paths.push(...variablePaths(value ?? ""))
     }
   }
+
   return variableResolver(files, expanded)
 })

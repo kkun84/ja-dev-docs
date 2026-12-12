@@ -18,11 +18,13 @@ interface LoadedTranslation {
 /** 保存してある訳文をすべて読み、記録を確かめ、表示用に整える。記録が決まった形でなければ失敗する。 */
 export const loadTranslations = Effect.fn("loadTranslations")(function* () {
   const stored = yield* (yield* TranslationStore).list
+
   return yield* Effect.forEach(stored, ({ page, markdown, record: json }) =>
     decodeRecord(json).pipe(
       Effect.mapError((issue) => new StoreFailed({ path: page, detail: String(issue) })),
       Effect.flatMap((record) => {
         const origin = parsePageUrl(record.url)
+
         return origin === undefined
           ? Effect.fail(new StoreFailed({ path: page, detail: `原文のURLを解釈できない: ${record.url}` }))
           : Effect.succeed<LoadedTranslation>({ page, record, origin, display: displayPage(markdown, record.headings) })

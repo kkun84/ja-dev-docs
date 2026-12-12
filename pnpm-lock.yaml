@@ -212,6 +212,9 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
     devDependencies:
+      '@anomaly/tear':
+        specifier: 0.2.0
+        version: 0.2.0(effect@4.2.0)(typescript@7.0.2)(vitest@5.1.2)
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.65.2)
@@ -227,6 +230,9 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.2)
+      '@oxlint/plugins':
+        specifier: 1.96.0
+        version: 1.96.0
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -286,6 +292,66 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.3.7(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))
 
 packages:
+
+  '@anomaly/tear-cli-darwin-arm64@0.2.0':
+    resolution: {integrity: sha512-4Od79X+e9g9YzKVQ45vpOLnpuHKWW4hhxG08b1Nntad+6mUF67d68MGID7v8gGSRSgz2vqnlfWKK0NhBwZaJeg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@anomaly/tear-cli-darwin-x64@0.2.0':
+    resolution: {integrity: sha512-RPq+V4Dq9xEomCVVLVHe4dyQ5gYqQvVc3IPZPnIx1zp9WszsVcEvDuxI/gQ6ojkNLXfkQZvlJmArE6Ck79Xodw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@anomaly/tear-cli-linux-arm64@0.2.0':
+    resolution: {integrity: sha512-BB1GoFRqIFMurzIV4WUI6dD+CkgpWOh7DADL07ND6YhDRCe5T0R1wOlbCWlV2lDWhWI9vBFk2Nd7Tv7dB+65mA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@anomaly/tear-cli-linux-x64@0.2.0':
+    resolution: {integrity: sha512-1Bnd2cf0lTVZEJwbCUgK/Ia0jGw1BmEZ5PY85sa83dtPa2AMRldFvkka0cuL5b792QOWtxX2sqJrFqM9F0XKsg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@anomaly/tear-cli-win32-arm64@0.2.0':
+    resolution: {integrity: sha512-mtcoPQs/17YanH2yFBkIQ73+/CmhXm/2vy6DGdWX72h3uB+yQkuf4tQG8ToJduRczMBf8J3ZFlyUdS3mWk69hA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@anomaly/tear-cli-win32-x64@0.2.0':
+    resolution: {integrity: sha512-0zj6vt6O1pcjAKSUWP9h7/G3TM+AEFztB2I/WKPSQfnWvx6vVPqbMRHi1y/5CHVNOvDzFOXXUzZiUWvj5/0eeA==}
+    cpu: [x64]
+    os: [win32]
+
+  '@anomaly/tear@0.2.0':
+    resolution: {integrity: sha512-eg+J1V+kVtqdKFK6mLV8NMdjS6oh1bhHUzPtEzi97Xr2D5dEAf3zZlOtuWpDNeDlG2ovVBrout3nocCAlww5Kw==}
+    engines: {node: '>=18'}
+    hasBin: true
+    peerDependencies:
+      '@jest/globals': '>=29.0.0'
+      effect: ^4.0.0
+      jest: '>=29.0.0'
+      jest-environment-node: '>=29.0.0'
+      jest-runner: '>=29.0.0'
+      typescript: '>=5.0.0'
+      vitest: '>=5.0.0'
+    peerDependenciesMeta:
+      '@jest/globals':
+        optional: true
+      effect:
+        optional: true
+      jest:
+        optional: true
+      jest-environment-node:
+        optional: true
+      jest-runner:
+        optional: true
+      typescript:
+        optional: true
+      vitest:
+        optional: true
 
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
@@ -1174,6 +1240,10 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
+
+  '@oxlint/plugins@1.96.0':
+    resolution: {integrity: sha512-BeFxs0TMVwJgHRbGGRsnTqgCgs3nst0VcCirPJAlxxezvJekrL321ZIpyQ5TwP3QomZtYzeL494gys/kmeM1ZQ==}
+    engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@pagefind/darwin-arm64@1.6.0':
     resolution: {integrity: sha512-611gl64aqN12UcMyKPtZ8+vRWBKlJFSh2JgO8uScxa1Eyjo1dXz9r4wZuRno0yCUE/KN0FauEoKZ3KEwUYHCCg==}
@@ -2754,6 +2824,36 @@ packages:
 
 snapshots:
 
+  '@anomaly/tear-cli-darwin-arm64@0.2.0':
+    optional: true
+
+  '@anomaly/tear-cli-darwin-x64@0.2.0':
+    optional: true
+
+  '@anomaly/tear-cli-linux-arm64@0.2.0':
+    optional: true
+
+  '@anomaly/tear-cli-linux-x64@0.2.0':
+    optional: true
+
+  '@anomaly/tear-cli-win32-arm64@0.2.0':
+    optional: true
+
+  '@anomaly/tear-cli-win32-x64@0.2.0':
+    optional: true
+
+  '@anomaly/tear@0.2.0(effect@4.2.0)(typescript@7.0.2)(vitest@5.1.2)':
+    optionalDependencies:
+      '@anomaly/tear-cli-darwin-arm64': 0.2.0
+      '@anomaly/tear-cli-darwin-x64': 0.2.0
+      '@anomaly/tear-cli-linux-arm64': 0.2.0
+      '@anomaly/tear-cli-linux-x64': 0.2.0
+      '@anomaly/tear-cli-win32-arm64': 0.2.0
+      '@anomaly/tear-cli-win32-x64': 0.2.0
+      effect: 4.2.0
+      typescript: 7.0.2
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.3.7(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))
+
   '@antfu/install-pkg@2.1.0':
     dependencies:
       package-manager-detector: 1.10.0
@@ -3314,6 +3414,8 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.96.0':
     optional: true
+
+  '@oxlint/plugins@1.96.0': {}
 
   '@pagefind/darwin-arm64@1.6.0':
     optional: true

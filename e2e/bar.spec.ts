@@ -43,15 +43,18 @@ const barOf = (page: Page) =>
     const bar = document.querySelector("header.bar")
     const tools = ".bar-tools > button, .bar-tools > span > button"
     const selectors = { seal: ".brand .seal", tool: tools, plate: `.brand > *, .label, .bar-end > a, ${tools}` }
+
     const pieces = Object.entries(selectors).flatMap(([kind, selector]) =>
-      [...(bar?.querySelectorAll(selector) ?? [])]
-        .filter((element) => element.checkVisibility() && element.getBoundingClientRect().width > 1)
-        .map((element): Piece => {
-          const box = element.getBoundingClientRect()
-          const name = (element.getAttribute("aria-label") ?? element.textContent ?? "").replaceAll(/\s+/g, " ").trim()
-          return { kind, name, left: box.left, top: box.top, width: box.width, height: box.height }
-        })
+      [...(bar?.querySelectorAll(selector) ?? [])].flatMap((element): ReadonlyArray<Piece> => {
+        const box = element.getBoundingClientRect()
+        const name = (element.getAttribute("aria-label") ?? element.textContent ?? "").replaceAll(/\s+/g, " ").trim()
+
+        return element.checkVisibility() && box.width > 1
+          ? [{ kind, name, left: box.left, top: box.top, width: box.width, height: box.height }]
+          : []
+      })
     )
+
     return { height: bar?.getBoundingClientRect().height ?? 0, first: bar?.querySelector("a, button")?.className ?? "", pieces }
   })
 
@@ -75,6 +78,7 @@ test.describe("どの画面でも同じ帯", () => {
         const plates = ofKind(bar.pieces, "plate")
         const [first] = plates
         expect(first).toBeDefined()
+
         for (const [index, plate] of plates.entries()) {
           const before = plates[index - 1]
           expect(plate.height, plate.name).toBeCloseTo(first?.height ?? 0, 1)

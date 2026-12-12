@@ -15,19 +15,23 @@ const MIGRATIONS = new URL("../../../migrations/", import.meta.url)
  */
 const migrated = (): DatabaseSync => {
   const database = new DatabaseSync(":memory:")
+
   for (const file of readdirSync(MIGRATIONS).toSorted()) {
     database.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"))
   }
+
   return database
 }
 
 const execute = (database: DatabaseSync, sql: string, params: ReadonlyArray<SqlValue>): ReadonlyArray<unknown> => {
   const ordered = [...sql.matchAll(/\?(\d+)/g)].map((match) => params[Number(match[1]) - 1] ?? null)
+
   return database.prepare(sql.replaceAll(/\?\d+/g, "?")).all(...ordered)
 }
 
 export const memoryD1Client = (): D1Client => {
   const database = migrated()
+
   return {
     query: (sql, params) =>
       Effect.try({ try: () => execute(database, sql, params), catch: (error) => new QueueUnavailable({ detail: String(error) }) })
@@ -37,11 +41,13 @@ export const memoryD1Client = (): D1Client => {
 /** Workerに渡すD1のバインディングの形をした、メモリ上のSQLite。 */
 export const memoryD1Binding = (): D1Binding => {
   const database = migrated()
+
   return {
     prepare: (sql) => ({
       bind: (...values) => ({
         all: async () => {
           await Promise.resolve()
+
           return { results: execute(database, sql, values) }
         }
       })

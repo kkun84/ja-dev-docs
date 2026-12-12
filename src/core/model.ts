@@ -35,6 +35,7 @@ interface ModelSpec {
 /** モデルの指定を、モデルのIDと推論の量に分ける。 */
 export const parseSpec = (spec: string): ModelSpec => {
   const [model = "", level] = spec.split("@")
+
   return { model, level }
 }
 
@@ -44,8 +45,10 @@ export const dailyLimit = (model: string): number => DAILY_LIMITS.get(model) ?? 
 /** いちばん多く出てくる値。同数なら先に出てきたもの。 */
 export const mostCommon = (values: ReadonlyArray<string>): string | undefined => {
   const counts = new Map<string, number>()
+
   for (const value of values) {
     counts.set(value, (counts.get(value) ?? 0) + 1)
   }
+
   return [...counts].toSorted((left, right) => right[1] - left[1])[0]?.[0]
 }

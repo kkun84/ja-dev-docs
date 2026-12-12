@@ -77,6 +77,7 @@ const Thumb = <M>(h: Html.H<M>, host: string) =>
 const RecentItem = <M>(h: Html.H<M>, page: CatalogEntry, label: string, featured: boolean) => {
   const host = hostOfPage(page.id)
   const day = `${dayOf(page.translatedAt)}に翻訳`
+
   return h.li.children(
     h.a
       .class(featured ? "card" : "row")
@@ -208,6 +209,7 @@ export const homePage = (home: Home) => {
   const total = home.catalog.reduce((sum, host) => sum + host.count, 0)
   const example = "https://code.visualstudio.com/docs/editing/codebasics"
   const sites = byCount(home.catalog)
+
   return SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
@@ -256,6 +258,7 @@ export const homePage = (home: Home) => {
                   .children(
                     home.recent.map((page, index) => {
                       const label = home.catalog.find((host) => host.host === hostOfPage(page.id))?.label ?? hostOfPage(page.id)
+
                       return RecentItem(h, page, label, index === 0)
                     })
                   )
@@ -283,6 +286,7 @@ export const homePage = (home: Home) => {
 export const listPage = (catalog: ReadonlyArray<CatalogHost>) => {
   const total = catalog.reduce((sum, host) => sum + host.count, 0)
   const sites = byCount(catalog)
+
   return SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
@@ -332,10 +336,12 @@ const PageRow = <M>(h: Html.H<M>, page: CatalogEntry, host: string) =>
  */
 const chaptersOf = (host: CatalogHost): ReadonlyArray<{ readonly name: string; readonly pages: ReadonlyArray<CatalogEntry> }> => {
   const chapters = new Map<string, Array<CatalogEntry>>()
+
   for (const section of host.sections) {
     const name = section.pages.length === 1 ? (section.name.split("/")[0] ?? section.name) : section.name
     chapters.set(name, [...(chapters.get(name) ?? []), ...section.pages])
   }
+
   return [...chapters].map(([name, pages]) => ({ name, pages }))
 }
 

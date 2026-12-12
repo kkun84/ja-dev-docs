@@ -15,6 +15,7 @@ const DATABASE = "ja-dev-docs"
 export const queueLayer = (environment: NodeJS.ProcessEnv): Layer.Layer<RequestQueue> => {
   const apiToken = environment["CLOUDFLARE_API_TOKEN"] ?? ""
   const accountId = environment["CLOUDFLARE_ACCOUNT_ID"] ?? ""
+
   return apiToken !== "" && accountId !== ""
     ? Layer.unwrap(d1RestClient({ fetch, accountId, apiToken, database: DATABASE }).pipe(Effect.map(requestQueueLayer)))
     : unavailableRequestQueueLayer

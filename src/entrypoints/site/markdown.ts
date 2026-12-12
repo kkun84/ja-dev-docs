@@ -11,7 +11,9 @@ import { highlight } from "./highlight.ts"
 import { octicons, type Icon } from "./octicons.ts"
 
 export { DIAGRAM_CLASS, flavorOf, type Flavor } from "./enhance.ts"
+
 export type { Icon } from "./octicons.ts"
+
 export { textOf } from "./hast.ts"
 
 /** 目次の1項目。 */
@@ -50,6 +52,7 @@ const rewriteLinks = (tree: Root, origin: LinkOrigin, translated: ReadonlySet<st
   for (const element of elements(tree).filter((candidate) => !isFootnoteLink(candidate))) {
     for (const name of LINK_ATTRIBUTES.get(element.tagName) ?? []) {
       const value = element.properties[name]
+
       if (typeof value === "string") {
         element.properties[name] = rewriteLink(value, origin, translated, element.tagName !== "a")
       }
@@ -72,14 +75,18 @@ const setHeadingIds = (tree: Root, originalHeadings: ReadonlyArray<string>, host
       // 脚注の見出しは、本文の参照(aria-describedby)が指すIDのままにし、原文のサイトと同じく画面には出さない。
       const footnotes = heading.properties.id === FOOTNOTE_LABEL
       const id = footnotes ? FOOTNOTE_LABEL : original === "" ? headingId(fallback, text, host) : original
+
       if (footnotes) {
         heading.properties.className = ["sr-only"]
       }
+
       heading.properties.id = id
+
       if (heading.tagName === "h2") {
         toc.push({ id, text })
       }
     })
+
   return toc
 }
 
@@ -93,17 +100,21 @@ export const renderMarkdown = async (
   const flavor = flavorOf(source.host)
   rewriteLinks(tree, options.origin, options.translated)
   const toc = setHeadingIds(tree, options.originalHeadings, source.host)
+
   if (flavor === "mermaid") {
     markDiagrams(tree)
   }
+
   await highlight(tree, flavor)
   enhance(tree, { flavor, releaseNotes: releaseMinor(`${source.host}/${path}`) !== undefined })
+
   // 横にスクロールするコードブロックを、キーボードでも動かせるようにする。
   for (const element of elements(tree)) {
     if (element.tagName === "pre") {
       element.properties.tabIndex = 0
     }
   }
+
   return {
     tree,
     toc,

@@ -24,18 +24,27 @@ const handleRequest = Effect.fn("handleRequest")(function* (request: Request) {
   // JSONとして読めない本文は、空の本文として扱う。対象外のURLとして断る。
   const raw: unknown = yield* Effect.tryPromise(() => request.json()).pipe(Effect.orElseSucceed(() => ({})))
   const body = Option.getOrElse(decodeBody(raw), () => ({ page: undefined, token: undefined }))
+
   const reply = yield* requestTranslation({
     page: body.page ?? "",
     token: body.token ?? "",
     ip: request.headers.get("cf-connecting-ip") ?? ""
   })
+
   return reply.kind === "accepted" ? json(reply.reply) : rejection(reply.reason)
 })
 
 const handleStatus = Effect.fn("handleStatus")(function* (url: URL) {
   const reply = yield* requestStatus(url.searchParams.get("page") ?? "")
+
   return Option.match(reply, { onNone: () => rejection("unsupported"), onSome: (status) => json(status) })
 })
+
+// Cloudflareがcronの起動で渡すもの。使わない。
+interface ScheduledController {
+  readonly scheduledTime: number
+  readonly cron: string
+}
 
 /** 訳がまだ無いページの画面が、サイトのビルドに無かった。 */
 class RequestPageMissing extends Schema.TaggedError<RequestPageMissing, { readonly brand: unique symbol }>()("RequestPageMissing", {
@@ -46,15 +55,18 @@ class RequestPageMissing extends Schema.TaggedError<RequestPageMissing, { readon
 const untranslatedPage = Effect.fn("untranslatedPage")(function* (url: URL, page: string, env: Env) {
   const response = yield* Effect.promise(() => env.ASSETS.fetch(new URL(`/${REQUEST_PAGE_DIRECTORY}/`, url).toString()))
   const html = response.ok ? fillRequestPage(yield* Effect.promise(() => response.text()), page, env.TURNSTILE_SITE_KEY) : undefined
+
   if (html === undefined) {
     return yield* new RequestPageMissing({ status: response.status })
   }
+
   return requestPage(html)
 })
 
 // 開けないURLの画面も、サイトのビルドが作った静的ファイル。読めなければ、文字だけで答える。
 const notFoundPage = Effect.fn("notFoundPage")(function* (url: URL, env: Env) {
   const response = yield* Effect.promise(() => env.ASSETS.fetch(new URL(`/${NOT_FOUND_PAGE_DIRECTORY}/`, url).toString()))
+
   return notFound(response.ok ? yield* Effect.promise(() => response.text()) : undefined)
 })
 
@@ -63,23 +75,29 @@ const wantsHtml = (request: Request): boolean => (request.headers.get("accept") 
 
 const handlePage = (request: Request, url: URL, env: Env) => {
   const reply = resolvePage(url.pathname)
+
   if (reply.kind === "redirect") {
     return Effect.succeed(redirect(reply.location))
   }
+
   if (reply.kind === "untranslated") {
     return untranslatedPage(url, reply.page, env)
   }
+
   return wantsHtml(request) ? notFoundPage(url, env) : Effect.succeed(notFound())
 }
 
 const route = Effect.fn("route")(function* (request: Request, env: Env) {
   const url = new URL(request.url)
+
   if (url.pathname === "/api/request" && request.method === "POST") {
     return yield* handleRequest(request)
   }
+
   if (url.pathname === "/api/status" && request.method === "GET") {
     return yield* handleStatus(url)
   }
+
   return url.pathname.startsWith("/api/") ? apiNotFound() : yield* handlePage(request, url, env)
 })
 
@@ -93,7 +111,7 @@ export const createWorker = (fetch: Fetch) => ({
         Effect.catchCause((cause) => Effect.logError("request failed", describeCause(cause)).pipe(Effect.as(unexpected())))
       )
     ),
-  scheduled: (_controller: unknown, env: Env): Promise<void> =>
+  scheduled: (_controller: ScheduledController, env: Env): Promise<void> =>
     Effect.runPromise(
       dispatchIfQueued().pipe(
         Effect.flatMap((queued) => Effect.logInfo(`scheduled: ${queued} queued`)),

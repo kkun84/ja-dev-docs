@@ -4,6 +4,7 @@ import { formatKeys, keybindingFile, keybindingHtml, keybindingTable, type Keybi
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`../../test/fixtures/microsoft_vscode-docs_main_${name}`, import.meta.url), "utf8")
+
 const keybindingJson = (os: KeybindingOs): string => fixture(`build_keybindings_doc.keybindings.${os}.json`)
 
 describe("formatKeys", () => {
@@ -34,10 +35,12 @@ describe("keybindingTable", () => {
     { key: "ctrl+shift+p", command: "workbench.action.showCommands" },
     { key: "alt+up", command: "onlyWindows" }
   ])
+
   const osx = JSON.stringify([
     { key: "f1", command: "workbench.action.showCommands" },
     { key: "shift+cmd+p", command: "workbench.action.showCommands" }
   ])
+
   const linux = JSON.stringify([{ key: "ctrl+shift+p", command: "workbench.action.showCommands" }])
   const table = keybindingTable(win, osx, linux)
 
@@ -110,6 +113,7 @@ const ORIGINAL_SITE: ReadonlyArray<readonly [command: string, osx: string, win: 
 describe("原文のサイトと同じキー割り当て", () => {
   const table = keybindingTable(keybindingJson("win"), keybindingJson("osx"), keybindingJson("linux"))
   const expected = new Map(ORIGINAL_SITE.map(([command, osx, win, linux]) => [command, { osx, win, linux }]))
+
   // codebasicsに47件、quickstartに3件。overviewにはkb()が無い。
   const occurrences = ["docs_editing_codebasics.md", "docs_agents_overview.md", "docs_agents_quickstart.md"].flatMap((name) =>
     [...fixture(name).matchAll(/kb\(([\w.-]+)\)/g)].map((match) => match[1] ?? "")

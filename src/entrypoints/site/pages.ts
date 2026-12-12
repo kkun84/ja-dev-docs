@@ -26,10 +26,12 @@ import { TranslationStore } from "../../services/ports.ts"
 import { storeLayer } from "../node/runtime.ts"
 
 export { NOT_FOUND_PAGE_DIRECTORY, REQUEST_PAGE_DIRECTORY } from "../../core/request-page.ts"
+
 import { flavorOf, renderMarkdown, textOf, type Flavor, type RenderedMarkdown } from "./markdown.ts"
 
 /** ナビゲーションの1項目。 */
 export type SiteNavItem = NavItem
+
 /** 1つのナビゲーション。 */
 export type SiteNavTree = NavTree
 
@@ -77,11 +79,14 @@ interface Site {
 const readSite = Effect.gen(function* () {
   const translations = yield* loadTranslations()
   const translated = new Set(translations.map((translation) => translation.page))
+
   const variants = yield* Effect.forEach(translations, ({ page, record, origin, display }) => {
     const render = (markdown: string, originalHeadings: ReadonlyArray<string>) =>
       renderMarkdown(markdown, { origin: { page: origin, file: record.file }, originalHeadings, translated })
+
     // 無い文は描画せず、`Promise.all`が`undefined`のまま返す。
     const snippet = (markdown: string | undefined) => (markdown === undefined ? undefined : render(markdown, []))
+
     return Effect.promise(() =>
       Promise.all([
         render(display.markdown, display.headings),
@@ -109,12 +114,16 @@ const readSite = Effect.gen(function* () {
       }))
     )
   })
+
   const pages = groupPages(variants, (variant) => variant.data)
   const titles = new Map(pages.map((page) => [page.id, page.primary.data.title]))
+
   const navs = yield* Effect.forEach(yield* (yield* TranslationStore).navs, (json) =>
     Schema.decodeEffect(Schema.fromJsonString(NavTreeSchema))(json)
   )
+
   const site: Site = { pages, navs: navs.map((nav) => localizeNav(nav, titles)) }
+
   return site
 }).pipe(Effect.withSpan("readSite"))
 
@@ -169,6 +178,7 @@ const DATE_LENGTH = 10
 
 const attributionOf = ({ record }: VariantData): Attribution => {
   const url = sourceFileUrl(record)
+
   return {
     url: record.url,
     license: licenseOf(record.url),
@@ -178,9 +188,16 @@ const attributionOf = ({ record }: VariantData): Attribution => {
   }
 }
 
+interface Usage {
+  readonly site: string
+  readonly host: string
+  readonly bookmarklet: string
+}
+
 /** 開き方の説明に出す、サイトのURLから作る値。 */
-export const usageOf = (origin: string): { readonly site: string; readonly host: string; readonly bookmarklet: string } => {
+export const usageOf = (origin: string): Usage => {
   const site = origin.replace(/\/$/, "")
+
   return { site, host: new URL(site).host, bookmarklet: bookmarklet(site) }
 }
 
@@ -221,6 +238,7 @@ export interface Article {
 export const articleOf = (site: Site, page: SitePage): Article => {
   const nav = navOf(site, page.id)
   const { data } = page.primary
+
   return {
     id: page.id,
     flavor: flavorOf(hostOf(page.id)),

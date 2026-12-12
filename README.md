@@ -32,13 +32,14 @@ VS Code、GitHub、Mermaidの公式ドキュメントのページを、日本語
 
 ## 開発
 
-Node.js 24とpnpm 12を使います。Nixがあれば`nix develop`で揃います。
+Node.js 24とpnpm 12を使います。tearのモデルテストにはBunも要ります。Nixがあれば`nix develop`で揃います。
 
 ```sh
 pnpm install
 hk install          # Gitのフックを入れる。最初に1度だけ。設定はhk.pkl
-pnpm check          # lint、型検査、テストとカバレッジ、サイトのビルド、Workerの大きさの上限
+pnpm check          # lint、型検査、テストとカバレッジ、tearのモデルテスト、サイトのビルド、Workerの大きさの上限
 pnpm test           # テストだけ
+pnpm test:tear      # tearのモデルテストだけ
 pnpm build          # サイトのビルド
 pnpm preview        # ビルドしてローカルのworkerd(Miniflare)で動かす。D1にはマイグレーションを当てる
 GEMINI_API_KEY=... pnpm translate https://code.visualstudio.com/docs/editing/codebasics

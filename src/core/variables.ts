@@ -36,12 +36,15 @@ export const hasLiquid = (text: string): boolean => /\{%|\{\{/.test(text)
 /** 取得した変数のファイルから、変数のパスを、書かれたままの値(Liquidを含む)に変える関数を作る。 */
 export const rawVariables = (files: ReadonlyMap<string, string | undefined>): ((path: string) => string | undefined) => {
   const parsed = new Map([...files].map(([file, yaml]) => [file, parseOrEmpty(yaml)]))
+
   return (path) => {
     const [file = "", ...keys] = path.split(".")
     let node: unknown = parsed.get(file)
+
     for (const key of keys) {
       node = isRecord(node) ? node[key] : undefined
     }
+
     return typeof node === "string" ? node : undefined
   }
 }
@@ -60,19 +63,25 @@ export const variableResolver = (
   expanded: ReadonlyMap<string, string | undefined> = new Map()
 ): ((path: string) => string | undefined) => {
   const raw = rawVariables(files)
+
   const resolve = (path: string, depth: number): string | undefined => {
     const value = raw(path)
     const text = value !== undefined && hasLiquid(value) ? expanded.get(path) : value
     let complete = true
+
     const out = text?.replaceAll(VARIABLE_TAG, (_all, inner: string) => {
       const nested = depth < MAX_NESTING ? resolve(inner, depth + 1) : undefined
       complete &&= nested !== undefined
+
       return nested ?? ""
     })
+
     return complete ? out : undefined
   }
+
   return (path) => resolve(path, 0)
 }
+
 const OTHER_TAG = /\{%-?[\s\S]*?-?%\}/g
 
 /** 短い文(題名など)の`{% data variables.… %}`を値にし、値が分からない変数とそのほかのLiquidのタグは除く。 */

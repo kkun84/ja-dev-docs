@@ -1,4 +1,5 @@
 import { differs, oracleProperty, pass, type Observation } from "@tanstack/oracles"
+import { Match } from "effect"
 import * as fc from "fast-check"
 import { rewriteLink, type LinkOrigin } from "./links.ts"
 import { sourceOf } from "./source.ts"
@@ -16,6 +17,7 @@ import { sourceOf } from "./source.ts"
 const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
 const MERMAID = "mermaid.js.org"
+
 // リンクに付くクエリ。表示する手順を選ぶplatformとtoolと、それ以外が混ざるもの。
 const QUERIES = ["?view=all", "?platform=mac", "?view=all&tool=cli&platform=linux", "?toolbar=1&tool=webui"] as const
 
@@ -24,6 +26,7 @@ interface VscodePage {
   readonly file: string
   readonly path: string
 }
+
 const VSCODE_PAGES: ReadonlyArray<VscodePage> = [
   { file: "docs/agents/overview.md", path: "docs/agents/overview" },
   { file: "docs/agents/quickstart.md", path: "docs/agents/quickstart" },
@@ -41,13 +44,16 @@ const githubPath = (page: string): string => (page === "" ? "en" : `en/${page}`)
 // GitHub Docsのリンクに書かれる版。free-pro-team@latestはgithub.comの版で、書かなくても同じページ。
 // Enterpriseの版は別のページで、このサイトは訳さない。
 const VERSIONS = ["", "free-pro-team@latest", "enterprise-cloud@latest"] as const
+
 type Version = (typeof VERSIONS)[number]
+
 const ENTERPRISE: Version = "enterprise-cloud@latest"
 
 const joinPath = (...parts: ReadonlyArray<string>): string => parts.filter((part) => part !== "").join("/")
 
 // GitHub Docsのページの、リンクに書いたとおりのサイトでのパスと、ページとしてのサイトでのパス。
 const githubWritten = (page: string, version: Version): string => joinPath("en", version, page)
+
 const githubCanonical = (page: string, version: Version): string =>
   version === ENTERPRISE ? githubWritten(page, version) : githubPath(page)
 
@@ -58,6 +64,7 @@ interface MermaidPage {
   readonly path: string
   readonly served: string
 }
+
 const MERMAID_PAGES: ReadonlyArray<MermaidPage> = [
   { file: "docs/intro/index.md", path: "intro", served: "intro/" },
   { file: "docs/syntax/flowchart.md", path: "syntax/flowchart", served: "syntax/flowchart.html" },
@@ -65,11 +72,14 @@ const MERMAID_PAGES: ReadonlyArray<MermaidPage> = [
   { file: "docs/config/setup/README.md", path: "config/setup/README", served: "config/setup/README.html" },
   { file: "docs/index.md", path: "", served: "" }
 ]
+
 const mermaidUrl = (path: string): string => {
   const page = MERMAID_PAGES.find((candidate) => candidate.path === path)
+
   if (page === undefined) {
     throw new Error(`no Mermaid page at ${path}`)
   }
+
   return `https://${MERMAID}/${page.served}`
 }
 
@@ -80,7 +90,9 @@ interface MermaidAsset {
   readonly rooted: boolean
   readonly served: string
 }
+
 const MERMAID_RAW = "https://raw.githubusercontent.com/mermaid-js/mermaid/master"
+
 const MERMAID_ASSETS: ReadonlyArray<MermaidAsset> = [
   { file: "docs/syntax/img/flowchart.png", rooted: false, served: `${MERMAID_RAW}/docs/syntax/img/flowchart.png` },
   { file: "docs/intro/img/diagram", rooted: false, served: `${MERMAID_RAW}/docs/intro/img/diagram` },
@@ -100,6 +112,7 @@ interface VscodeAsset {
   readonly served: string
   readonly mediaOnly: boolean
 }
+
 const VSCODE_ASSETS: ReadonlyArray<VscodeAsset> = [
   { file: "docs/agents/images/overview/chat.png", served: `https://${VSCODE}/assets/docs/agents/overview/chat.png`, mediaOnly: false },
   {
@@ -123,9 +136,11 @@ type Origin =
 
 const sourceFor = (host: string) => {
   const source = sourceOf(host)
+
   if (source === undefined) {
     throw new Error(`no source for ${host}`)
   }
+
   return source
 }
 
@@ -133,9 +148,11 @@ const linkOrigin = (origin: Origin): LinkOrigin => {
   if (origin.site === "vscode") {
     return { page: { source: sourceFor(VSCODE), path: origin.page.path }, file: origin.page.file }
   }
+
   if (origin.site === "mermaid") {
     return { page: { source: sourceFor(MERMAID), path: origin.page.path }, file: origin.page.file }
   }
+
   return { page: { source: sourceFor(GITHUB), path: githubPath(origin.page) }, file: `content/${origin.page}.md` }
 }
 
@@ -178,7 +195,7 @@ const siteId = (host: string, path: string): string => `${host}/${path}`
 const ALL_IDS: ReadonlyArray<string> = [
   ...VSCODE_PAGES.map((page) => siteId(VSCODE, page.path)),
   ...GITHUB_PAGES.map((page) => siteId(GITHUB, githubPath(page))),
-  ...MERMAID_PAGES.filter((page) => page.path !== "").map((page) => siteId(MERMAID, page.path))
+  ...MERMAID_PAGES.flatMap((page) => (page.path === "" ? [] : [siteId(MERMAID, page.path)]))
 ]
 
 // モデル。訳があればこのサイトの/<host>/<path>に#の後ろを付け、無ければ原文のURLにする。
@@ -199,34 +216,44 @@ const siteQuery = (query: string): string => {
           .slice(1)
           .split("&")
           .filter((pair) => pair.startsWith("platform=") || pair.startsWith("tool="))
+
   return kept.length === 0 ? "" : `?${kept.join("&")}`
 }
 
 const expectedHref = (link: Link, translated: ReadonlySet<string>): string => {
   const target = link.target
+
   if (target.kind === "asset") {
     return `${target.served}${target.query}${target.hash}`
   }
+
   if (target.kind === "asWritten") {
     return asWritten(link.href)
   }
+
   if (target.kind === "vscodeFragment") {
     return underscored(link.href)
   }
+
   const id = siteId(target.host, target.path)
   const hash = target.host === VSCODE && !target.writtenAsUrl ? underscored(target.hash) : target.hash
+
   if (translated.has(id)) {
     return `/${id}${siteQuery(target.query)}${hash}`
   }
+
   if (target.writtenAsUrl) {
     return asWritten(link.href)
   }
+
   const url = target.host === MERMAID ? mermaidUrl(target.path) : `https://${id}`
+
   return `${url}${target.query}${hash}`
 }
 
 const model = (plan: Plan): ReadonlyArray<string> => {
   const translated = new Set(plan.translated)
+
   return plan.links.map((link) => expectedHref(link, translated))
 }
 
@@ -238,19 +265,24 @@ const relativePath = (from: string, to: string): string => {
   const fromDirectory = directoryParts(from)
   const toParts = to.split("/")
   let common = 0
+
   while (common < fromDirectory.length && common < toParts.length - 1 && fromDirectory[common] === toParts[common]) {
     common += 1
   }
+
   return [...Array.from({ length: fromDirectory.length - common }, () => ".."), ...toParts.slice(common)].join("/")
 }
 
 // 同じファイルを指す、相対パスの書き方の揺れ。./を付ける、いったん最上位まで上がってから下る。
 type RelativeForm = "shortest" | "dot" | "detour"
+
 const relativeHref = (from: string, to: string, form: RelativeForm): string => {
   const shortest = relativePath(from, to)
+
   if (form === "dot") {
     return shortest.startsWith("..") ? shortest : `./${shortest}`
   }
+
   return form === "detour" ? `${"../".repeat(directoryParts(from).length)}${to}` : shortest
 }
 
@@ -275,10 +307,10 @@ const OUTSIDE: ReadonlyArray<string> = [
 
 // 訳文を描画するページ。docs/index.mdを除くVS Codeのページと、GitHub Docsの2ページと、トップページを除くMermaidのページ。
 const ORIGINS: ReadonlyArray<Origin> = [
-  ...VSCODE_PAGES.filter((page) => page.file !== "docs/index.md").map((page): Origin => ({ site: "vscode", page })),
+  ...VSCODE_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.file === "docs/index.md" ? [] : [{ site: "vscode", page }])),
   { site: "github", page: "copilot/x" },
   { site: "github", page: "copilot/concepts/agents" },
-  ...MERMAID_PAGES.filter((page) => page.path !== "").map((page): Origin => ({ site: "mermaid", page }))
+  ...MERMAID_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.path === "" ? [] : [{ site: "mermaid", page }]))
 ]
 
 // 生成する履歴は、shrinkできるよう、表の番号と書き方の選択だけの値にする。resolveが、それを表から引いて、
@@ -317,9 +349,11 @@ interface History {
 
 const pick = <T>(table: ReadonlyArray<T>, index: number): T => {
   const item = table[index % table.length]
+
   if (item === undefined) {
     throw new Error(`empty table at ${index}`)
   }
+
   return item
 }
 
@@ -341,15 +375,17 @@ const isRelative = (form: LinkSpec["form"]): form is RelativeForm => form === "s
 // .mdを省いた/始まりの書き方も現れる。
 const vscodePageLink = (origin: Origin, spec: LinkSpec): Link => {
   const page = pick(VSCODE_PAGES, spec.item)
+
   if (origin.site !== "vscode" || spec.form === "url") {
     return pageLink(absoluteUrl(spec, VSCODE, page.path), VSCODE, page.path, spec, true)
   }
-  const path =
-    spec.form === "root"
-      ? `/${page.file}`
-      : spec.form === "rootWithoutMd"
-        ? `/${page.file.replace(/\.md$/, "")}`
-        : relativeHref(origin.page.file, page.file, spec.form)
+
+  const path = Match.value(spec.form).pipe(
+    Match.when("root", () => `/${page.file}`),
+    Match.when("rootWithoutMd", () => `/${page.file.replace(/\.md$/, "")}`),
+    Match.orElse((form) => relativeHref(origin.page.file, page.file, form))
+  )
+
   return pageLink(`${path}${queryOf(spec)}${spec.hash}`, VSCODE, page.path, spec, false)
 }
 
@@ -359,11 +395,15 @@ const vscodePageLink = (origin: Origin, spec: LinkSpec): Link => {
 const githubPageLink = (origin: Origin, spec: LinkSpec): Link => {
   const page = pick(GITHUB_PAGES, spec.item)
   const canonical = githubCanonical(page, spec.version)
+
   if (origin.site !== "github" || spec.form === "url") {
     const written = joinPath(spec.language ? "en" : "", spec.version, page)
+
     return pageLink(absoluteUrl(spec, GITHUB, written), GITHUB, canonical, spec, true)
   }
+
   const suffix = `${queryOf(spec)}${spec.hash}`
+
   if (isRelative(spec.form)) {
     return pageLink(
       `${relativeHref(githubPath(origin.page), githubWritten(page, spec.version), spec.form)}${suffix}`,
@@ -373,7 +413,9 @@ const githubPageLink = (origin: Origin, spec: LinkSpec): Link => {
       false
     )
   }
+
   const rooted = joinPath(spec.version, page)
+
   return pageLink(`/${rooted}${spec.slash && rooted !== "" ? "/" : ""}${suffix}`, GITHUB, canonical, spec, false)
 }
 
@@ -382,13 +424,17 @@ const githubPageLink = (origin: Origin, spec: LinkSpec): Link => {
 // Mermaidの原文から、埋め込む要素(img要素など)で.mdのファイルを指すと、ページではなくファイルとして読む。
 const mermaidPageLink = (origin: Origin, spec: LinkSpec): Link => {
   const page = pick(MERMAID_PAGES, spec.item)
+
   if (origin.site !== "mermaid" || spec.form === "url") {
     return pageLink(absoluteUrl(spec, MERMAID, page.served.replace(/\/$/, "")), MERMAID, page.path, spec, true)
   }
+
   const href = `${relativeHref(origin.page.file, page.file, isRelative(spec.form) ? spec.form : "shortest")}${queryOf(spec)}${spec.hash}`
+
   if (spec.media) {
     return { href, media: true, target: { kind: "asset", served: `${MERMAID_RAW}/${page.file}`, query: queryOf(spec), hash: spec.hash } }
   }
+
   return pageLink(href, MERMAID, page.path, spec, false)
 }
 
@@ -396,6 +442,7 @@ const mermaidPageLink = (origin: Origin, spec: LinkSpec): Link => {
 const mermaidAssetLink = (origin: Origin & { readonly site: "mermaid" }, spec: LinkSpec): Link => {
   const asset = pick(MERMAID_ASSETS, spec.item)
   const path = asset.rooted ? asset.file : relativeHref(origin.page.file, asset.file, isRelative(spec.form) ? spec.form : "shortest")
+
   return {
     href: `${path}${queryOf(spec)}${spec.hash}`,
     media: spec.media,
@@ -406,19 +453,24 @@ const mermaidAssetLink = (origin: Origin & { readonly site: "mermaid" }, spec: L
 // 画像などへのリンク。VS Codeの原文では相対パスか/始まり、GitHub Docsの原文では/assets/始まり。
 const assetLink = (origin: Origin, spec: LinkSpec): Link => {
   const suffix = `${queryOf(spec)}${spec.hash}`
+
   if (origin.site === "mermaid") {
     return mermaidAssetLink(origin, spec)
   }
+
   if (origin.site !== "vscode") {
     const path = pick(GITHUB_ASSETS, spec.item)
+
     return {
       href: `${path}${suffix}`,
       media: spec.media,
       target: { kind: "asset", served: `https://${GITHUB}${path}`, query: queryOf(spec), hash: spec.hash }
     }
   }
+
   const asset = pick(VSCODE_ASSETS, spec.item)
   const path = isRelative(spec.form) ? relativeHref(origin.page.file, asset.file, spec.form) : `/${asset.file}`
+
   return {
     href: `${path}${suffix}`,
     media: spec.media || asset.mediaOnly,
@@ -430,22 +482,28 @@ const resolveLink = (origin: Origin, spec: LinkSpec): Link => {
   if (spec.kind === "vscodePage") {
     return vscodePageLink(origin, spec)
   }
+
   if (spec.kind === "githubPage") {
     return githubPageLink(origin, spec)
   }
+
   if (spec.kind === "mermaidPage") {
     return mermaidPageLink(origin, spec)
   }
+
   if (spec.kind === "asset") {
     return assetLink(origin, spec)
   }
+
   const href = pick(OUTSIDE, spec.item)
   const fragment = origin.site === "vscode" && href.startsWith("#")
+
   return { href, media: spec.media, target: { kind: fragment ? "vscodeFragment" : "asWritten" } }
 }
 
 const resolve = (history: History): Plan => {
   const origin = pick(ORIGINS, history.origin)
+
   return { origin, translated: history.translated, links: history.links.map((spec) => resolveLink(origin, spec)) }
 }
 
@@ -473,11 +531,14 @@ const history: fc.Arbitrary<History> = fc.record({
 // 固定の履歴を書く道具。表の中の場所を、ファイルやパスで指す。
 const indexOf = <T>(table: ReadonlyArray<T>, matches: (item: T) => boolean): number => {
   const index = table.findIndex((item) => matches(item))
+
   if (index === -1) {
     throw new Error("not in the table")
   }
+
   return index
 }
+
 const DEFAULT_SPEC: Omit<LinkSpec, "kind" | "item"> = {
   form: "url",
   hash: "",
@@ -490,39 +551,47 @@ const DEFAULT_SPEC: Omit<LinkSpec, "kind" | "item"> = {
   language: true,
   version: ""
 }
+
 const vscodePage = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...DEFAULT_SPEC,
   kind: "vscodePage",
   item: indexOf(VSCODE_PAGES, (page) => page.file === file),
   ...spec
 })
+
 const githubPage = (page: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...DEFAULT_SPEC,
   kind: "githubPage",
   item: indexOf(GITHUB_PAGES, (candidate) => candidate === page),
   ...spec
 })
+
 const vscodeAsset = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...DEFAULT_SPEC,
   kind: "asset",
   item: indexOf(VSCODE_ASSETS, (asset) => asset.file === file),
   ...spec
 })
+
 const mermaidPage = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...DEFAULT_SPEC,
   kind: "mermaidPage",
   item: indexOf(MERMAID_PAGES, (page) => page.file === file),
   ...spec
 })
+
 const mermaidAsset = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...DEFAULT_SPEC,
   kind: "asset",
   item: indexOf(MERMAID_ASSETS, (asset) => asset.file === file),
   ...spec
 })
+
 const outsideSpec = (item: number): LinkSpec => ({ ...DEFAULT_SPEC, kind: "outside", item })
+
 const originAt = (file: string): number =>
   indexOf(ORIGINS, (origin) => (origin.site === "github" ? `github:${origin.page}` === file : origin.page.file === file))
+
 // 訳があるページを、生成する側と同じ順に並べる。
 const translatedOnly = (...ids: ReadonlyArray<string>): ReadonlyArray<string> => ALL_IDS.filter((id) => ids.includes(id))
 
@@ -789,6 +858,7 @@ oracleProperty({
   // リンクの書き換えは、リンクごとの値を一度に比べる。
   check: (_plan, observations: ReadonlyArray<Observation>, expected) => {
     const valueOf = (checkpoint: string) => observations.find((observation) => observation.checkpoint === checkpoint)?.value
+
     return (
       differs("error", "production does not fail", valueOf("error") ?? null, null) ??
       differs("hrefs", "link targets", valueOf("hrefs"), expected) ??

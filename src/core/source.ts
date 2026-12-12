@@ -33,6 +33,7 @@ const vscode: Source = {
   canonical: (path) => path.replace(/^release-notes\//, "updates/").replace(/\.md$/, ""),
   candidates: (path) => {
     const updates = /^updates\/(v\d+_\d+)$/.exec(path)
+
     return updates === null ? [`${path}.md`, `${path}/index.md`] : [`release-notes/${updates[1]}.md`]
   },
   prepare: (markdown) => markdown
@@ -51,10 +52,12 @@ const github: Source = {
   canonical: (path) => {
     const withoutLanguage = stripLanguage(path)
     const page = withoutLanguage.replace(/^free-pro-team@latest(?:\/|$)/, "")
+
     return ENTERPRISE.test(withoutLanguage) ? undefined : ["en", page].filter((part) => part !== "").join("/")
   },
   candidates: (path) => {
     const page = stripLanguage(path)
+
     return page === "" ? ["content/index.md"] : [`content/${page}.md`, `content/${page}/index.md`]
   },
   prepare: (markdown) => markdown
@@ -69,6 +72,7 @@ const mermaid: Source = {
   // トップページは文書ではない(VitePressの表紙)ので受け付けない。
   canonical: (path) => {
     const page = path.replace(/\.(?:html|md)$/, "").replace(/(?:^|\/)index$/, "")
+
     return page === "" ? undefined : page
   },
   // 原文は、リポジトリのdocs/にある、GitHubで読める形に変換したMarkdown。
@@ -108,8 +112,10 @@ const isSafePath = (path: string): boolean =>
 
 const toUrl = (input: string): URL | undefined => {
   const trimmed = input.trim()
+
   try {
     const decoded = /^https?%3A/i.test(trimmed) ? decodeURIComponent(trimmed) : trimmed
+
     return new URL(/^https?:\/\//.test(decoded) ? decoded : `https://${decoded}`)
   } catch {
     // 不正な%などで解釈できないURL。
@@ -133,10 +139,13 @@ export const parsePageUrl = (input: string): PageRef | undefined => {
   const url = toUrl(input)
   const source = url === undefined ? undefined : sourceOf(url.hostname)
   const raw = url === undefined ? undefined : decodePath(url.pathname)
+
   if (source === undefined || raw === undefined || !isSafePath(raw)) {
     return undefined
   }
+
   const path = source.canonical(raw)
+
   return path === undefined ? undefined : { source, path }
 }
 
@@ -162,13 +171,17 @@ const URL_LIKE = /^(?:https?(?::\/\/|%3A)\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*)$/
 export const lookupOf = (input: string): Lookup => {
   const trimmed = input.trim()
   const url = URL_LIKE.test(trimmed) || sourceOf(trimmed.toLowerCase()) !== undefined ? toUrl(trimmed) : undefined
+
   if (url === undefined) {
     return { kind: "words" }
   }
+
   const ref = parsePageUrl(trimmed)
+
   if (ref !== undefined) {
     return { kind: "page", page: pageId(ref.source.host, ref.path) }
   }
+
   return { kind: sourceOf(url.hostname) === undefined ? "unsupported-site" : "unsupported-page", host: url.hostname }
 }
 
@@ -191,13 +204,16 @@ const RELEASE_NOTES_FILE = /^v(\d+)_(\d+)\.md$/
  */
 export const latestReleaseNotes = (names: ReadonlyArray<string>): PageRef | undefined => {
   let latest: { readonly major: number; readonly minor: number; readonly name: string } | undefined
+
   for (const name of names) {
     const match = RELEASE_NOTES_FILE.exec(name)
     const major = Number(match?.[1])
     const minor = Number(match?.[2])
+
     if (match !== null && (latest === undefined || major > latest.major || (major === latest.major && minor > latest.minor))) {
       latest = { major, minor, name: `v${match[1]}_${match[2]}` }
     }
   }
+
   return latest === undefined ? undefined : { source: vscode, path: `updates/${latest.name}` }
 }

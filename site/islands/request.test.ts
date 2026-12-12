@@ -20,6 +20,7 @@ const play = (world: World) =>
     const log = yield* Ref.make<ReadonlyArray<string>>([])
     const record = (entry: string) => Ref.update(log, (all) => [...all, entry])
     const statuses = yield* Ref.make(world.statuses ?? [])
+
     const api = Layer.succeed(RequestApi, {
       request: (_page, token) =>
         record(`request:${token}`).pipe(Effect.as(world.request ?? { ok: true, reply: { state: "queued", position: 1 } })),
@@ -33,10 +34,13 @@ const play = (world: World) =>
         ),
       reload: record("reload")
     })
+
     const turnstile = Layer.succeed(Turnstile, { tokens: () => Stream.empty, reset: record("reset") })
+
     const view = yield* HtmlPlay.make(RequestPanel, { page, siteKey: "site-key" }).pipe(
       Effect.provide(Layer.mergeAll(api, turnstile, TestHost.layer()))
     )
+
     return { view, log: Ref.get(log) }
   })
 

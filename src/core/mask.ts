@@ -9,6 +9,7 @@ import { capture } from "./text.ts"
 
 const ID_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
 const ID_LENGTH = 4
+
 // 目印の中に目印が入ることがある(変数の値にコードが入る、など)。戻すのは、この回数まで繰り返す。
 const MAX_UNMASK_PASSES = 5
 
@@ -37,32 +38,39 @@ const distance = (left: string, right: string): number => {
   if (left.length !== right.length) {
     return Number.POSITIVE_INFINITY
   }
+
   let different = 0
+
   for (let index = 0; index < left.length; index += 1) {
     if (left[index] !== right[index]) {
       different += 1
     }
   }
+
   return different
 }
 
 // FNV-1aのハッシュ。種の文字列から、乱数の初期値を作る。
 const hash = (seed: string): number => {
   let value = 2_166_136_261
+
   for (let index = 0; index < seed.length; index += 1) {
     value = Math.imul(value ^ (seed.codePointAt(index) ?? 0), 16_777_619)
   }
+
   return value >>> 0
 }
 
 // mulberry32。種が同じなら同じ列を返すので、同じ原文と種からは同じ目印ができる。
 const mulberry32 = (seed: number): (() => number) => {
   let state = seed
+
   return () => {
     // Math.imulは結果を32ビットの整数に丸める。
     state = Math.imul(state + 0x6d_2b_79_f5, 1)
     let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
     mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296
   }
 }
@@ -80,6 +88,7 @@ export class Masker {
   put(kind: TokenKind, original: string, meaning: string = original): string {
     const id = this.newId()
     this.store.set(id, { kind, original, meaning })
+
     return `⟦${id}⟧`
   }
 
@@ -91,12 +100,15 @@ export class Masker {
   /** 目印を戻す。中身に別の目印が入っていることがあるので、無くなるまで繰り返す。 */
   unmask(text: string, render: (masked: Masked) => string = (masked) => masked.original): string {
     let current = text
+
     for (let pass = 0; pass < MAX_UNMASK_PASSES && current.includes("⟦"); pass += 1) {
       current = current.replace(tokenPattern(), (all, id: string) => {
         const masked = this.store.get(id)
+
         return masked === undefined ? all : render(masked)
       })
     }
+
     return current
   }
 
@@ -106,7 +118,9 @@ export class Masker {
       if (this.store.has(id)) {
         return all
       }
+
       const near = [...this.store.keys()].filter((known) => distance(known, id) <= 1)
+
       return near.length === 1 ? `⟦${near[0]}⟧` : all
     })
   }
@@ -114,6 +128,7 @@ export class Masker {
   private newId(): string {
     for (;;) {
       const id = Array.from({ length: ID_LENGTH }, () => ID_ALPHABET[Math.floor(this.random() * ID_ALPHABET.length)]).join("")
+
       if ([...this.store.keys()].every((known) => distance(known, id) >= 2)) {
         return id
       }

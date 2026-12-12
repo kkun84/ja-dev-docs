@@ -16,6 +16,7 @@ let highlighter: Promise<Highlighter> | undefined
 
 const getHighlighter = (): Promise<Highlighter> => {
   highlighter ??= createHighlighter({ themes: [...new Set(Object.values(THEMES).flatMap((themes) => Object.values(themes)))], langs: [] })
+
   return highlighter
 }
 
@@ -40,11 +41,14 @@ const markBlock = (pre: Element): Block | undefined => {
   const code = pre.children.find((child) => isElement(child))
   const language = languageOf(code)
   const meta = code?.properties["dataMeta"]
+
   const marks = {
     ...(language === undefined ? {} : { dataLang: language }),
     ...(typeof meta === "string" && meta.split(/\s+/).includes("copy") ? { dataCopy: "" } : {})
   }
+
   Object.assign(pre.properties, marks)
+
   return code !== undefined && language !== undefined && isLanguage(language) ? { pre, code, language } : undefined
 }
 
@@ -52,13 +56,17 @@ const markBlock = (pre: Element): Block | undefined => {
 export const highlight = async (tree: Root, flavor: keyof typeof THEMES): Promise<void> => {
   const blocks = elements(tree).flatMap((element) => {
     const block = element.tagName === "pre" ? markBlock(element) : undefined
+
     return block === undefined ? [] : [block]
   })
+
   if (blocks.length === 0) {
     return
   }
+
   const shiki = await getHighlighter()
   await Promise.all([...new Set(blocks.map((block) => block.language))].map((language) => shiki.loadLanguage(language)))
+
   for (const { pre, code, language } of blocks) {
     // defaultColor: falseにして、明るい配色の色を、変数でない色の指定として入れさせない。入れると、暗い配色でも明るい色のままになる。
     const [highlighted] = shiki.codeToHast(toString(code).replace(/\n$/, ""), {
@@ -66,6 +74,7 @@ export const highlight = async (tree: Root, flavor: keyof typeof THEMES): Promis
       themes: THEMES[flavor],
       defaultColor: false
     }).children
+
     if (highlighted !== undefined && isElement(highlighted)) {
       const { dataLang, dataCopy } = pre.properties
       // shikiはclassを、hastの名前(className)でなくHTMLの名前(class)で書く。

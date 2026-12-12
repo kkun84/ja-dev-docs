@@ -24,7 +24,6 @@ export const notFound = (html?: string): Response =>
     status: NOT_FOUND,
     headers: {
       "content-type": `${html === undefined ? "text/plain" : "text/html"}; charset=utf-8`,
-      "x-robots-tag": "noindex",
       "cache-control": "no-store",
       ...SECURITY_HEADERS
     }
@@ -32,8 +31,8 @@ export const notFound = (html?: string): Response =>
 
 export const redirect = (location: string): Response => new Response(null, { status: MOVED_PERMANENTLY, headers: { location } })
 
-/** 翻訳をリクエストする画面。検索エンジンには載せない。 */
+/** 翻訳をリクエストする画面。 */
 export const requestPage = (html: string): Response =>
   new Response(html, {
-    headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex", "cache-control": "no-store", ...SECURITY_HEADERS }
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS }
   })

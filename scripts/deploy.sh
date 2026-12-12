@@ -2,6 +2,7 @@
 # ビルド済みのサイト(dist/)とWorkerを、cfのCLIでCloudflare Workersに出す。
 # D1のデータベースが無ければ作り、マイグレーションを当て、シークレットと一緒にデプロイする。
 # 先にpnpm buildでサイトをビルドしておく。
+# 見られる相手を絞るWAFのルールも、ここで合わせる。
 # 必要な環境変数: CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID
 # 任意: TURNSTILE_SITE_KEY、TURNSTILE_SECRET、DISPATCH_TOKEN
 set -euo pipefail
@@ -12,6 +13,9 @@ export CF_QUIET=1 NO_COLOR=1
 cf() { pnpm exec cf "$@"; }
 
 bash scripts/d1-migrate.sh "$DATABASE"
+
+# 新しい版を出す前に、日本以外とデータセンターとボットを止めるルールを置く。
+node src/entrypoints/node/firewall.ts
 
 # TurnstileのサイトキーはWorkerの設定に入るので、ここでWorkerをまとめ直す。
 node scripts/build-worker.ts

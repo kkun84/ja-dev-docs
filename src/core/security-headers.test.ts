@@ -12,4 +12,8 @@ describe("SECURITY_HEADERS", () => {
   it("ほかのサイトへ送るRefererを、オリジンだけにする", () => {
     expect(SECURITY_HEADERS["referrer-policy"]).toBe("strict-origin-when-cross-origin")
   })
+
+  it("どのページも検索エンジンに載せない", () => {
+    expect(SECURITY_HEADERS["x-robots-tag"]).toBe("noindex, nofollow")
+  })
 })

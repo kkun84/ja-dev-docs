@@ -5,6 +5,7 @@
 // ブランチごとのプレビュー(Worker Previews)は、同じWorkerの下に `cf previews deploy --prebuilt` で出す。
 // プレビューは本番の設定を引き継がないので、isPreviewのときの設定をここに書く。
 import { bindings, defineConfig, triggers } from "cf/config"
+import { SITE_HOSTS } from "./src/core/firewall.ts"
 
 // TurnstileのサイトキーはHTMLに出る公開の値。デプロイ時に環境変数で本物を渡す。
 // 無ければ、Cloudflareが用意しているテスト用のキーを使う。
@@ -17,7 +18,8 @@ export default defineConfig({
     entrypoint: "./src/entrypoints/worker/index.ts",
     // ja-dev-docs.keke.worksで公開する。keke.worksはCloudflareのDNSにあるので、証明書もCloudflareが発行する。
     // ja.keke.worksは以前のホスト名。ゾーンのリダイレクトルールでja-dev-docs.keke.worksへ転送するので、DNSのために残す。
-    domains: ["ja-dev-docs.keke.works", "ja.keke.works"],
+    // 見られる相手を絞るWAFのルールも、同じホスト名に掛ける(src/core/firewall.ts)。
+    domains: [...SITE_HOSTS],
     workersDev: false,
     // プレビューのURL(<プレビュー名>-ja-dev-docs.<サブドメイン>.workers.dev)だけを有効にする。本番のデプロイで反映される。
     // workers.devのプレビューには、CloudflareがX-Robots-Tag: noindexを付ける。

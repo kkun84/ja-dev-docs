@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { classifyGeminiFailure, geminiRequest, INSTRUCTIONS, parseGeminiResponse } from "./gemini.ts"
 
-const reply = (text: string, extra: object = {}): string =>
+const reply = (text: string, extra: { readonly finishReason?: string } = {}): string =>
   JSON.stringify({
     candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP", ...extra }],
     usageMetadata: { totalTokenCount: 3 }

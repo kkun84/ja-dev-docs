@@ -8,11 +8,13 @@ import { RequestQueue } from "./ports.ts"
 import { runJob } from "./run-job.ts"
 
 const VSCODE = "microsoft/vscode-docs"
+
 const files = {
   [`${VSCODE}:docs/a.md`]: "First page text.\n",
   [`${VSCODE}:docs/b.md`]: "Second page text.\n",
   [`${VSCODE}:docs/c.md`]: "Third page text.\n"
 }
+
 const A = "code.visualstudio.com/docs/a"
 const B = "code.visualstudio.com/docs/b"
 const MISSING = "code.visualstudio.com/docs/missing"
@@ -29,13 +31,15 @@ const run = (options: TestOptions, scenario: Scenario) =>
     const queue = yield* RequestQueue
     yield* Effect.forEach(scenario.queued ?? [], (page) => queue.add(page))
     const exit = yield* Effect.exit(passTime(runJob({ urls: scenario.urls ?? [], chain: ["a"] })))
+
     const states = yield* Effect.forEach([A, B, MISSING], (page) =>
       queue.status(page).pipe(Effect.map(Option.map((status) => status.state)), Effect.map(Option.getOrUndefined))
     )
+
     return { exit, states, queuedLeft: yield* queue.countQueued, record: yield* (yield* TestRecorder).read }
   }).pipe(Effect.provide(testLayer({ files, ...options })))
 
-const failureOf = (exit: Exit.Exit<unknown, unknown>): unknown =>
+const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
 
 describe("runJob: 列を処理する", () => {
@@ -64,9 +68,11 @@ describe("runJob: 列を処理する", () => {
   it.effect("1回の実行で訳すのは5ページまで。残っていれば、次の実行が要ることを伝える", () =>
     Effect.gen(function* () {
       const pages = Array.from({ length: 7 }, (_, index) => `code.visualstudio.com/docs/p${index}`)
+
       const many = Object.fromEntries(
         pages.map((page) => [`${VSCODE}:${page.replace("code.visualstudio.com/", "")}.md`, "Some page text.\n"])
       )
+
       const { record, queuedLeft } = yield* run({ files: many }, { queued: pages })
 
       expect(record.written.size).toBe(5)
@@ -108,6 +114,7 @@ describe("runJob: 列を処理する", () => {
     Effect.gen(function* () {
       const garbage = (_spec: string, segments: ReadonlyArray<Segment>) =>
         Effect.succeed({ translations: new Map(segments.map((segment) => [segment.id, "> 引用になる訳"])), finishReason: "STOP" })
+
       const { states } = yield* run({ translate: garbage }, { queued: [A] })
 
       expect(states[0]).toBe("failed")
@@ -120,6 +127,7 @@ describe("runJob: 列を処理する", () => {
         segments.some((segment) => segment.text.includes("First"))
           ? Effect.die("bug")
           : Effect.succeed({ translations: new Map(segments.map((segment) => [segment.id, `訳${segment.text}`])), finishReason: "STOP" })
+
       const { exit, states } = yield* run({ translate }, { queued: [A, B] })
 
       expect(exit).toStrictEqual(Exit.void)
@@ -144,6 +152,7 @@ describe("runJob: 列を処理する", () => {
         Effect.sleep("50 minutes").pipe(
           Effect.as({ translations: new Map(segments.map((segment) => [segment.id, `訳${segment.text}`])), finishReason: "STOP" })
         )
+
       const { states, record } = yield* run({ translate: slow }, { queued: [A, B] })
 
       expect(states.slice(0, 2)).toStrictEqual(["translated", "queued"])

@@ -5,9 +5,11 @@ import { parsePageUrl } from "../../core/source.ts"
 import { renderMarkdown } from "./markdown.ts"
 
 const codebasics = parsePageUrl("https://code.visualstudio.com/docs/editing/codebasics")
+
 if (codebasics === undefined) {
   throw new Error("原文のURLを解釈できない")
 }
+
 const origin = { page: codebasics, file: "docs/editing/codebasics.md" }
 const translated = new Set(["code.visualstudio.com/docs/editing/intellisense"])
 
@@ -34,6 +36,7 @@ describe("renderMarkdown", () => {
 
   it("見出しへのリンクには_を付け、脚注へのリンクは描画したIDのまま残す", async () => {
     const { tree } = await render("[保存](#hot-exit)と注[^1]\n\n[^1]: 補足\n")
+
     const links = elements(tree)
       .filter((element) => element.tagName === "a")
       .map((element) => String(element.properties.href))
@@ -45,9 +48,11 @@ describe("renderMarkdown", () => {
 
   it("訳があるページへのリンクはこのサイトへ、画像は原文のサイトの配信元へ書き換える", async () => {
     const { tree } = await render("[補完](intellisense.md) [検索](search.md)\n\n![画像](images/a.png)\n")
+
     const links = elements(tree)
       .filter((element) => element.tagName === "a")
       .map((element) => element.properties.href)
+
     const image = elements(tree).find((element) => element.tagName === "img")
 
     expect(links).toStrictEqual(["/code.visualstudio.com/docs/editing/intellisense", "https://code.visualstudio.com/docs/editing/search"])
@@ -66,10 +71,13 @@ describe("renderMarkdown", () => {
   // 色は配色ごとのCSS変数だけにし、どちらの色を使うかはCSSに選ばせる。変数でない色があると、暗い配色でも明るい色のまま出る。
   it("色付けした色は、明るい配色と暗い配色の変数だけで書く", async () => {
     const { tree } = await render('```json\n{ "a": 1 }\n```\n')
+
     const styles = elements(tree).flatMap((element) => {
       const style = element.properties.style
+
       return typeof style === "string" ? [style] : []
     })
+
     const names = styles.flatMap((style) => style.split(";").map((declaration) => declaration.split(":")[0]?.trim() ?? ""))
 
     expect(styles.length).toBeGreaterThan(1)
@@ -87,11 +95,14 @@ describe("renderMarkdown", () => {
 
 describe("Mermaidのページ", () => {
   const flowchart = parsePageUrl("https://mermaid.js.org/syntax/flowchart.html")
+
   if (flowchart === undefined) {
     throw new Error("原文のURLを解釈できない")
   }
+
   const renderMermaid = (markdown: string, originalHeadings: ReadonlyArray<string> = []) =>
     renderMarkdown(markdown, { origin: { page: flowchart, file: "docs/syntax/flowchart.md" }, originalHeadings, translated: new Set() })
+
   const diagram = "flowchart LR\n  A --> B"
 
   it("図の書き方を図の置き場所にし、直後の同じ見本はその前に出す", async () => {
@@ -123,9 +134,11 @@ describe("Mermaidのページ", () => {
 
 describe("VS Codeのリリースノート", () => {
   const release = parsePageUrl("https://code.visualstudio.com/updates/v1_146")
+
   if (release === undefined) {
     throw new Error("原文のURLを解釈できない")
   }
+
   const renderRelease = (markdown: string) =>
     renderMarkdown(markdown, { origin: { page: release, file: "release-notes/v1_146.md" }, originalHeadings: [], translated: new Set() })
 

@@ -28,17 +28,23 @@ const NOT_FOUND_TEMPLATE = "<main><h1>このURLは開けません</h1></main>"
 // Workerの外の世界。原文のリポジトリにはdocs/a.mdだけがある。外へ送った要求のURLを覚えておく。
 const setup = (world: World = {}) => {
   const calls: string[] = []
+
   const fetch: Fetch = (url) => {
     calls.push(url)
+
     if (url.startsWith("https://challenges.cloudflare.com/")) {
       return Promise.resolve(Response.json({ success: world.human ?? true }))
     }
+
     if (url.startsWith("https://api.github.com/")) {
       return Promise.resolve(new Response(null, { status: 204 }))
     }
+
     const found = url === "https://raw.githubusercontent.com/microsoft/vscode-docs/main/docs/a.md"
+
     return Promise.resolve(new Response(found ? "# A\n" : "Not Found", { status: found ? 200 : 404 }))
   }
+
   const env: Env = {
     DB: memoryD1Binding(),
     ASSETS: {
@@ -58,11 +64,15 @@ const setup = (world: World = {}) => {
     GITHUB_REF: "main",
     GITHUB_DISPATCH_TOKEN: "token"
   }
+
   const worker = createWorker(fetch)
+
   const get = (path: string, accept?: string) =>
     worker.fetch(new Request(`${ORIGIN}${path}`, accept === undefined ? {} : { headers: { accept } }), env)
+
   const post = (path: string, body: string) =>
     worker.fetch(new Request(`${ORIGIN}${path}`, { method: "POST", headers: { "cf-connecting-ip": "203.0.113.1" }, body }), env)
+
   return { calls, get, post, request: (page: string) => post("/api/request", JSON.stringify({ page, token: "token" })) }
 }
 
@@ -193,6 +203,7 @@ describe("そのほかの/api/", () => {
 describe("想定外の失敗", () => {
   it("内部の情報を出さずに、500で答える", async () => {
     const worker = createWorker(() => Promise.resolve(Response.json({ success: true })))
+
     const broken: Env = {
       DB: { prepare: () => ({ bind: () => ({ all: () => Promise.reject(new Error("secret detail")) }) }) },
       ASSETS: { fetch: () => Promise.resolve(new Response("", { status: 404 })) },
@@ -202,6 +213,7 @@ describe("想定外の失敗", () => {
       GITHUB_WORKFLOW: "w",
       GITHUB_REF: "main"
     }
+
     const response = await worker.fetch(new Request(`${ORIGIN}/api/status?page=${PAGE}`), broken)
 
     expect(response.status).toBe(500)

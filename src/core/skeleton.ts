@@ -18,15 +18,19 @@ const markOf = (node: Nodes): string | undefined => {
   if (node.type === "heading") {
     return `heading ${node.depth}`
   }
+
   if (node.type === "code") {
     return `code ${JSON.stringify([node.lang, node.meta, node.value])}`
   }
+
   if (node.type === "link" || node.type === "image") {
     return `${node.type} ${JSON.stringify([node.url, node.title])}`
   }
+
   if (node.type === "definition") {
     return `definition ${JSON.stringify([node.identifier, node.url, node.title])}`
   }
+
   if (
     node.type === "linkReference" ||
     node.type === "imageReference" ||
@@ -35,33 +39,41 @@ const markOf = (node: Nodes): string | undefined => {
   ) {
     return `${node.type} ${node.identifier}`
   }
+
   if (node.type === "html") {
     // HTMLの中の文は訳すので、タグだけを数える。
     return `html ${(node.value.match(/<[^>]*>/g) ?? []).join("")}`
   }
+
   if (node.type === "list") {
     return `list ${JSON.stringify([node.ordered, node.start, node.children.length])}`
   }
+
   if (node.type === "listItem") {
     return `item ${String(node.checked)}`
   }
+
   if (node.type === "table") {
     return `table ${JSON.stringify(node.align)}`
   }
+
   if (node.type === "tableRow") {
     return `row ${node.children.length}`
   }
+
   return PLAIN.has(node.type) ? node.type : undefined
 }
 
 const marks = (node: Nodes): ReadonlyArray<string> => {
   const mark = markOf(node)
   const inner = childrenOf(node).flatMap((child) => marks(child))
+
   // 段落の中のリンクは、順序を問わずに数える。日本語の語順で、1つの文の中のリンクの前後が原文と入れ替わることがあるため。
   const children =
     node.type === "paragraph"
       ? [...inner.filter((child) => !child.startsWith("link ")), ...inner.filter((child) => child.startsWith("link ")).toSorted()]
       : inner
+
   return [...(mark === undefined ? [] : [mark]), ...children]
 }
 

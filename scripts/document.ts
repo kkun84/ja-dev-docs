@@ -41,14 +41,9 @@ const ENTITIES: ReadonlyMap<string, string> = new Map([
 const unescapeAttribute = (value: string): string =>
   value.replaceAll(/&(?:quot|#39|lt|gt|amp);/g, (entity) => ENTITIES.get(entity) ?? entity)
 
-const parseProps = (name: string, value: string) =>
-  Effect.try({
-    try: () => JSON.parse(unescapeAttribute(value)) as unknown,
-    catch: (cause) => new IslandRenderError({ island: name, cause })
-  })
-
 const filled = (slot: string, key: string, island: Island): string => {
   const close = slot.lastIndexOf("</")
+
   return `${slot.slice(0, close)}${island.html}${slot.slice(close)}<script type="application/json" data-island-state="${key}">${island.state}</script>`
 }
 
@@ -60,29 +55,33 @@ export const fillIslands = (html: string, common: ReadonlyMap<string, Island>): 
   Effect.gen(function* () {
     const slots = [...html.matchAll(SLOT)]
     const counts = new Map<string, number>()
+
     const replacements = yield* Effect.forEach(slots, (match) => {
       const [slot, , name = "", props] = match
       const shared = common.get(name)
+
       if (shared !== undefined) {
         return Effect.succeed(filled(slot, name, shared))
       }
+
       if (props === undefined) {
         return Effect.succeed(slot)
       }
+
       const count = (counts.get(name) ?? 0) + 1
       counts.set(name, count)
       const key = `${name}-${count}`
-      return parseProps(name, props).pipe(
-        Effect.flatMap((decoded) => renderIsland(name, decoded, key)),
-        Effect.map((island) => filled(slot, key, island))
-      )
+
+      return renderIsland(name, unescapeAttribute(props), key).pipe(Effect.map((island) => filled(slot, key, island)))
     })
+
     let result = ""
     let last = 0
     slots.forEach((match, index) => {
       result += html.slice(last, match.index) + (replacements[index] ?? match[0])
       last = match.index + match[0].length
     })
+
     return result + html.slice(last)
   })
 

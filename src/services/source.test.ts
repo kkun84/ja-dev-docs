@@ -16,15 +16,18 @@ const fixtures: Readonly<Record<string, string>> = Object.fromEntries(
     .filter((entry) => entry.isFile())
     .map((entry) => {
       const path = `${entry.parentPath}/${entry.name}`.slice(directory.pathname.length)
+
       return [`${GITHUB}:${path}`, readFileSync(new URL(path, directory), "utf8")]
     })
 )
 
 const refOf = (url: string): PageRef => {
   const ref = parsePageUrl(url)
+
   if (ref === undefined) {
     throw new Error(`unsupported URL in the test: ${url}`)
   }
+
   return ref
 }
 
@@ -32,11 +35,13 @@ const expandPage = (url: string, options: TestOptions = {}) => {
   const ref = refOf(url)
   const file = ref.source.candidates(ref.path).find((candidate) => `${GITHUB}:${candidate}` in (options.files ?? fixtures)) ?? ""
   const text = (options.files ?? fixtures)[`${GITHUB}:${file}`] ?? ""
+
   return expandGithubLiquid(text, ref, "main").pipe(Effect.provide(testLayer({ files: fixtures, ...options })))
 }
 
 const echo = (segments: ReadonlyArray<{ readonly id: number; readonly text: string }>) =>
   new Map(segments.map((segment) => [segment.id, segment.text]))
+
 const fake = (segments: ReadonlyArray<{ readonly id: number; readonly text: string }>) =>
   new Map(segments.map((segment) => [segment.id, segment.text.replace(/^((?:<[^>]+>)*)/, "$1訳")]))
 
@@ -46,6 +51,7 @@ const NO_VALUES: ReadonlyMap<string, string> = new Map()
 const translateWith = (text: string, translate: typeof echo) => {
   const plan = planPage(text, { seed: "test", variables: (path) => NO_VALUES.get(path) })
   const verdict = judge(plan, plan.segments, translate(plan.segments))
+
   return { verdict, markdown: renderPage(plan, verdict.accepted, { glossary: {} }) }
 }
 
@@ -85,6 +91,7 @@ describe("expandGithubLiquid: 原文のページ", () => {
       const page = yield* expandPage(
         "docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/using-the-github-mcp-server-from-copilot-chat"
       )
+
       const { verdict, markdown } = translateWith(page.text, fake)
 
       expect(page.unresolved).toStrictEqual([])
@@ -101,6 +108,7 @@ describe("expandGithubLiquid: 原文のページ", () => {
       const page = yield* expandPage(
         "docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/renaming-a-branch"
       )
+
       const { markdown } = translateWith(page.text, fake)
 
       expect(page.unresolved).toStrictEqual([])
@@ -179,6 +187,7 @@ describe("loadVariables", () => {
   it.effect("値のLiquidを読者の版で展開し、展開できない値は決めない", () =>
     Effect.gen(function* () {
       const ref = refOf("docs.github.com/en/x")
+
       const resolve = yield* loadVariables(
         "{% data variables.product.prodname %} {% data variables.copilot.broken %}",
         ref.source,

@@ -18,9 +18,11 @@ const record: TranslationRecord = {
   untranslated: [],
   headings: []
 }
+
 const stored = (...pages: ReadonlyArray<string>) => pages.map((page) => ({ page, markdown: "# 題名\n", record: encodeRecord(record) }))
 
 const VSCODE_TOC = "microsoft/vscode-docs:docs/toc.json"
+
 const toc = JSON.stringify([
   {
     name: "Editor",
@@ -38,11 +40,16 @@ const refresh = (options: TestOptions) =>
   Effect.gen(function* () {
     const names = yield* refreshNavs()
     const { navs } = yield* (yield* TestRecorder).read
+
     const decoded = yield* Effect.forEach([...navs], ([name, json]) =>
       Schema.decodeEffect(Schema.fromJsonString(NavTreeSchema))(json).pipe(Effect.map((tree) => [name, tree] as const))
     )
+
     return { names, navs: new Map(decoded) }
   }).pipe(Effect.provide(testLayer(options)))
+
+// ナビゲーションの題名だけを、入れ子のまま並べたもの。
+type TitleTree = ReadonlyArray<readonly [string, TitleTree]>
 
 const failureOf = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
@@ -133,7 +140,8 @@ describe("refreshNavs", () => {
           ...github("get-started/a/b/c/d", "title: D")
         }
       })
-      const titles = (items: ReadonlyArray<NavItem>): unknown => items.map((item) => [item.title, titles(item.children)])
+
+      const titles = (items: ReadonlyArray<NavItem>): TitleTree => items.map((item) => [item.title, titles(item.children)])
 
       expect(titles(navs.get("docs.github.com/en/get-started")?.items ?? [])).toStrictEqual([["get-started/a", [["B", [["C", []]]]]]])
     })
@@ -170,7 +178,8 @@ describe("refreshNavs", () => {
     Effect.gen(function* () {
       const exit = yield* Effect.exit(refresh({ stored: stored("docs.github.com/en/copilot/overview") }))
 
-      expect(failureOf(exit)).toMatchObject({ _tag: "SourceNotFound", page: "docs.github.com/en/copilot" })
+      expect(failureOf(exit)).toBeInstanceOf(SourceNotFound)
+      expect(failureOf(exit)).toMatchObject({ page: "docs.github.com/en/copilot" })
     })
   )
 })

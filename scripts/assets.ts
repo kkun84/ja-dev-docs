@@ -39,14 +39,17 @@ export const writeAssets = async (root: string, out: string): Promise<void> => {
   // VS Codeのアイコンのフォント(CC-BY-4.0)。CSSとフォントと使用許諾を、そのまま同じサイトから配る。
   const codicons = dirname(createRequire(import.meta.url).resolve("@vscode/codicons/package.json"))
   await mkdir(join(out, dirname(CODICONS)), { recursive: true })
+
   for (const file of ["dist/codicon.css", "dist/codicon.ttf", "LICENSE"]) {
     await cp(join(codicons, file), join(out, dirname(CODICONS), file.replace(/^dist\//, "")))
   }
 
   const { index } = await pagefind.createIndex({})
+
   if (index === undefined) {
     throw new Error("Pagefindの索引を作れませんでした")
   }
+
   await index.addDirectory({ path: out })
   await index.writeFiles({ outputPath: join(out, "pagefind") })
   await pagefind.close()

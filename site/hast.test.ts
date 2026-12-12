@@ -27,12 +27,14 @@ const renderNodes = (nodes: ReadonlyArray<RootContent>, options: Options = {}) =
           })
         )
     })
+
     return (yield* HtmlServer.renderToHtml(Body, {}, { static: true })).html
   })
 
 const render = (markdown: string, options: Options = {}) =>
   Effect.gen(function* () {
     const tree = yield* Effect.promise(() => toHast(markdown))
+
     return yield* renderNodes(tree.children, options)
   })
 
@@ -126,6 +128,7 @@ describe("hastView", () => {
   it.effect("GitHubのアラートの囲みは、種類ごとの目印と見出しの目印を付けたまま組み直す", () =>
     Effect.gen(function* () {
       const kinds = ["note", "tip", "important", "warning", "caution"]
+
       const html = yield* render(
         kinds.map((kind) => `<div class="callout callout-${kind}"><p class="callout-title">見出し</p>\n\n本文\n\n</div>\n`).join("\n")
       )
@@ -139,6 +142,7 @@ describe("hastView", () => {
   it.effect("Mermaidの図の置き場所は、図の書き方を文字のまま持つ", () =>
     Effect.gen(function* () {
       const source = 'flowchart LR\n  A["<b>x</b>"] --> B\n'
+
       const html = yield* renderNodes(
         [
           {
@@ -310,6 +314,7 @@ describe("hastView", () => {
       const icons = new Map<string, Icon>([
         ["gear", { width: 16, height: 16, paths: [{ d: "M0 0h16v16H0z", fillRule: undefined, clipRule: undefined }] }]
       ])
+
       const html = yield* render(
         '<p><span class="octicon" data-octicon="gear" aria-label="設定"></span>と<span class="octicon" data-octicon="none" aria-label=""></span></p>\n',
         { icons }
@@ -328,6 +333,7 @@ describe("hastView", () => {
       const icons = new Map<string, Icon>([
         ["copilot", { width: 16, height: 16, paths: [{ d: "M1 1h1", fillRule: undefined, clipRule: undefined }] }]
       ])
+
       const html = yield* render(
         '<p><code>Explain</code><a class="ghd-prompt" href="https://github.com/copilot?prompt=Explain" aria-label="Run this prompt in Copilot Chat"></a><a class="ghd-prompt" href="https://example.com/" aria-label="x"></a></p>\n',
         { icons }

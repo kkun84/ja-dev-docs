@@ -46,10 +46,17 @@ const OUTCOME_STATES = { translated: "translated", requeue: "queued", failed: "f
   Outcome["kind"],
   RequestState
 >
+
 const MAX_ERROR_LENGTH = 500
 
 /** 結果から、行の次の状態と、残す理由を決める。 */
-export const afterOutcome = (outcome: Outcome): { readonly state: RequestState; readonly error: string | null } => ({
+/** 列の行の、次の状態と残す理由。 */
+interface NextRow {
+  readonly state: RequestState
+  readonly error: string | null
+}
+
+export const afterOutcome = (outcome: Outcome): NextRow => ({
   state: OUTCOME_STATES[outcome.kind],
   error: outcome.kind === "translated" ? null : outcome.reason.slice(0, MAX_ERROR_LENGTH)
 })

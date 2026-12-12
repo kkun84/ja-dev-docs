@@ -9,10 +9,12 @@ const platforms = [
   { value: "windows", label: "Windows" },
   { value: "linux", label: "Linux" }
 ]
+
 const tools = [
   { value: "cli", label: "GitHub CLI" },
   { value: "webui", label: "Web browser" }
 ]
+
 const nothing = { query: undefined, cookie: undefined, os: "other" }
 const current = Locator.attr("aria-current", "page")
 
@@ -27,11 +29,14 @@ interface Props {
 const play = (props: Props) =>
   Effect.gen(function* () {
     const shown = yield* Ref.make<Shown>([])
+
     const preference = Layer.succeed(PickerPreference, {
       read: () => Effect.succeed(nothing),
       show: (scope, value, remember) => Ref.update(shown, (all) => [...all, { scope, value, remember }])
     })
+
     const view = yield* HtmlPlay.make(Picker, props).pipe(Effect.provide(Layer.mergeAll(preference, TestHost.layer())))
+
     return { view, shown: Ref.get(shown) }
   })
 

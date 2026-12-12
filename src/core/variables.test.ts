@@ -58,6 +58,7 @@ describe("variableResolver: 展開した値", () => {
     ],
     ["copilot", "plan: 'Plan {% data variables.product.unknown %}'\nlater: '{% data variables.product.prodname %}!'\n"]
   ])
+
   const resolve = variableResolver(
     files,
     new Map([

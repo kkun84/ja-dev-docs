@@ -12,6 +12,7 @@ import { runMain } from "./runtime.ts"
 
 const environment = process.env
 const token = environment["DISPATCH_TOKEN"]
+
 const options = {
   fetch,
   repo: environment["GITHUB_REPOSITORY"] ?? "kkun84/ja-dev-docs",
@@ -25,12 +26,16 @@ runMain(
     const probe = token === undefined || token === "" ? undefined : Option.getOrUndefined(yield* probeDispatchToken(options))
     const verdict = judgeDispatchToken(token, probe, new Date(yield* Clock.currentTimeMillis))
     const message = describeVerdict(verdict)
+
     if (!needsAttention(verdict)) {
       process.stdout.write(`${message}\n`)
+
       return 0
     }
+
     // Actionsの画面の注釈にも出す。
     process.stdout.write(`::error title=DISPATCH_TOKEN::${message}\n`)
+
     return 1
   })
 )

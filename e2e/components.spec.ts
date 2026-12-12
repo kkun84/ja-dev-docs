@@ -81,6 +81,7 @@ const visible = async (page: Page, shown: string): Promise<void> => {
   await Promise.all(
     ["Mac", "Windows", "Linux"].map((name) => {
       const text = page.getByText(`${name}の手順`)
+
       return name === shown ? expect(text).toBeVisible() : expect(text).toBeHidden()
     })
   )
@@ -253,6 +254,7 @@ test.describe("コードブロックのコピー", () => {
 })
 
 const FLOWCHART = "flowchart LR\n  A[開始] --> B[終了]"
+
 const DIAGRAM = `\`\`\`mermaid
 ${FLOWCHART}
 \`\`\`
@@ -275,10 +277,12 @@ test.describe("本文の幅", () => {
     const body = await page.locator(".markdown-body").boundingBox()
     const media = await Promise.all(["video", "img"].map((tag) => page.locator(`.markdown-body ${tag}`).boundingBox()))
     expect(body).not.toBeNull()
+
     for (const box of media) {
       expect(box).not.toBeNull()
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((body?.x ?? 0) + (body?.width ?? 0) + 1)
     }
+
     const video = media[0]
     expect((video?.width ?? 0) / (video?.height ?? 1)).toBeCloseTo(16 / 9, 1)
   })
@@ -453,6 +457,7 @@ test.describe("GitHub Docsの記事の頭", () => {
       permissions: "Organizationの**所有者**",
       product: "GitHub Copilot Business"
     })
+
     await serve(page, "github", html)
     await page.goto(SAMPLE_PATHS.github)
 
@@ -477,6 +482,7 @@ test.describe("GitHub Docsのカテゴリのページ", () => {
         { path: "/get-started/learning-about-github/githubs-plans", title: "GitHubのプラン", intro: undefined }
       ]
     })
+
     await serve(page, "github", html)
     await page.goto(SAMPLE_PATHS.github)
 

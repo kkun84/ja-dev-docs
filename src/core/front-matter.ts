@@ -20,20 +20,19 @@ const FrontMatter = Schema.Struct({
   children: Schema.optional(Schema.Array(Schema.String)),
   versions: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
 })
+
 type FrontMatter = typeof FrontMatter.Type
 
 const decodeFrontMatter = Schema.decodeUnknownOption(FrontMatter)
 
-const parseOrUndefined = (yaml: string): unknown => {
+/** フロントマター(`---`の間)を読む。YAMLとして読めないか、形が違えば`undefined`。 */
+export const readFrontMatter = (front: string): FrontMatter | undefined => {
   try {
-    return parseYaml(yaml)
+    return Option.getOrUndefined(decodeFrontMatter(parseYaml(front)))
   } catch {
     return undefined
   }
 }
-
-/** フロントマター(`---`の間)を読む。YAMLとして読めないか、形が違えば`undefined`。 */
-export const readFrontMatter = (front: string): FrontMatter | undefined => Option.getOrUndefined(decodeFrontMatter(parseOrUndefined(front)))
 
 /** Liquidを展開してから訳すキーと、その値。 */
 export const liquidFields = (front: FrontMatter): ReadonlyMap<string, string> => {
@@ -44,6 +43,7 @@ export const liquidFields = (front: FrontMatter): ReadonlyMap<string, string> =>
     ["permissions", front.permissions],
     ["product", front.product]
   ]
+
   return new Map(fields.flatMap(([key, value]) => (value === undefined ? [] : [[key, value] as const])))
 }
 
@@ -55,20 +55,25 @@ export const replaceFields = (front: string, values: ReadonlyMap<string, string>
   const lines = front.split("\n")
   const out: string[] = []
   const written = new Set<string>()
+
   for (let index = 0; index < lines.length; index += 1) {
     const key = capture(/^(\w+):/.exec(lines[index] ?? ""), 1)
     const value = values.get(key)
+
     if (value === undefined) {
       out.push(lines[index] ?? "")
       continue
     }
+
     out.push(`${key}: ${JSON.stringify(value)}`)
     written.add(key)
+
     while (/^(?:[ \t]|$)/.test(lines[index + 1] ?? "x") && index + 1 < lines.length) {
       index += 1
     }
   }
-  return [...out, ...[...values].filter(([key]) => !written.has(key)).map(([key, value]) => `${key}: ${JSON.stringify(value)}`)].join("\n")
+
+  return [...out, ...[...values].flatMap(([key, value]) => (written.has(key) ? [] : [`${key}: ${JSON.stringify(value)}`]))].join("\n")
 }
 
 /** ページが読者の版(fpt)にあるか。`versions`の`feature`は、機能の名前で引いて決める。 */
@@ -78,9 +83,11 @@ export const inFreeProTeam = (front: FrontMatter, featureEnabled: (name: string)
 /** `versions`の`feature`に書かれた機能の名前。 */
 export const versionFeatures = (front: FrontMatter): ReadonlyArray<string> => {
   const feature = front.versions?.["feature"]
+
   if (typeof feature === "string") {
     return [feature]
   }
+
   return Array.isArray(feature) ? feature.filter((name): name is string => typeof name === "string") : []
 }
 
@@ -100,6 +107,7 @@ export const childPagesMarkdown = (children: ReadonlyArray<ChildPage>): string =
   children
     .map(({ href, title, intro }) => {
       const link = `* [${title}](${href})`
+
       return intro === undefined ? link : `${link}\n\n  ${intro.replaceAll("\n", "\n  ")}`
     })
     .join("\n")

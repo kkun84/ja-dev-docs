@@ -69,6 +69,7 @@ const prefixOf = (line: string): string => capture(CONTINUATION_PREFIX.exec(line
 const maskTag = (tag: string, masker: Masker, options: MaskOptions): string => {
   const path = VARIABLE.exec(tag)?.[1]
   const value = path === undefined ? undefined : options.variables(path)
+
   return value === undefined ? masker.put("liquid", tag) : masker.put("variable", tag, value)
 }
 
@@ -79,10 +80,13 @@ const maskTag = (tag: string, masker: Masker, options: MaskOptions): string => {
 const maskDirectives = (body: string, masker: Masker, options: MaskOptions): string =>
   mapLinesOutsideFences(body, (line) => {
     const match = DIRECTIVE.exec(line)
+
     if (match === null) {
       return line
     }
+
     const tag = capture(match, 2).replaceAll(DATA_VARIABLE, (variable) => maskTag(variable, masker, options))
+
     return `\n${capture(match, 1)}${masker.put("directive", tag)}\n`
   })
 
@@ -90,6 +94,7 @@ const maskDirectives = (body: string, masker: Masker, options: MaskOptions): str
 const maskKeybindings = (body: string, masker: Masker, keybinding: (command: string) => Keybinding | undefined): string =>
   body.replaceAll(/(`?)\bkb\(([\w.-]+)\)\1/g, (all, _tick: string, command: string) => {
     const keys = keybinding(command)
+
     return masker.put("kbd", all, keys === undefined ? `keyboard shortcut for the command ${command}` : `keyboard shortcut ${keys.win}`)
   })
 
@@ -97,9 +102,11 @@ const maskKeybindings = (body: string, masker: Masker, keybinding: (command: str
 export const maskBlocks = (body: string, masker: Masker, options: MaskOptions): string => {
   const withoutComments = body.replaceAll(/<!--[\s\S]*?-->/g, (comment) => masker.put("comment", comment))
   const withoutLiquid = maskDirectives(withoutComments, masker, options).replaceAll(LIQUID, (tag) => maskTag(tag, masker, options))
+
   const withoutFeatures = withoutLiquid.replaceAll(/`feature\(([\w-]+)\)`/g, (all, id: string) =>
     masker.put("feature", all, `status badge of the feature ${id}`)
   )
+
   return options.keybinding === undefined ? withoutFeatures : maskKeybindings(withoutFeatures, masker, options.keybinding)
 }
 
@@ -130,10 +137,12 @@ interface Collector {
 // 行をつなぐ。硬い改行(行末の空白2つか\)は、改行と次の行の字下げごと目印にして保つ。
 const joinLines = (lines: ReadonlyArray<string>, first: number, masker: Masker): string => {
   let text = ""
+
   for (let index = first; index < lines.length; index += 1) {
     const raw = lines[index] ?? ""
     const prefix = index === 0 ? "" : prefixOf(raw)
     const isLast = index === lines.length - 1
+
     if (index > first) {
       const hardBreak = HARD_BREAK.exec(text)?.[1]
       text =
@@ -141,15 +150,18 @@ const joinLines = (lines: ReadonlyArray<string>, first: number, masker: Masker):
           ? `${text} `
           : text.slice(0, -hardBreak.length) + masker.put("break", `${hardBreak}\n${prefix}`, "line break")
     }
+
     const line = raw.slice(prefix.length)
     text += isLast ? line.trimEnd() : line.replace(/[ \t]+$/, (spaces) => (spaces.length >= 2 ? spaces : ""))
   }
+
   return text.trim()
 }
 
 // 範囲の先頭が[!NOTE]の行なら、その行と、次の行の字下げや>を、訳さずに残す部分として切り出す。
 const alertHead = (lines: ReadonlyArray<string>): string => {
   const [first, second] = lines
+
   return first !== undefined && second !== undefined && ALERT.test(first.trim()) ? `${first}\n${prefixOf(second)}` : ""
 }
 
@@ -159,9 +171,11 @@ const add = (collector: Collector, from: number, end: number, kind: SegmentKind)
   const start = from + head.length
   // 行内コードやURLを目印にした後で、訳す文字が残っているかを見る。コードだけの表のセルなどは、モデルに渡さない。
   const text = maskInline(joinLines(lines, head === "" ? 0 : 1, collector.masker), collector.masker)
+
   if (!hasText(text)) {
     return
   }
+
   const segment = { id: collector.segments.length + 1, text }
   collector.segments.push(segment)
   collector.kinds.set(segment.id, kind)
@@ -171,6 +185,7 @@ const add = (collector: Collector, from: number, end: number, kind: SegmentKind)
 const offsets = (node: Nodes): readonly [start: number, end: number] | undefined => {
   const start = node.position?.start.offset
   const end = node.position?.end.offset
+
   return start === undefined || end === undefined ? undefined : [start, end]
 }
 
@@ -179,31 +194,39 @@ const addHeading = (collector: Collector, node: Heading): void => {
     collector.masker.unmask(toString(node), (masked) => (masked.kind === "variable" ? masked.meaning : masked.original))
   )
   const range = offsets(node)
+
   if (range === undefined) {
     return
   }
+
   const [start, end] = range
   const source = collector.masked.slice(start, end)
   const atx = /^#{1,6}[ \t]+/.exec(source)
+
   if (atx === null) {
     // Setext見出しは、下線の行を残す。
     add(collector, start, start + source.split("\n").slice(0, -1).join("\n").length, "heading")
+
     return
   }
+
   // #の後ろから、閉じの#の手前までを差し替える。
   add(collector, start + atx[0].length, end - (/[ \t]+#+[ \t]*$/.exec(source)?.[0].length ?? 0), "heading")
 }
 
 const addCell = (collector: Collector, node: TableCell): void => {
   const range = offsets(node)
+
   if (range === undefined) {
     return
   }
+
   // セルの範囲には前後の|と空白が含まれるので除く。
   const [start, end] = range
   const raw = collector.masked.slice(start, end)
   const lead = /^\|?[ \t]*/.exec(raw)?.[0].length ?? 0
   const trail = /[ \t]*\|?[ \t]*$/.exec(raw.slice(lead))?.[0].length ?? 0
+
   if (raw.length - lead - trail > 0) {
     add(collector, start + lead, end - trail, "cell")
   }
@@ -213,19 +236,24 @@ const addCell = (collector: Collector, node: TableCell): void => {
 // <pre>や<script>の中はコードなので訳さない。引用の中の行は、行頭の>を除いて渡す。
 const addHtml = (collector: Collector, node: Html): void => {
   const range = offsets(node)
+
   if (range === undefined) {
     return
   }
+
   let [offset] = range
   let inRaw = false
+
   for (const [index, line] of collector.masked.slice(range[0], range[1]).split("\n").entries()) {
     const prefix = index === 0 ? capture(/^[ \t]*/.exec(line), 0) : prefixOf(line)
     const content = line.slice(prefix.length)
     const opens = RAW_HTML_START.test(content)
     const closes = RAW_HTML_END.test(content)
+
     if (!inRaw && !opens && content.trim() !== "") {
       add(collector, offset + prefix.length, offset + line.trimEnd().length, "html")
     }
+
     inRaw = opens && !closes ? true : inRaw && !closes
     offset += line.length + 1
   }
@@ -241,6 +269,7 @@ const walk = (collector: Collector, node: Nodes, parentIsBlockContainer: boolean
     addHeading(collector, node)
   } else if (node.type === "paragraph") {
     const range = offsets(node)
+
     if (range !== undefined) {
       add(collector, range[0], range[1], "paragraph")
     }
@@ -263,6 +292,7 @@ export const prepare = (body: string, masker: Masker, options: MaskOptions): Pre
   const masked = maskBlocks(body, masker, options)
   const collector: Collector = { masked, masker, ranges: [], segments: [], kinds: new Map(), headings: [] }
   walk(collector, parseMarkdown(masked), true)
+
   return collector
 }
 
@@ -270,10 +300,12 @@ export const prepare = (body: string, masker: Masker, options: MaskOptions): Pre
 export const assemble = (prepared: Prepared, translations: ReadonlyMap<number, string>): string => {
   let out = ""
   let position = 0
+
   for (const range of prepared.ranges.toSorted((left, right) => left.start - right.start)) {
     out += prepared.masked.slice(position, range.start - range.head.length) + range.head
     out += translations.get(range.segment.id) ?? range.original
     position = range.end
   }
+
   return out + prepared.masked.slice(position)
 }

@@ -19,12 +19,15 @@ const githubNavName = (product: string): string => `docs.github.com/en/${product
 /** VS Codeのドキュメントのナビゲーションを、原文のリポジトリの`docs/toc.json`から作る。 */
 const fetchVscodeNav = Effect.fn("fetchVscodeNav")(function* (source: Source) {
   const text = yield* (yield* SourceRepository).read(source.repo, source.branch, VSCODE_TOC)
+
   if (Option.isNone(text)) {
     return yield* new SourceNotFound({ page: `${source.repo}/${VSCODE_TOC}` })
   }
+
   const toc = yield* Schema.decodeEffect(Schema.fromJsonString(VscodeTocSchema))(text.value).pipe(
     Effect.mapError((issue) => new SourceUnavailable({ url: `${source.repo}/${VSCODE_TOC}`, detail: String(issue) }))
   )
+
   return vscodeNav(toc)
 })
 
@@ -47,18 +50,23 @@ const readGithubPage = (
   Effect.gen(function* () {
     const found = yield* readFirst(source.repo, source.branch, source.candidates(path))
     const entry = Option.flatMap(found, (file) => githubNavEntry(file.text))
+
     if (Option.isNone(entry)) {
       return Option.none()
     }
+
     const children: GithubPage[] = []
+
     if (depth < MAX_GITHUB_DEPTH) {
       for (const child of entry.value.children) {
         const page = yield* readGithubPage(source, `${path}/${child.replaceAll(/^\/+|\/+$/g, "")}`, depth + 1)
+
         if (Option.isSome(page)) {
           children.push(page.value)
         }
       }
     }
+
     return Option.some({ path, title: entry.value.title, children })
   })
 
@@ -74,31 +82,38 @@ const toNavItem = (page: GithubPage, resolve: (path: string) => string): NavItem
 /** GitHub Docsの製品(`get-started`など)のナビゲーションを、原文の`index.md`の`children`をたどって作る。 */
 const fetchGithubNav = Effect.fn("fetchGithubNav")(function* (source: Source, product: string) {
   const found = yield* readGithubPage(source, product, 1)
+
   if (Option.isNone(found)) {
     return yield* new SourceNotFound({ page: githubNavName(product) })
   }
+
   const root = found.value
   const resolver = yield* loadVariables(titlesOf(root).join("\n"), source, source.branch)
   const resolve = (title: string): string => replaceVariables(title, resolver)
+
   const tree: NavTree = {
     title: resolve(root.title ?? product),
     page: `docs.github.com/en/${product}`,
     items: root.children.map((child) => toNavItem(child, resolve))
   }
+
   return tree
 })
 
 /** 訳したページから、ナビゲーションが要る原文のサイトと製品を決める。 */
 const navNamesFor = (pages: ReadonlyArray<string>): ReadonlyArray<string> => {
   const names = new Set<string>()
+
   for (const page of pages) {
     const github = /^docs\.github\.com\/en\/([^/]+)/.exec(page)
+
     if (page.startsWith("code.visualstudio.com/docs/")) {
       names.add(VSCODE_NAV)
     } else if (github !== null) {
       names.add(githubNavName(github[1] ?? ""))
     }
   }
+
   return [...names].toSorted()
 }
 
@@ -106,7 +121,9 @@ const fetchNav = (name: string) => {
   if (name === VSCODE_NAV && VSCODE !== undefined) {
     return fetchVscodeNav(VSCODE)
   }
+
   const product = /^docs\.github\.com\/en\/(.+)$/.exec(name)?.[1]
+
   return product === undefined || GITHUB === undefined ? Effect.fail(new SourceNotFound({ page: name })) : fetchGithubNav(GITHUB, product)
 }
 
@@ -120,9 +137,11 @@ const encodeNav = Schema.encodeEffect(Schema.fromJsonString(NavTreeSchema))
 export const refreshNavs = Effect.fn("refreshNavs")(function* () {
   const store = yield* TranslationStore
   const names = navNamesFor((yield* store.list).map((stored) => stored.page))
+
   for (const name of names) {
     const tree = yield* fetchNav(name)
     yield* store.writeNav(name, yield* encodeNav(tree))
   }
+
   return names
 })

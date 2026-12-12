@@ -18,6 +18,7 @@ const play = (index: SiteIndex["Service"], open: PageOpener["Service"]["open"] =
 /** 開いたページを覚える。 */
 const recordOpened = Effect.gen(function* () {
   const opened = yield* Ref.make<ReadonlyArray<string>>([])
+
   return { open: (url: string) => Ref.update(opened, (all) => [...all, url]), opened: Ref.get(opened) }
 })
 

@@ -15,6 +15,7 @@ const run = <A, E>(
 ) =>
   Effect.gen(function* () {
     const result = yield* effect
+
     return { result, record: yield* (yield* TestRecorder).read, status: Option.getOrUndefined(yield* (yield* RequestQueue).status(PAGE)) }
   }).pipe(Effect.provide(testLayer({ files, ...options })))
 
@@ -93,8 +94,10 @@ describe("requestTranslation", () => {
           (page) => queue.add(page),
           { discard: true }
         )
+
         return yield* requestTranslation(request)
       })
+
       const { result } = yield* run({}, fill)
 
       expect(result).toStrictEqual({ kind: "rejected", reason: "daily-limit" })

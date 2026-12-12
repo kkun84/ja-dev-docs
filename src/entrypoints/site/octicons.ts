@@ -45,6 +45,7 @@ const allIcons = (): ReadonlyMap<string, Icon> => {
     loaded = new Map(
       Object.entries(data).flatMap(([name, { heights }]) => {
         const icon = heights[HEIGHT]
+
         return icon === undefined
           ? []
           : [
@@ -64,15 +65,18 @@ const allIcons = (): ReadonlyMap<string, Icon> => {
       })
     )
   }
+
   return loaded
 }
 
 /** 名前のアイコン。知らない名前は含めない。 */
 export const octicons = (names: Iterable<string>): ReadonlyMap<string, Icon> => {
   const all = allIcons()
+
   return new Map(
     [...new Set(names)].flatMap((name) => {
       const icon = all.get(name)
+
       return icon === undefined ? [] : [[name, icon] as const]
     })
   )

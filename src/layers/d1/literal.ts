@@ -5,6 +5,7 @@ export const sqlLiteral = (value: SqlValue): string => {
   if (value === null) {
     return "NULL"
   }
+
   return typeof value === "number" && Number.isFinite(value) ? String(value) : `'${String(value).replaceAll("'", "''")}'`
 }
 

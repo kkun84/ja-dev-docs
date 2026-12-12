@@ -15,7 +15,9 @@ const MIGRATIONS_DIRECTORY = join(ROOT, "migrations")
 export const TURNSTILE_ALWAYS_PASSES = "1x0000000000000000000000000000000AA"
 
 type WorkerOptions = MiniflareOptions["workers"][number]
+
 type Config = WorkerOptions["config"]
+
 // Miniflareの`Request`と`Response`はundiciのもので、Node.jsの組み込みとは型が違う。
 export type Outbound = (request: MiniflareRequest) => MiniflareResponse | Promise<MiniflareResponse>
 
@@ -35,9 +37,11 @@ const isConfig = (value: unknown): value is Config =>
 
 const readWorkerConfig = (): Record<string, unknown> => {
   const parsed: unknown = JSON.parse(readFileSync(join(WORKER_DIRECTORY, "worker.config.json"), "utf8"))
+
   if (!isRecord(parsed)) {
     throw new TypeError("worker.config.json を読めません。先に node scripts/build-worker.ts を実行してください")
   }
+
   return parsed
 }
 
@@ -54,41 +58,50 @@ const localManifest = (manifest: unknown): Record<string, unknown> => {
   if (!isRecord(manifest) || !isRecord(manifest["modules"])) {
     throw new TypeError("worker.config.json に manifest.modules がありません")
   }
+
   const modules = Object.fromEntries(
     Object.entries(manifest["modules"]).map(([path, module]) => [
       path,
       { ...(isRecord(module) ? module : {}), contents: readFileSync(join(WORKER_DIRECTORY, "bundle", path), "utf8") }
     ])
   )
+
   return { mainModule: manifest["mainModule"], modules }
 }
 
 const applyMigrations = async (miniflare: Miniflare): Promise<void> => {
   const database = await miniflare.getD1Database("DB")
+
   const files = readdirSync(MIGRATIONS_DIRECTORY)
     .filter((file) => file.endsWith(".sql"))
     .toSorted()
+
   for (const file of files) {
     const statements = readFileSync(join(MIGRATIONS_DIRECTORY, file), "utf8")
       .split(";")
       .map((statement) => statement.trim())
       .filter((statement) => statement.split("\n").some((line) => line.trim() !== "" && !line.trim().startsWith("--")))
+
     await database.batch(statements.map((statement) => database.prepare(statement)))
   }
 }
 
 export const startLocalWorker = async (options: LocalWorkerOptions = {}): Promise<Miniflare> => {
   const { env, manifest, assets, ...rest } = readWorkerConfig()
+
   const config = {
     ...rest,
     env: localEnv(env, options.secrets ?? {}),
     manifest: localManifest(manifest),
     assets: { ...(isRecord(assets) ? assets : {}), directory: join(WORKER_DIRECTORY, "assets"), hasUserWorker: true }
   }
+
   if (!isConfig(config)) {
     throw new TypeError("worker.config.json に name と compatibilityDate がありません")
   }
+
   const outbound = options.outbound
+
   const worker: WorkerOptions = {
     config,
     dev: {
@@ -96,8 +109,10 @@ export const startLocalWorker = async (options: LocalWorkerOptions = {}): Promis
       ...(outbound === undefined ? {} : { outboundService: { type: "fetcher", handler: (request) => outbound(request) } })
     }
   }
+
   const miniflare = new Miniflare({ workers: [worker], ...(options.port === undefined ? {} : { port: options.port }) })
   await miniflare.ready
   await applyMigrations(miniflare)
+
   return miniflare
 }

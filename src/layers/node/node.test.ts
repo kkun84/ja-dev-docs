@@ -118,6 +118,7 @@ describe("runCommand", () => {
 describe("gitPublisherLayer", () => {
   const git = (cwd: string, ...args: ReadonlyArray<string>): string =>
     execFileSync("git", [...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+
   // テストのworkerはprocess.chdirを使えないので、作業ツリーは層に渡す。
   const work = () => join(root, "work")
 
@@ -140,6 +141,7 @@ describe("gitPublisherLayer", () => {
       Effect.provide(gitPublisherLayer({ directory: "content", branch: "main", message: "訳文を追加", repository: work() }))
     )
   )
+
   const at = (...path: ReadonlyArray<string>) => join(work(), ...path)
 
   it.effect("訳文のディレクトリの変更だけをコミットして、pushする", () =>

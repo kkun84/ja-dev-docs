@@ -40,18 +40,22 @@ export const translationStoreLayer = (options: StoreOptions): Layer.Layer<Transl
     // 訳文がまだ1つも無ければ、ディレクトリも無い。
     const files = await readdir(options.directory, { recursive: true }).catch(() => [])
     const records = files.filter((file) => file.endsWith(".json") && !file.startsWith(`${NAV_DIRECTORY}${sep}`)).toSorted()
+
     return Promise.all(records.map((file) => read(join(options.directory, file))))
   })
 
   const navDirectory = join(options.directory, NAV_DIRECTORY)
+
   const writeNav = (name: string, json: string) =>
     attempt(name, async () => {
       const file = join(navDirectory, `${name}.json`)
       await mkdir(dirname(file), { recursive: true })
       await writeFile(file, `${json}\n`)
     })
+
   const navs = attempt(navDirectory, async () => {
     const files = await readdir(navDirectory, { recursive: true }).catch(() => [])
+
     return Promise.all(
       files
         .filter((file) => file.endsWith(".json"))

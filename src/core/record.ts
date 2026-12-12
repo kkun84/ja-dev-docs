@@ -64,6 +64,7 @@ export const encodeRecord = (record: TranslationRecord): string => {
     unresolvedLiquid,
     steps
   } = record
+
   const ordered = {
     url,
     repo,
@@ -79,15 +80,18 @@ export const encodeRecord = (record: TranslationRecord): string => {
     unresolvedLiquid,
     steps
   }
+
   return `${JSON.stringify(ordered, undefined, 2)}\n`
 }
 
 /** 断片の番号ごとのモデルから、モデルごとの断片の数を数える。 */
-export const countByModel = (usedModel: ReadonlyMap<number, string>): Readonly<Record<string, number>> => {
+export const countByModel = (usedModel: ReadonlyMap<number, string>) => {
   const counts: Record<string, number> = {}
+
   for (const model of usedModel.values()) {
     counts[model] = (counts[model] ?? 0) + 1
   }
+
   return counts
 }
 
@@ -116,7 +120,9 @@ export const unpublishable = (steps: ReadonlyArray<StepLog>, untranslated: numbe
   if (untranslated / Math.max(segments, 1) <= MAX_UNTRANSLATED_RATIO) {
     return undefined
   }
+
   const quota = steps.some((step) => step.error === "quota")
+
   return {
     reason: quota ? "quota" : `${untranslated} of ${segments} segments untranslated`,
     retry: steps.some((step) => step.error !== undefined)
@@ -126,8 +132,10 @@ export const unpublishable = (steps: ReadonlyArray<StepLog>, untranslated: numbe
 /** 手順ごとに、送った数、落ちた数、落ちた理由の内訳を1行にする。ログで原因が分かるようにする。 */
 export const describeStep = (step: StepLog): string => {
   const reasons: Record<string, number> = {}
+
   for (const error of step.failed.flatMap((failed) => failed.errors)) {
     reasons[error] = (reasons[error] ?? 0) + 1
   }
+
   return `${step.spec}: sent ${step.sent}, failed ${step.failed.length}, ${step.seconds}s, ${step.error ?? "ok"}, ${JSON.stringify(reasons)}`
 }

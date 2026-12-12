@@ -12,8 +12,8 @@ const decodeCommit = Schema.decodeUnknownOption(Commit)
 
 // GitHubのcontents APIが返す、ディレクトリの中身。
 const DirectoryEntries = Schema.Array(Schema.Struct({ name: Schema.String, type: Schema.String }))
-const decodeDirectoryEntries = Schema.decodeUnknownEffect(DirectoryEntries)
-const readJson = (response: Response): Promise<unknown> => response.json()
+const decodeDirectoryEntries = Schema.decodeEffect(Schema.fromJsonString(DirectoryEntries))
+const readText = (response: Response): Promise<string> => response.text()
 
 export interface SourceRepositoryOptions {
   readonly fetch: Fetch
@@ -36,7 +36,9 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
         `https://api.github.com/repos/${repo}/commits/${branch}`,
         withTimeout({ headers }, TIMEOUT_MILLIS)
       )
+
       const body: unknown = response.ok ? await response.json() : undefined
+
       return Option.map(decodeCommit(body), (commit) => commit.sha)
     }).pipe(Effect.orElseSucceed(() => Option.none<string>()))
 
@@ -45,6 +47,7 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
     Effect.tryPromise({
       try: async () => {
         const response = await options.fetch(url, withTimeout(init, TIMEOUT_MILLIS))
+
         return { status: response.status, body: response.ok ? Option.some(await readBody(response)) : Option.none<A>() }
       },
       catch: (error) => new SourceUnavailable({ url, detail: String(error) })
@@ -52,11 +55,13 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
 
   const read = (repo: string, revision: string, file: string) => {
     const url = rawUrl(repo, revision, file)
+
     return get(url, {}, (response) => response.text()).pipe(
       Effect.flatMap(({ status, body }) => {
         if (status === NOT_FOUND) {
           return Effect.succeed(Option.none<string>())
         }
+
         return Option.isSome(body) ? Effect.succeed(body) : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
       })
     )
@@ -64,7 +69,8 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
 
   const list = (repo: string, revision: string, directory: string) => {
     const url = `https://api.github.com/repos/${repo}/contents/${directory}?ref=${encodeURIComponent(revision)}`
-    return get(url, { headers }, readJson).pipe(
+
+    return get(url, { headers }, readText).pipe(
       Effect.flatMap(({ status, body }) =>
         Option.isSome(body)
           ? decodeDirectoryEntries(body.value).pipe(Effect.mapError((error) => new SourceUnavailable({ url, detail: String(error) })))

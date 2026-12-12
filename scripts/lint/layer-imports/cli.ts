@@ -11,13 +11,17 @@ export const run = (args: ReadonlyArray<string>): CliResult => {
   const files = listFiles(args, REPO_ROOT)
     .map((file) => ({ file, path: relative(REPO_ROOT, file) }))
     .filter(({ path }) => path.endsWith(".ts") && zoneOf(path) !== undefined)
+
   const lines = files.flatMap(({ file, path }) => {
     const source = readFileSync(file, "utf8")
+
     return violations(path, source).map((found) => {
       const { line, column } = lineColumnAt(source, found.index)
+
       return `${path}:${line}:${column}: ${found.message}`
     })
   })
+
   return report("layer-imports", lines)
 }
 

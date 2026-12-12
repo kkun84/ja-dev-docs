@@ -12,7 +12,8 @@ export default defineConfig({
       reportsDirectory: "coverage",
       include: ["src/**/*.ts"],
       // 入口は、ビルドしたサイトとWorkerのバンドルで確かめるので数えない。src/layers/testはテストの道具。
-      exclude: ["src/**/*.test.ts", "src/entrypoints/**", "src/layers/test/**"],
+      // *.tear.tsは、Vitestではなくpnpm test:tearが動かすモデルテスト。
+      exclude: ["src/**/*.test.ts", "src/**/*.tear.ts", "src/entrypoints/**", "src/layers/test/**"],
       thresholds: {
         "src/core/**": {
           lines: 90,

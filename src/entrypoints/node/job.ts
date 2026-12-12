@@ -21,6 +21,7 @@ if (apiKey === undefined || apiKey === "") {
   missingEnvironment("GEMINI_API_KEY")
 } else {
   const queue = queueLayer(environment)
+
   const layer = Layer.mergeAll(
     translationLayer(environment, apiKey),
     queue,
@@ -29,6 +30,7 @@ if (apiKey === undefined || apiKey === "") {
     gitPublisherLayer({ directory: CONTENT_DIRECTORY, branch: environment["GITHUB_REF_NAME"] ?? "main", message: "訳文を追加" }),
     githubOutputLayer(environment["GITHUB_OUTPUT"])
   )
+
   const urls = (environment["URLS"] ?? "").split(/\s+/).filter((url) => url !== "")
   runMain(runJob({ urls, chain: DEFAULT_CHAIN }).pipe(Effect.provide(layer)))
 }

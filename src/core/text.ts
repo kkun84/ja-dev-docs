@@ -17,14 +17,18 @@ const FENCE = /^[ \t]*(?:>[ \t]?)*[ \t]*(`{3,}|~{3,})/
 /** Markdownの行のうち、コードブロックの外の行だけを`fix`で直す。コードブロックの囲みの行と中の行は変えない。 */
 export const mapLinesOutsideFences = (markdown: string, fix: (line: string) => string): string => {
   let fence: string | undefined
+
   return markdown
     .split("\n")
     .map((line) => {
       const marker = FENCE.exec(line)?.[1]
+
       if (marker !== undefined && (fence === undefined || marker.startsWith(fence))) {
         fence = fence === undefined ? marker : undefined
+
         return line
       }
+
       return fence === undefined ? fix(line) : line
     })
     .join("\n")

@@ -11,9 +11,11 @@ const play = (look: "vscode" | "github", ok: boolean) =>
   Effect.gen(function* () {
     const copied = yield* Ref.make<ReadonlyArray<string>>([])
     const clipboard = Layer.succeed(CodeClipboard, { copy: (block) => Ref.update(copied, (all) => [...all, block]).pipe(Effect.as(ok)) })
+
     const view = yield* HtmlPlay.make(CopyButton, { block: "v0-code-3", language: "Bash", look }).pipe(
       Effect.provide(Layer.mergeAll(clipboard, TestHost.layer()))
     )
+
     return { view, copied: Ref.get(copied) }
   })
 

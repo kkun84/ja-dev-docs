@@ -18,6 +18,7 @@ export const sourceSiteLayer = (fetch: Fetch): Layer.Layer<SourceSite> =>
             url,
             withTimeout({ method: "HEAD", redirect: "manual", headers: { "user-agent": "ja-dev-docs" } }, TIMEOUT_MILLIS)
           )
+
           return { status: response.status, location: response.headers.get("location") }
         },
         catch: (error) => new SourceUnavailable({ url, detail: String(error) })
@@ -26,7 +27,9 @@ export const sourceSiteLayer = (fetch: Fetch): Layer.Layer<SourceSite> =>
           if (status >= SERVER_ERROR) {
             return Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
           }
+
           const isRedirect = status >= REDIRECT_MIN && status < REDIRECT_MAX && location !== null
+
           return Effect.succeed(isRedirect ? Option.some(new URL(location, url).pathname) : Option.none<string>())
         })
       )

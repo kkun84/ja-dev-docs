@@ -23,12 +23,14 @@ const LABELS = ["guide", "setup", "Guide", "notes"] as const
 const LANGS = ["", "json", "bash", "ts"] as const
 const METAS = ["", "copy", "title=a.json", "copy"] as const
 const CODE = ["const x = 1", "npm install", "# not a heading", "const x = 1"] as const
+
 const TAGS = [
   ["<div>", "</div>"],
   ["<section>", "</section>"],
   ['<p align="center">', "</p>"],
   ["<div>", "</div>"]
 ] as const
+
 const ALIGNS = ["---", ":--", ":-:", "--:"] as const
 const CHECKS = ["", "[ ] ", "[x] ", ""] as const
 
@@ -38,6 +40,7 @@ const at = <T>(list: readonly [T, ...T[]], index: number): T => list[index % lis
 // --- 履歴 ---
 
 const KINDS = ["heading", "code", "paragraph", "definition", "footnote", "html", "list", "table", "quote", "rule"] as const
+
 type Kind = (typeof KINDS)[number]
 
 // 1つのブロック。種類ごとに、fieldsの番号を部品の表の番号として読む。
@@ -77,6 +80,7 @@ const inlineText = (block: Block, shift: number, reordered = false): string => {
   const label = at(LABELS, field(block, 3))
   // 1つの段落に並ぶ2つのリンク。2つ目の行き先は、1つ目と同じこともある。
   const pair = [`[${word}](${url}${title})`, `[${word}](${at(URLS, field(block, 4))})`]
+
   const pieces = [
     word,
     `[${word}](${url}${title})`,
@@ -86,6 +90,7 @@ const inlineText = (block: Block, shift: number, reordered = false): string => {
     `${word}[^${label}]`,
     (reordered ? pair.toReversed() : pair).join(` ${word} `)
   ] as const
+
   return pieces[field(block, 0) % pieces.length] ?? word
 }
 
@@ -93,8 +98,10 @@ const listText = (block: Block, shift: number): string => {
   const ordered = field(block, 0) % 2 === 1
   const start = 1 + field(block, 1)
   const items = 1 + (field(block, 2) % 3)
+
   return Array.from({ length: items }, (_, item) => {
     const marker = ordered ? `${start + item}.` : "-"
+
     return `${marker} ${item === 0 ? at(CHECKS, field(block, 3)) : ""}${wordOf(block, shift)}`
   }).join("\n")
 }
@@ -106,6 +113,7 @@ const tableText = (block: Block, shift: number): string => {
   // 1行目のセルは、列の数より1つ少なくも多くもなる。
   const first = Math.max(1, columns + (field(block, 3) % 3) - 1)
   const rows = Array.from({ length: field(block, 2) % 3 }, (_, index) => row(index === 0 ? first : columns))
+
   return [row(columns), delimiter, ...rows].join("\n")
 }
 
@@ -117,6 +125,7 @@ const BLOCK_TEXT: Readonly<Record<Kind, (block: Block, shift: number) => string>
   footnote: (block, shift) => `[^${at(LABELS, field(block, 0))}]: ${wordOf(block, shift)}`,
   html: (block, shift) => {
     const [open, close] = at(TAGS, field(block, 0))
+
     return `${open}\n${wordOf(block, shift)}\n${close}`
   },
   list: listText,
@@ -139,15 +148,19 @@ const fieldEdited = (blocks: ReadonlyArray<Block>, edit: Extract<Edit, { kind: "
 // 2つ目の文書。
 const editedText = (history: History): string => {
   const { blocks, edit } = history
+
   if (edit.kind === "text") {
     return documentText(blocks, edit.step)
   }
+
   if (edit.kind === "field") {
     return documentText(fieldEdited(blocks, edit))
   }
+
   const index = blocks.length === 0 ? 0 : edit.block % blocks.length
   const texts = blocks.map((block) => blockText(block, 0))
   const target = texts[index] ?? ""
+
   const edited: Readonly<Record<Exclude<Edit["kind"], "text" | "field">, () => ReadonlyArray<string>>> = {
     drop: () => texts.toSpliced(index, 1),
     copy: () => texts.toSpliced(index, 0, target),
@@ -157,11 +170,13 @@ const editedText = (history: History): string => {
     reorder: () => {
       const chosen = blocks[index]
       const kind = chosen === undefined ? undefined : at(KINDS, chosen.kind)
+
       return chosen !== undefined && (kind === "paragraph" || kind === "quote")
         ? texts.toSpliced(index, 1, BLOCK_TEXT[kind](chosen, 0).replace(inlineText(chosen, 0), inlineText(chosen, 0, true)))
         : texts
     }
   }
+
   return edited[edit.kind]().join("\n\n") + "\n"
 }
 
@@ -186,15 +201,19 @@ const containerMark = (node: Nodes): string | undefined => {
   if (node.type === "list") {
     return `list ${JSON.stringify([node.ordered, node.start, node.children.length])}`
   }
+
   if (node.type === "listItem") {
     return `item ${String(node.checked)}`
   }
+
   if (node.type === "table") {
     return `table ${JSON.stringify(node.align)}`
   }
+
   if (node.type === "tableRow") {
     return `row ${node.children.length}`
   }
+
   return PLAIN_MARKS.has(node.type) ? node.type : undefined
 }
 
@@ -202,24 +221,30 @@ const structureMark = (node: Nodes): string | undefined => {
   if (node.type === "heading") {
     return `heading ${node.depth}`
   }
+
   if (node.type === "code") {
     return `code ${JSON.stringify([node.lang, node.meta, node.value])}`
   }
+
   if (node.type === "link" || node.type === "image") {
     return `${node.type} ${JSON.stringify([node.url, node.title])}`
   }
+
   if (node.type === "definition") {
     return `definition ${JSON.stringify([node.identifier, node.url, node.title])}`
   }
+
   if (node.type === "html") {
     return `html ${(node.value.match(/<[^>]*>/g) ?? []).join("")}`
   }
+
   return referenceMark(node) ?? containerMark(node)
 }
 
 const marksOf = (nodes: ReadonlyArray<Nodes>): ReadonlyArray<string> =>
   nodes.flatMap((node) => {
     const mark = structureMark(node)
+
     return mark === undefined ? [] : [mark]
   })
 
@@ -229,10 +254,13 @@ const structureOf = (markdown: string): ReadonlyArray<string> => {
     if (node.type !== "paragraph") {
       return [...marksOf([node]), ...childrenOf(node).flatMap((child) => walk(child))]
     }
+
     const inside = childrenOf(node).flatMap((child) => nodesOf(child))
     const links = marksOf(inside.filter((child) => child.type === "link")).toSorted()
+
     return [...marksOf([node]), ...marksOf(inside.filter((child) => child.type !== "link")), ...links]
   }
+
   return walk(parser.parse(markdown))
 }
 
@@ -246,6 +274,7 @@ const model = (history: History): Expected => ({
 // --- 生成する履歴 ---
 
 const FIELDS = 6
+
 const block: fc.Arbitrary<Block> = fc.record({
   kind: fc.integer({ min: 0, max: KINDS.length - 1 }),
   fields: fc.array(fc.integer({ min: 0, max: 6 }), { minLength: FIELDS, maxLength: FIELDS })
@@ -276,10 +305,12 @@ const history: fc.Arbitrary<History> = fc.record({ blocks: fc.array(block, { max
 // --- 固定の履歴 ---
 
 const kindOf = (kind: Kind): number => KINDS.indexOf(kind)
+
 const one = (kind: Kind, fields: ReadonlyArray<number>, change: Edit): History => ({
   blocks: [{ kind: kindOf(kind), fields: [...fields, 0, 0, 0, 0, 0, 0].slice(0, FIELDS) }],
   edit: change
 })
+
 const bump = (position: number): Edit => ({ kind: "field", block: 0, field: position, step: 1 })
 
 oracleProperty({

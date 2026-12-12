@@ -21,11 +21,13 @@ const CALLOUT_LINE = /^([ \t]*)> \*\*([^*]+)\*\*$/
 // 囲みの見出しの行を、GitHubのアラート(`> [!NOTE]`)にする。見出しだけの引用は囲みではないので、続く行が引用のときに限る。
 const toAlerts = (markdown: string): string => {
   const lines = markdown.split("\n")
+
   return lines
     .map((line, index) => {
       const match = CALLOUT_LINE.exec(line)
       const kind = match === null ? undefined : CALLOUTS.get(match[2] ?? "")
       const indent = match?.[1] ?? ""
+
       return kind !== undefined && lines[index + 1]?.startsWith(`${indent}>`) === true ? `${indent}> [!${kind}]` : line
     })
     .join("\n")

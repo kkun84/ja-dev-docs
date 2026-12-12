@@ -13,11 +13,13 @@ const read = Effect.fn("readSiteData")(function* (source: Source, revision: stri
 // VS Codeの`kb(コマンド)`を、OSごとの既定のキー割り当てに変える関数を作る。
 const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: Source, revision: string) {
   const fileOf = (os: KeybindingOs) => read(source, revision, keybindingFile(os))
+
   const table: (command: string) => Keybinding | undefined = keybindingTable(
     yield* fileOf("win"),
     yield* fileOf("osx"),
     yield* fileOf("linux")
   )
+
   return table
 })
 
@@ -25,6 +27,7 @@ const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: Source, 
 const loadFeatures = Effect.fn("loadFeatures")(function* (text: string, source: Source, revision: string) {
   const json = text.includes("`feature(") ? yield* read(source, revision, featureFile) : undefined
   const table: (id: string) => FeatureStatus | undefined = featureTable(json)
+
   return table
 })
 
@@ -42,10 +45,12 @@ interface SiteData {
 export const loadSiteData = Effect.fn("loadSiteData")(function* (text: string, source: Source, revision: string) {
   const glossary = yield* loadGlossary(source.host)
   const isVscode = source.host === "code.visualstudio.com"
+
   const data: SiteData = {
     glossary,
     keybinding: isVscode ? yield* loadKeybindings(source, revision) : undefined,
     feature: isVscode ? yield* loadFeatures(text, source, revision) : undefined
   }
+
   return data
 })

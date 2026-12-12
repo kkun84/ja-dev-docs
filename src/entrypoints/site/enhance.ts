@@ -40,6 +40,7 @@ const HEADING_LINK_LEVELS: Readonly<Record<Flavor, ReadonlySet<string>>> = {
 const linkHeadings = (tree: Root, flavor: Flavor): void => {
   for (const heading of elements(tree)) {
     const id = heading.properties.id
+
     if (
       !HEADING_LINK_LEVELS[flavor].has(heading.tagName) ||
       typeof id !== "string" ||
@@ -48,6 +49,7 @@ const linkHeadings = (tree: Root, flavor: Flavor): void => {
     ) {
       continue
     }
+
     if (flavor === "github") {
       heading.properties.tabIndex = -1
       heading.children = [
@@ -69,6 +71,7 @@ const rowHeaderCells = (wrapper: Element): ReadonlyArray<Element> =>
     .flatMap((body) => body.children.filter((child): child is Element => isElement(child) && child.tagName === "tr"))
     .flatMap((row) => {
       const first = row.children.find((child): child is Element => isElement(child))
+
       return first?.tagName === "td" ? [first] : []
     })
 
@@ -77,6 +80,7 @@ const markTableHeaders = (tree: Root): void => {
   for (const cell of elements(tree).filter((each) => each.tagName === "th")) {
     cell.properties.scope = "col"
   }
+
   for (const wrapper of elements(tree).filter((each) => each.tagName === "div" && hasClass(each, "ghd-rowheaders"))) {
     for (const cell of rowHeaderCells(wrapper)) {
       cell.tagName = "th"
@@ -95,8 +99,10 @@ const lazyImages = (tree: Root): void => {
 // 要素を、`replace`が返した要素に置き換える。`undefined`ならそのままにして、子を見る。
 const replaceChildren = (parent: Root | Element, replace: (child: RootContent) => Element | undefined): void => {
   const children: Array<RootContent> = parent.children
+
   for (const [index, child] of children.entries()) {
     const replaced = replace(child)
+
     if (replaced !== undefined) {
       children.splice(index, 1, replaced)
     } else if (isElement(child)) {
@@ -111,6 +117,7 @@ const videoLink = (child: RootContent): Element | undefined => {
   const url = typeof src === "string" ? youtubeWatchUrl(src) : undefined
   const title = isElement(child) ? child.properties.title : undefined
   const label = typeof title === "string" && title !== "" ? `YouTubeで動画を見る: ${title}` : "YouTubeで動画を見る"
+
   return url === undefined ? url : element("p", { className: ["video-link"] }, [element("a", { href: url }, [text(label)])])
 }
 
@@ -145,15 +152,18 @@ const divider = (): Element => element("hr", { className: ["release-section-divi
  * VS Codeのリリースノートを、原文のサイトと同じ形にする。「Release highlights」の節を`section`で囲み、
  * その後に更新の案内を置き、ほかの`##`の前に区切り線を入れる。末尾の先頭へ戻るボタンは除く。
  */
-const shapeReleaseNotes = (tree: Root): void => {
+const layoutReleaseNotes = (tree: Root): void => {
   const out: Array<RootContent> = []
   let highlights: Element | undefined
+
   for (const node of tree.children.filter((child) => !isScrollToTopParagraph(child))) {
     const isH2 = isElement(node) && node.tagName === "h2"
+
     if (isH2 && highlights !== undefined) {
       out.push(guidance())
       highlights = undefined
     }
+
     if (isH2 && typeof node.properties.id === "string" && HIGHLIGHTS.test(node.properties.id)) {
       highlights = element("section", { className: ["release-highlights"], ariaLabelledBy: [node.properties.id] }, [node])
       out.push(highlights)
@@ -163,9 +173,11 @@ const shapeReleaseNotes = (tree: Root): void => {
       highlights.children.push(node)
     }
   }
+
   if (highlights !== undefined) {
     out.push(guidance())
   }
+
   tree.children = out
 }
 
@@ -174,6 +186,7 @@ export const DIAGRAM_CLASS = "mermaid-diagram"
 
 const codeOf = (node: RootContent | undefined): Element | undefined => {
   const code = node !== undefined && isElement(node) && node.tagName === "pre" ? node.children.find((child) => isElement(child)) : undefined
+
   return code?.tagName === "code" ? code : undefined
 }
 
@@ -189,8 +202,10 @@ const isBlank = (node: RootContent): boolean => node.type === "text" && node.val
  */
 export const markDiagrams = (parent: Root | Element): void => {
   const children: Array<RootContent> = parent.children
+
   for (const [index, child] of children.entries()) {
     const code = codeOf(child)
+
     if (languageIs(code, "mermaid") && code !== undefined) {
       children[index] = element("div", { className: [DIAGRAM_CLASS] }, [element("pre", {}, [element("code", {}, code.children)])])
     } else if (languageIs(code, "mermaid-example") && code !== undefined) {
@@ -199,11 +214,13 @@ export const markDiagrams = (parent: Root | Element): void => {
       markDiagrams(child)
     }
   }
+
   // 図の直後に同じ書き方の見本があれば、見本を前にする。
   for (let index = 0; index < children.length; index += 1) {
     const diagram = children[index]
     const next = children.findIndex((node, position) => position > index && !isBlank(node))
     const example = next === -1 ? undefined : children[next]
+
     if (
       diagram !== undefined &&
       example !== undefined &&
@@ -229,14 +246,18 @@ export interface Picker {
 /** 本文の切り替えの対象(`.ghd-tool`、`.platform-*`、`.tool-*`)を集める。 */
 export const pickersOf = (tree: Root): ReadonlyArray<Picker> => {
   const found: Record<Scope, Set<string>> = { platform: new Set(), tool: new Set() }
+
   for (const each of elements(tree)) {
     const toggle = toggleOf(classesOf(each))
+
     if (toggle !== undefined) {
       found[toggle.scope].add(toggle.value)
     }
   }
+
   return (["platform", "tool"] as const).flatMap((scope) => {
     const choices = choicesOf(scope, found[scope])
+
     return choices.length === 0 ? [] : [{ scope, choices }]
   })
 }
@@ -245,9 +266,11 @@ export const pickersOf = (tree: Root): ReadonlyArray<Picker> => {
 export const octiconNames = (tree: Root): ReadonlyArray<string> =>
   elements(tree).flatMap((each) => {
     const name = each.properties["dataOcticon"]
+
     if (each.tagName === "a" && hasClass(each, "ghd-prompt")) {
       return ["copilot"]
     }
+
     return each.tagName === "span" && hasClass(each, "octicon") && typeof name === "string" ? [name] : []
   })
 
@@ -257,7 +280,8 @@ export const enhance = (tree: Root, options: { readonly flavor: Flavor; readonly
   markTableHeaders(tree)
   lazyImages(tree)
   youtubeLinks(tree)
+
   if (options.releaseNotes) {
-    shapeReleaseNotes(tree)
+    layoutReleaseNotes(tree)
   }
 }

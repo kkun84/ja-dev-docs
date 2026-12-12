@@ -67,26 +67,33 @@ export const packageOf = (specifier: string): string | undefined => {
   if (specifier.startsWith(".") || specifier.startsWith("/")) {
     return undefined
   }
+
   const parts = specifier.split("/")
+
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]
 }
 
-/** ファイルが属する層。テストと、許可リストの無い層は`undefined`。 */
+/** ファイルが属する層。テスト(tearのモデルテストを含む)と、許可リストの無い層は`undefined`。 */
 export const zoneOf = (path: string): Zone | undefined =>
-  path.endsWith(".test.ts") ? undefined : ZONES.find((zone) => path.startsWith(zone.prefix))
+  path.endsWith(".test.ts") || path.endsWith(".tear.ts") ? undefined : ZONES.find((zone) => path.startsWith(zone.prefix))
 
 /** 層の許可リストの外にある読み込み。 */
 export const violations = (path: string, source: string): ReadonlyArray<Import & { readonly message: string }> => {
   const zone = zoneOf(path)
+
   if (zone === undefined) {
     return []
   }
+
   return importsOf(source).flatMap((found) => {
     const name = packageOf(found.specifier)
+
     if (name === undefined || zone.allow.includes(name) || (found.typeOnly && zone.typeOnly.includes(name))) {
       return []
     }
+
     const kind = zone.typeOnly.includes(name) ? "型だけなら読み込めます(import type)" : "許可リストにありません"
+
     return [{ ...found, message: `${zone.prefix}から"${found.specifier}"は読み込めません。${kind}` }]
   })
 }

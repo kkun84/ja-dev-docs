@@ -9,6 +9,7 @@ export const hrefOf = (item: { readonly page: string | undefined; readonly url: 
 
 const itemView = <M>(h: Html.H<M>, item: NavItem, current: string, trail: ReadonlySet<NavItem>): View.Children<M, never> => {
   const href = hrefOf(item)
+
   const link =
     href === undefined
       ? h.span.class("nav-heading").children(item.title)
@@ -17,11 +18,14 @@ const itemView = <M>(h: Html.H<M>, item: NavItem, current: string, trail: Readon
           .attr("aria-current", item.page === current ? "page" : undefined)
           .class(item.page === current ? "nav-current" : undefined)
           .children(item.title)
+
   if (item.children.length === 0) {
     return [h.li.children(link)]
   }
+
   const children = h.ul.children(item.children.flatMap((child) => itemView(h, child, current, trail)))
   const open = trail.has(item) ? "" : undefined
+
   // リンクを開閉のボタン(summary)の中に入れると、操作できる要素が入れ子になり、支援技術で扱えなくなる。
   // リンクがある項目は、リンクを外に出し、開閉は右端の印だけにする。
   return href === undefined

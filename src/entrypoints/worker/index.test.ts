@@ -82,7 +82,7 @@ describe("訳が無いページ", () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
-    expect(response.headers.get("x-robots-tag")).toBe("noindex")
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow")
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'")
     expect(await response.text()).toContain(`data-island="request" data-page="${PAGE}" data-site-key="site-key"`)
   })
@@ -114,7 +114,7 @@ describe("訳が無いページ", () => {
 
     expect(response.status).toBe(404)
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
-    expect(response.headers.get("x-robots-tag")).toBe("noindex")
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow")
     expect(await response.text()).toBe(NOT_FOUND_TEMPLATE)
   })
 

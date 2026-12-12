@@ -14,6 +14,7 @@ on:
         public/**,
         content/**,
         migrations/**,
+        data/datacenter-asn.txt,
         scripts/build-site.ts,
         cloudflare.config.ts,
         budgets.json,

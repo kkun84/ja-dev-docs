@@ -2,10 +2,8 @@ import { Effect, Schema } from "effect"
 import { QueueUnavailable } from "../../services/errors.ts"
 import type { D1Client } from "../d1/client.ts"
 import { inlineParams } from "../d1/literal.ts"
-import { withTimeout, type Fetch } from "./fetch.ts"
-
-const API = "https://api.cloudflare.com/client/v4"
-const TIMEOUT_MILLIS = 30_000
+import { callCloudflareApi } from "./cloudflare-api.ts"
+import type { Fetch } from "./fetch.ts"
 
 const Failure = Schema.Array(Schema.Struct({ message: Schema.String }))
 
@@ -47,19 +45,7 @@ export const d1RestClient = (options: D1RestOptions): Effect.Effect<D1Client> =>
 
     const call = <S extends Schema.Top>(schema: S, path: string, init: RequestInit = {}) =>
       Effect.tryPromise({
-        try: async () => {
-          const response = await fetch(
-            `${API}/accounts/${options.accountId}${path}`,
-            withTimeout(
-              { ...init, headers: { authorization: `Bearer ${options.apiToken}`, "content-type": "application/json" } },
-              TIMEOUT_MILLIS
-            )
-          )
-
-          const body: unknown = await response.json()
-
-          return body
-        },
+        try: async () => (await callCloudflareApi(fetch, options.apiToken, `/accounts/${options.accountId}${path}`, init)).body,
         catch: (error) => unavailable(`D1 ${path}: ${String(error)}`)
       }).pipe(
         Effect.flatMap((body) =>

@@ -16,7 +16,7 @@ VS CodeとMermaidのドキュメントには、公式の日本語版がありま
 
 ## 読者
 
-自分と身近な人が読むことを前提にします。サイトは誰でも読める形で公開します。
+自分と身近な人が読むことを前提にします。サイトはログインなしで読める形で公開し、見られる相手を日本の家庭や会社の回線に絞ります([見られる相手を絞る](#見られる相手を絞る))。検索エンジンには載せません。
 
 ## 予算
 
@@ -46,6 +46,30 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 - Workerは、訳文もサイトの部品もMarkdownの解析も読み込まない、小さなものにします(`src/entrypoints/worker/`)。バンドルの大きさに上限を置き、`pnpm check`で確かめます。フレームワークのアダプターでWorkerを作ると、全ページの訳文がWorkerのスクリプトに入り、数百ページでスクリプトの大きさの上限に届くためです。
 - サイトは、GitHub Actionsでビルドし、CloudflareのCLI(`cf`)でデプロイします。Workerは`scripts/build-worker.ts`がesbuildでまとめ、Build Output(`.cloudflare/output/`)に書き出して`cf deploy --prebuilt`で出します。
 - main以外のブランチは、pushのたびにプレビューとして出します(`.github/workflows/preview.yml`)。CloudflareのWorker Previewsを使い、本番と同じWorkerの下に、ブランチごとのURL(`<プレビュー名>-ja-dev-docs.<サブドメイン>.workers.dev`)で出ます。PCでもスマホでも開けます。プレビューは本番の設定を引き継ぎません。データベースはプレビュー用の`ja-dev-docs-preview`を全ブランチで共有し、Turnstileはテスト用の鍵にし、ワークフローを起動するトークンは渡しません。プレビューから翻訳リクエストを送っても、本番の列にも翻訳のジョブにも届きません。無料プランでは1つのWorkerにプレビューを100個まで置け、超えると古いものから消えます。プレビューのURLには、Cloudflare Accessでログインを求めます。Accessのアプリケーション`ja-dev-docs previews`(行き先は`preview_worker`)をダッシュボードで設定していて、本番のURLには掛かりません。
+
+## 見られる相手を絞る
+
+ネットの攻撃や情報漏洩に備え、絞れる相手は絞ります。翻訳をリクエストする入口を海外やデータセンターのボットに叩かれ、Geminiの無料枠や1日の受付の上限を使われることも防ぎます。
+
+ゾーン`keke.works`のWAFカスタムルールで、本番のホスト名(`ja-dev-docs.keke.works`と、転送のために残す`ja.keke.works`)への次の接続を止め、403を返します。ルールは`src/core/firewall.ts`が決め、`scripts/deploy.sh`がデプロイのたびに`src/entrypoints/node/firewall.ts`で合わせます。
+
+- 日本以外の国や地域からの接続。Cloudflareが接続元のIPアドレスから判定する国(`ip.src.country`)が`JP`でなければ止めます。
+- Cloudflareが確かめたボット(`cf.client.bot`)。Googlebotなどの検索エンジンのクローラーも止めるので、サイトは検索結果に出ません。サイトは、原文のURLの前に足して開く道具として使います。
+- データセンターからの接続。接続元のAS番号(`ip.src.asnum`)が、クラウドやホスティングの事業者のものなら止めます。日本のサーバーやVPNを経由したボットを減らします。
+
+WAFのルールは、Workerより前に、静的ファイルへのリクエストにも掛かります。Workerの中で国を見る方法は採りません。静的ファイルはWorkerを通らずに配信されるので、全リクエストでWorkerを動かす設定(`run_worker_first`)が要り、無料プランの1日10万回の上限を静的ファイルの表示でも使うためです。
+
+データセンターのAS番号の一覧は、[X4BNet/lists_vpn](https://github.com/X4BNet/lists_vpn)の`input/datacenter/ASN.txt`(MIT License)を`data/datacenter-asn.txt`に写して使います。CloudflareのASNのリストと管理されたIPのリスト(VPNや匿名化の出口)は、Enterpriseプランでしか使えないためです。写したのは2026-12-12、コミット`3feac7f3f4eaacbc7b3cfcbbe79a9e61b7c0af41`です。更新するときは、同じファイルを取り直して置き換えます。
+
+- `AS123`の行を止め、`-AS123`の行は一覧から外します。
+- iCloudプライベートリレーの出口を運用するAkamai(AS36183、AS20940)とFastly(AS54113)は止めません。iPhoneのSafariでプライベートリレーを使う人が読めなくならないようにするためです。
+- 無料プランのルールの式は4,096文字までなので、AS番号はいくつかのルールに分けます。無料プランのカスタムルールはゾーン全体で5つまでです。いまの一覧では、このサイトが3つを使います。
+
+ゾーンのほかのルールには触れません。このサイトのルールは`ref`が`ja-dev-docs-`で始まり、合わせるときはこれで始まるルールだけを足し、直し、消します。`CLOUDFLARE_API_TOKEN`には、ゾーン`keke.works`の読み取り(Zone Read)とWAFの編集(Zone WAF Edit)の権限が要ります。
+
+検索エンジンには、ほかの方法でも載せません。`robots.txt`で全ページの巡回を断り、どの応答にも`X-Robots-Tag: noindex, nofollow`を付けます。
+
+止められないものもあります。日本の家庭の回線を経由するVPNや、一覧に無い事業者からの接続は通ります。ゾーン全体に掛かるBot Fight Modeは、ゾーンのほかのホスト名にも効き、このサイトだけに絞れないので使いません。プレビューのURLは`workers.dev`にあり、ゾーンのWAFは掛かりませんが、Cloudflare Accessでログインを求めます。
 
 ## フレームワーク
 

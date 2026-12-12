@@ -408,10 +408,7 @@ export const requestPage = () =>
   SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
-    head: () => [
-      ...headOf(`まだ日本語訳がありません | ${SITE_NAME}(非公式)`, "このページの日本語訳は、まだありません。"),
-      HtmlHead.meta({ name: "robots", content: "noindex" })
-    ],
+    head: () => [...headOf(`まだ日本語訳がありません | ${SITE_NAME}(非公式)`, "このページの日本語訳は、まだありません。")],
     view: (h) =>
       ownPage(h, "other", "request", [
         h.div
@@ -430,10 +427,7 @@ export const notFoundPage = (sites: typeof SITES) =>
   SitePage.make({
     init: () => ({}),
     update: ($) => $.model,
-    head: () => [
-      ...headOf(`このURLは開けません | ${SITE_NAME}(非公式)`, "このURLのページは、このサイトでは開けません。"),
-      HtmlHead.meta({ name: "robots", content: "noindex" })
-    ],
+    head: () => [...headOf(`このURLは開けません | ${SITE_NAME}(非公式)`, "このURLのページは、このサイトでは開けません。")],
     view: (h) =>
       ownPage(h, "other", "not-found", [
         h.div.class("notice").children(

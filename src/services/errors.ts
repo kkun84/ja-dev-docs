@@ -29,6 +29,12 @@ export class QueueUnavailable extends Schema.TaggedError<QueueUnavailable, { rea
   detail: Schema.String
 }) {}
 
+/** サイトを見られる相手を絞るWAFのルールを、Cloudflareで読み書きできなかった。 */
+export class FirewallUpdateFailed extends Schema.TaggedError<FirewallUpdateFailed, { readonly brand: unique symbol }>()(
+  "FirewallUpdateFailed",
+  { detail: Schema.String }
+) {}
+
 /** 訳文や用語集を、読み書きできなかったか、読んだ中身が決まった形でなかった。 */
 export class StoreFailed extends Schema.TaggedError<StoreFailed, { readonly brand: unique symbol }>()("StoreFailed", {
   path: Schema.String,

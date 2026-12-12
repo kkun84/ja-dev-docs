@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { axeViolations, expect, test, useSkin } from "./fixtures.ts"
+import { axeViolations, expect, test } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
@@ -298,33 +298,6 @@ test.describe("サイトごとの一覧", () => {
 const html = (page: Page) => page.locator("html")
 
 test.describe("帯の設定", () => {
-  test("見た目の窓で選んだ見た目を、帯のボタンに出し、次に開いたページでも使う", async ({ page }) => {
-    await page.goto("/")
-    const bar = page.getByRole("banner")
-
-    await bar.getByRole("button", { name: /見た目/ }).click()
-    await page.locator("#skins").getByRole("button", { name: "黒曜" }).click()
-
-    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
-    await expect(bar.getByRole("button", { name: "見た目: 黒曜" })).toBeVisible()
-    await expect(page.locator("#skins").getByRole("button", { name: "黒曜" })).toHaveAttribute("aria-pressed", "true")
-
-    await page.goto(VSCODE_PAGE)
-    await expect(html(page)).toHaveAttribute("data-skin", "obsidian")
-  })
-
-  test("ランダムは、今と違う見た目を選ぶ", async ({ page }) => {
-    await page.goto("/")
-    await page
-      .getByRole("banner")
-      .getByRole("button", { name: /見た目/ })
-      .click()
-
-    await page.locator("#skins").getByRole("button", { name: "ランダム" }).click()
-
-    await expect(html(page)).toHaveAttribute("data-skin", /^(?!ink$)/)
-  })
-
   test("配色と動きの切り替えは、押すたびに状態を変え、次に開いたページでも使う", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
     await page.goto("/list/")
@@ -357,19 +330,17 @@ test.describe("帯の設定", () => {
     expect(names.filter((name) => name.includes("(bar)"))).toEqual([])
   })
 
-  test("狭い画面では、見た目と配色と動きを1つの窓にまとめる", async ({ page }) => {
+  test("狭い画面では、配色と動きを1つの窓にまとめる", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto(VSCODE_PAGE)
     const bar = page.getByRole("banner")
-    await expect(bar.getByRole("button", { name: /見た目:/ })).toBeHidden()
+    await expect(bar.getByRole("switch", { name: "ダークモード" })).toBeHidden()
 
-    await bar.getByRole("button", { name: "見た目と配色と動き" }).click()
+    await bar.getByRole("button", { name: "配色と動き" }).click()
     const settings = page.locator("#settings")
-    await settings.getByRole("button", { name: "方眼" }).click()
     await settings.getByRole("switch", { name: "ダークモード" }).click()
 
-    await expect(html(page)).toHaveAttribute("data-skin", "grid")
     await expect(html(page)).toHaveAttribute("data-theme", "dark")
     await expectNoOverflow(page)
   })
@@ -460,24 +431,6 @@ test.describe("アクセシビリティ", () => {
 
       expect(await axeViolations(page)).toStrictEqual([])
     })
-  }
-
-  const skins = ["aurora", "obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const
-  for (const skin of skins) {
-    for (const theme of ["light", "dark"] as const) {
-      for (const [name, path] of [
-        ["トップ", "/"],
-        ["訳したページ", VSCODE_PAGE]
-      ] as const) {
-        test(`見た目「${skin}」の${theme === "light" ? "明るい" : "暗い"}配色でも、${name}に違反が無い`, async ({ page }) => {
-          await useSkin(page, skin, theme)
-          await page.goto(path)
-          await expect(page.locator("html")).toHaveAttribute("data-skin", skin)
-
-          expect(await axeViolations(page)).toStrictEqual([])
-        })
-      }
-    }
   }
 
   test("訳についての窓と検索の窓を開いた状態でも、違反が無い", async ({ page }) => {

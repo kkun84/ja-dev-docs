@@ -1,5 +1,5 @@
 /*
- * サイトの見た目の土台。値(トークン)と、見た目ごとの値、要素の初期化。
+ * サイトの見た目の土台。値(トークン)と、要素の初期化。
  *
  * このサイトの見た目は2つに分かれる。
  * - このサイト独自の面(own.css): 画面の四方を囲む枠と、トップや一覧の画面。部品は平らにし、影を落とさない。
@@ -7,8 +7,7 @@
  *   影を落とすのは、訳したページ(穴の中のページと、トップの縮小図)と、その上に開く窓だけにする。
  *   影があれば原文のサイトのもの、という1つの規則で、どこまでがこのサイトのものかを見分けられるようにする。
  *
- * 見た目(data-skin)は8種類あり、読者が選ぶ。既定は墨と橙(ink)。選んだ見た目、配色(data-theme)、
- * 動き(data-motion)は、<head>の短いスクリプト(scripts/document.ts)が、描く前に<html>へ書く。
+ * 読者が選んだ配色(data-theme)と動き(data-motion)は、<head>の短いスクリプト(scripts/document.ts)が、描く前に<html>へ書く。
  */
 
 :root {
@@ -22,7 +21,6 @@
   --hole-radius: var(--hole-wide);
 
   --sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
-  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --ui: var(--sans);
   --head: var(--sans);
@@ -118,19 +116,16 @@
     0 5px 10px -6px light-dark(rgb(30 15 60 / 0.3), rgb(0 0 0 / 0.7));
   /* 文字を入れる欄の縁。周りの地と3:1以上の差を取る(WCAG 1.4.11)。 */
   --edge: color-mix(in oklch, var(--ink) 62%, var(--bg));
-  /* 入力欄。どの見た目でも、地と字の差を十分に取る。 */
+  /* 入力欄。地と字の差を十分に取る。 */
   --field: light-dark(#fff, #17171b);
   --field-ink: light-dark(#18181b, #f0f0f2);
-  /* 入力欄の地の上で、欄の縁と欄の地に3:1以上の差を取る。欄の地が周りと違う色の見た目でも、縁で欄の形が分かる。 */
+  /* 入力欄の地の上で、欄の縁と欄の地に3:1以上の差を取る。 */
   --field-edge: color-mix(in oklch, var(--field-ink) 62%, var(--field));
   --knob-ink: var(--ink);
   --bezel-wide: 1rem;
   --bezel-narrow: 0.5rem;
   --hole-wide: 1.125rem;
   --hole-narrow: 0.875rem;
-  --deco: none;
-  /* フォーカスの輪。強調色が地と3:1の差を取れない見た目では、字の色にする。 */
-  --focus: var(--accent);
 }
 
 :root[data-theme="light"] {
@@ -158,15 +153,13 @@
   }
 }
 
-/* ---- 見た目 ---- */
+/* ---- 色 ---- */
 
 /*
- * 墨と橙: 既定。題材から決めた見た目。原文(英語)を墨で、このサイトが足す物(印、原文のURLの前に付ける名前、押す物)を
+ * 題材から決めた1つの見た目。原文(英語)を墨で、このサイトが足す物(印、原文のURLの前に付ける名前、押す物)を
  * 印と同じ橙(#F26A10)で描く。地は青みの灰の紙で、飾りの模様や光を置かない。影は、原文を写した縮小図と窓にだけ落とす。
  */
-:root,
-:root[data-skin="ink"],
-.skin-preview[data-preview="ink"] {
+:root {
   --bg: light-dark(oklch(0.965 0.004 250), oklch(0.2 0.008 255));
   --ink: light-dark(oklch(0.21 0.012 255), oklch(0.95 0.004 255));
   --soft: light-dark(oklch(0.44 0.012 255), oklch(0.78 0.008 255));
@@ -177,212 +170,12 @@
   --knob: light-dark(#fff, oklch(0.38 0.008 255));
   --accent: light-dark(#f26a10, oklch(0.74 0.16 52));
   --on-accent: oklch(0.18 0.03 45);
+  /* フォーカスの輪。橙は明るい地と3:1の差を取れないので、字の色にする。 */
   --focus: var(--ink);
   --panel: light-dark(#fff, oklch(0.24 0.008 255));
   --shadow: 0 12px 32px -12px light-dark(oklch(0.21 0.012 255 / 0.28), rgb(0 0 0 / 0.75)), 0 0 0 1px var(--line);
   --ring: 0 0 0 1px var(--line);
   --r: 0.375rem;
-  --swatch: linear-gradient(135deg, #f26a10 0 42%, oklch(0.965 0.004 250) 42%);
-}
-
-/* 極光: 4色の光がにじむ地と、白い板の窓。 */
-:root[data-skin="aurora"],
-.skin-preview[data-preview="aurora"] {
-  --bg: light-dark(oklch(0.955 0.018 300), oklch(0.18 0.035 285));
-  --deco:
-    radial-gradient(46% 52% at 5% 18%, light-dark(oklch(0.8 0.16 350 / 0.85), oklch(0.55 0.16 350 / 0.55)), transparent),
-    radial-gradient(48% 54% at 92% 12%, light-dark(oklch(0.8 0.14 235 / 0.85), oklch(0.5 0.14 235 / 0.55)), transparent),
-    radial-gradient(48% 54% at 66% 88%, light-dark(oklch(0.84 0.15 150 / 0.85), oklch(0.5 0.13 150 / 0.5)), transparent),
-    radial-gradient(42% 48% at 8% 95%, light-dark(oklch(0.82 0.15 80 / 0.85), oklch(0.5 0.12 80 / 0.5)), transparent);
-  --ink: light-dark(oklch(0.24 0.03 290), oklch(0.96 0.01 290));
-  --soft: light-dark(oklch(0.4 0.03 290), oklch(0.82 0.02 290));
-  --line: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.16));
-  --rule: light-dark(rgb(50 20 90 / 0.12), rgb(255 255 255 / 0.12));
-  --fill: light-dark(#fbfaff, oklch(0.25 0.035 285));
-  --fill-h: light-dark(#fff, oklch(0.3 0.04 285));
-  --knob: light-dark(#fff, oklch(0.4 0.04 285));
-  --accent: light-dark(oklch(0.5 0.22 300), oklch(0.82 0.13 310));
-  --on-accent: light-dark(#fff, oklch(0.2 0.05 300));
-  --panel: light-dark(#fff, oklch(0.24 0.035 285));
-  --shadow: 0 12px 32px -14px light-dark(rgb(70 20 120 / 0.35), rgb(0 0 0 / 0.8)), 0 0 0 1px var(--line);
-  /* 縁の白い線は、影を打ち消して面を地に貼り付けたように見せる。上の辺の光だけにする。 */
-  --ring: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1));
-  --r: 0.75rem;
-  --swatch:
-    radial-gradient(60% 60% at 20% 25%, oklch(0.8 0.16 350), transparent),
-    radial-gradient(60% 60% at 85% 30%, oklch(0.8 0.14 235), transparent),
-    radial-gradient(70% 60% at 50% 100%, oklch(0.85 0.15 150), transparent), oklch(0.95 0.02 300);
-}
-
-/* 黒曜: 細い線と、上からにじむ朱の光。 */
-:root[data-skin="obsidian"],
-.skin-preview[data-preview="obsidian"] {
-  --bg: light-dark(#f4f4f5, #09090b);
-  --deco: radial-gradient(60% 50% at 50% -12%, light-dark(oklch(0.72 0.19 40 / 0.14), oklch(0.72 0.19 40 / 0.18)), transparent);
-  --ink: light-dark(#18181b, #ededf0);
-  --soft: light-dark(#55555f, #a8a8b2);
-  --line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
-  --rule: var(--line);
-  --fill: light-dark(#ebebed, #141416);
-  --fill-h: light-dark(#e1e1e4, #1d1d20);
-  --knob: light-dark(#fff, #2e2e33);
-  --accent: light-dark(oklch(0.55 0.21 33), oklch(0.72 0.19 40));
-  --on-accent: light-dark(#fff, #1a0700);
-  --panel: light-dark(#fff, #141417);
-  --shadow: 0 12px 32px -14px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.85)), 0 0 0 1px var(--line);
-  --ring: 0 0 0 1px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.18)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.12));
-  --r: 0.5625rem;
-  --swatch: radial-gradient(80% 60% at 50% -10%, oklch(0.72 0.19 40 / 0.6), transparent), #0c0c0e;
-}
-
-/* 額装: 紙の台紙を切り抜いた窓。見出しは明朝。 */
-:root[data-skin="mat"],
-.skin-preview[data-preview="mat"] {
-  --bg: light-dark(oklch(0.952 0.013 85), oklch(0.225 0.008 70));
-  --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
-  --ink: light-dark(oklch(0.23 0.012 60), oklch(0.93 0.012 85));
-  --soft: light-dark(oklch(0.42 0.014 60), oklch(0.76 0.012 85));
-  --line: light-dark(oklch(0.23 0.012 60 / 0.18), oklch(0.93 0.012 85 / 0.18));
-  --rule: var(--line);
-  --fill: light-dark(oklch(0.972 0.01 85), oklch(0.27 0.008 70));
-  --fill-h: light-dark(oklch(0.985 0.008 85), oklch(0.32 0.008 70));
-  --knob: light-dark(#fff, oklch(0.4 0.008 70));
-  --accent: light-dark(oklch(0.5 0.19 28), oklch(0.72 0.17 32));
-  --on-accent: light-dark(#fff, #210600);
-  --panel: light-dark(oklch(0.985 0.008 85), oklch(0.27 0.008 70));
-  --shadow: 0 12px 32px -14px light-dark(rgb(60 40 10 / 0.45), rgb(0 0 0 / 0.9)), 0 0 0 1px var(--line);
-  --ring:
-    0 0 0 7px light-dark(oklch(0.985 0.006 85), oklch(0.3 0.008 70)), 0 0 0 8px light-dark(oklch(0.82 0.015 80), oklch(0.16 0.008 70));
-  --r: 0.25rem;
-  --head: var(--serif);
-  --bezel-wide: 1.25rem;
-  --bezel-narrow: 0.75rem;
-  --hole-wide: 0.25rem;
-  --hole-narrow: 0.1875rem;
-  --swatch: oklch(0.94 0.015 85);
-}
-
-/* 彩: 枠そのものが朱色。 */
-:root[data-skin="vermilion"],
-.skin-preview[data-preview="vermilion"] {
-  --bg: light-dark(oklch(0.49 0.19 29), oklch(0.32 0.12 29));
-  --deco:
-    radial-gradient(90% 70% at 12% 0%, rgb(255 180 120 / 0.32), transparent 60%),
-    radial-gradient(70% 70% at 100% 100%, rgb(120 0 60 / 0.38), transparent 60%);
-  --ink: #fff;
-  --soft: rgb(255 255 255 / 0.9);
-  --line: rgb(255 255 255 / 0.3);
-  --rule: rgb(255 255 255 / 0.24);
-  --fill: light-dark(oklch(0.42 0.17 29), oklch(0.38 0.13 29));
-  --fill-h: light-dark(oklch(0.38 0.16 29), oklch(0.43 0.14 29));
-  --knob: #fff;
-  --knob-ink: oklch(0.45 0.19 29);
-  --accent: #fff;
-  --on-accent: oklch(0.45 0.19 29);
-  --panel: light-dark(oklch(0.42 0.17 29), oklch(0.27 0.1 29));
-  --shadow: 0 12px 32px -14px rgb(50 0 0 / 0.6), 0 0 0 1px var(--line);
-  --ring: 0 0 0 1px rgb(60 0 0 / 0.28);
-  --lift: 0 0 0 1px rgb(60 0 0 / 0.2), 0 14px 22px -10px rgb(50 0 0 / 0.5);
-  --lift-small: 0 0 0 1px rgb(60 0 0 / 0.2), 0 5px 10px -6px rgb(50 0 0 / 0.5);
-  --r: 999px;
-  --field: #fff;
-  --field-ink: oklch(0.3 0.1 29);
-  --swatch: oklch(0.53 0.2 29);
-}
-
-/* 方眼: 設計図の升目と、等幅の字。 */
-:root[data-skin="grid"],
-.skin-preview[data-preview="grid"] {
-  --bg: light-dark(oklch(0.965 0.014 245), oklch(0.28 0.09 258));
-  --deco:
-    linear-gradient(var(--grid-major) 1px, transparent 1px) 0 -1px / 60px 60px,
-    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px) -1px 0 / 60px 60px,
-    linear-gradient(var(--grid-minor) 1px, transparent 1px) 0 -1px / 12px 12px,
-    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px) -1px 0 / 12px 12px;
-  --grid-minor: light-dark(oklch(0.33 0.13 258 / 0.08), rgb(255 255 255 / 0.07));
-  --grid-major: light-dark(oklch(0.33 0.13 258 / 0.18), rgb(255 255 255 / 0.16));
-  --ink: light-dark(oklch(0.33 0.13 258), #fff);
-  --soft: light-dark(oklch(0.42 0.1 258), rgb(255 255 255 / 0.86));
-  --line: light-dark(oklch(0.33 0.13 258 / 0.45), rgb(255 255 255 / 0.45));
-  --rule: light-dark(oklch(0.33 0.13 258 / 0.22), rgb(255 255 255 / 0.22));
-  --fill: var(--bg);
-  --fill-h: light-dark(oklch(0.93 0.03 245), oklch(0.33 0.09 258));
-  --knob: var(--ink);
-  --knob-ink: var(--bg);
-  --accent: light-dark(oklch(0.54 0.21 33), oklch(0.86 0.15 85));
-  --on-accent: light-dark(#fff, #221500);
-  --panel: light-dark(#fff, oklch(0.25 0.08 258));
-  --shadow: 5px 5px 0 light-dark(oklch(0.33 0.13 258 / 0.18), rgb(0 0 0 / 0.35)), 0 0 0 1px var(--ink);
-  --ring: 0 0 0 1.5px var(--ink);
-  --lift: 4px 4px 0 light-dark(oklch(0.33 0.13 258 / 0.16), rgb(0 0 0 / 0.4));
-  --lift-small: 3px 3px 0 light-dark(oklch(0.33 0.13 258 / 0.16), rgb(0 0 0 / 0.4));
-  --r: 0.1875rem;
-  --ui: var(--mono);
-  --head: var(--mono);
-  --bezel-wide: 1.125rem;
-  --bezel-narrow: 0.75rem;
-  --hole-wide: 0.625rem;
-  --hole-narrow: 0.5rem;
-  --field: light-dark(#fff, oklch(0.24 0.08 258));
-  --field-ink: var(--ink);
-  --swatch:
-    linear-gradient(oklch(0.33 0.13 258 / 0.25) 1px, transparent 1px) 0 0 / 8px 8px,
-    linear-gradient(90deg, oklch(0.33 0.13 258 / 0.25) 1px, transparent 1px) 0 0 / 8px 8px, oklch(0.965 0.014 245);
-}
-
-/* 筐体: 削り出しの金属と、黒い縁。 */
-:root[data-skin="chassis"],
-.skin-preview[data-preview="chassis"] {
-  --bg: light-dark(#d9dadd, #2c2d30);
-  --deco:
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, rgb(0 0 0 / 0.03) 1px 2px),
-    linear-gradient(180deg, light-dark(#eeefef, #3b3c40), light-dark(#c4c6ca, #222326));
-  --ink: light-dark(#1d1d1f, #f2f2f4);
-  --soft: light-dark(#45454b, #b9b9c0);
-  --line: light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55));
-  --rule: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.1));
-  --fill: light-dark(#eaebed, #414246);
-  --fill-h: light-dark(#f5f5f7, #4c4d51);
-  --knob: light-dark(#fff, #616267);
-  --accent: light-dark(oklch(0.54 0.21 33), oklch(0.74 0.19 40));
-  --on-accent: light-dark(#fff, #1a0700);
-  --panel: light-dark(#f2f2f4, #2a2b2e);
-  --shadow: 0 12px 32px -14px rgb(0 0 0 / 0.6), 0 0 0 1px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.7));
-  --ring: 0 0 0 6px #0b0b0d, 0 0 0 7px light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
-  --r: 0.5rem;
-  --bezel-wide: 1rem;
-  --bezel-narrow: 0.6875rem;
-  --swatch: linear-gradient(#eceded, #c4c6ca);
-}
-
-/* 太線: 黄色い面に、黒の太い線。 */
-:root[data-skin="bold"],
-.skin-preview[data-preview="bold"] {
-  --bg: light-dark(oklch(0.91 0.17 98), oklch(0.3 0.12 295));
-  --deco: none;
-  --ink: light-dark(#111, #fff);
-  --soft: light-dark(#2b2b2b, rgb(255 255 255 / 0.88));
-  --line: var(--ink);
-  --rule: var(--ink);
-  --fill: light-dark(#fff, oklch(0.23 0.09 295));
-  --fill-h: light-dark(#fff7cc, oklch(0.27 0.1 295));
-  --knob: var(--ink);
-  --knob-ink: light-dark(#fff, #111);
-  --accent: light-dark(oklch(0.52 0.23 28), oklch(0.88 0.2 130));
-  --on-accent: light-dark(#fff, #111);
-  --panel: var(--fill);
-  --shadow: 6px 6px 0 var(--ink), 0 0 0 2.5px var(--ink);
-  --ring: 0 0 0 3px var(--ink);
-  --lift: 7px 7px 0 var(--ink);
-  --lift-small: 4px 4px 0 var(--ink);
-  --r: 0.75rem;
-  --bezel-wide: 1.375rem;
-  --bezel-narrow: 0.9375rem;
-  --hole-wide: 1.375rem;
-  --hole-narrow: 1rem;
-  --field: light-dark(#fff, oklch(0.23 0.09 295));
-  --field-ink: var(--ink);
-  --swatch: oklch(0.91 0.17 98);
 }
 
 /* ---- 要素の初期化 ---- */
@@ -451,10 +244,9 @@ video {
   white-space: nowrap;
 }
 
-/* コントラストを上げる設定。補助の字を本文と同じ濃さにし、線を濃くする。見た目ごとの値より後に書いて勝たせる。 */
+/* コントラストを上げる設定。補助の字を本文と同じ濃さにし、線を濃くする。 */
 @media (prefers-contrast: more) {
-  :root,
-  :root[data-skin] {
+  :root {
     --soft: var(--ink);
     --line: var(--edge);
     --rule: var(--edge);

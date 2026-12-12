@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { axeViolations, expect, test, useSkin } from "./fixtures.ts"
+import { axeViolations, expect, test, useTheme } from "./fixtures.ts"
 
 const VSCODE_PAGE = "/code.visualstudio.com/docs/editing/codebasics/"
 const GITHUB_PAGE = "/docs.github.com/en/get-started/learning-about-github/access-permissions-on-github/"
@@ -100,18 +100,6 @@ test.describe("キーボード", () => {
     await expect(opener).toBeFocused()
   })
 
-  test("見た目の窓は、今の見た目へフォーカスを移す", async ({ page }) => {
-    await page.goto("/")
-    const opener = page.getByRole("banner").getByRole("button", { name: /見た目/ })
-
-    await opener.focus()
-    await page.keyboard.press("Enter")
-    await expect(page.getByRole("dialog", { name: "見た目" }).getByRole("button", { pressed: true })).toBeFocused()
-
-    await page.keyboard.press("Escape")
-    await expect(opener).toBeFocused()
-  })
-
   test("探す窓は、入力欄へフォーカスを移す", async ({ page }) => {
     await page.goto(VSCODE_PAGE)
 
@@ -124,13 +112,12 @@ test.describe("キーボード", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(VSCODE_PAGE)
 
-    await page.getByRole("banner").getByRole("button", { name: "見た目と配色と動き" }).focus()
+    await page.getByRole("banner").getByRole("button", { name: "配色と動き" }).focus()
     await page.keyboard.press("Enter")
-    const dialog = page.getByRole("dialog", { name: "見た目と配色と動き" })
-    await expect(dialog.getByRole("button", { pressed: true })).toBeFocused()
-
+    const dialog = page.getByRole("dialog", { name: "配色と動き" })
     const theme = dialog.getByRole("switch", { name: "ダークモード" })
-    await theme.focus()
+    await expect(theme).toBeFocused()
+
     await page.keyboard.press("Space")
     await expect(theme).toHaveAttribute("aria-checked", "true")
     // 帯と同じく、設定の窓にも一覧へのボタンを置かない。
@@ -150,7 +137,6 @@ test.describe("読み上げ", () => {
         - navigation "サイト":
           - /children: equal
           - button "訳したページを探す"
-          - button /見た目:/
           - switch "動き"
           - switch "ダークモード"
     `)
@@ -165,7 +151,6 @@ test.describe("読み上げ", () => {
         - navigation "サイト":
           - /children: equal
           - button "訳したページを探す"
-          - button /見た目:/
           - switch "動き"
           - switch "ダークモード"
     `)
@@ -257,25 +242,23 @@ const uiColorPairs = (page: Page) =>
   })
 
 test.describe("文字以外の対比", () => {
-  for (const skin of ["ink", "aurora", "obsidian", "mat", "vermilion", "grid", "chassis", "bold"] as const) {
-    for (const theme of ["light", "dark"] as const) {
-      for (const [name, path] of [
-        ["トップ", "/"],
-        ["サイトごとの一覧", "/list/code.visualstudio.com/"]
-      ] as const) {
-        test(`見た目「${skin}」の${theme === "light" ? "明るい" : "暗い"}配色で、${name}の入力欄の縁と切り替えのつまみは3:1、入力の例は4.5:1の対比がある`, async ({
-          page
-        }) => {
-          await useSkin(page, skin, theme)
-          await page.goto(path)
-          const items = await uiColorPairs(page)
+  for (const theme of ["light", "dark"] as const) {
+    for (const [name, path] of [
+      ["トップ", "/"],
+      ["サイトごとの一覧", "/list/code.visualstudio.com/"]
+    ] as const) {
+      test(`${theme === "light" ? "明るい" : "暗い"}配色で、${name}の入力欄の縁と切り替えのつまみは3:1、入力の例は4.5:1の対比がある`, async ({
+        page
+      }) => {
+        await useTheme(page, theme)
+        await page.goto(path)
+        const items = await uiColorPairs(page)
 
-          expect(items.length).toBeGreaterThan(2)
-          expect(
-            items.filter((item) => !item.pairs.some(([a = [], b = []]) => contrast(a, b) >= item.need)).map((item) => item.name)
-          ).toStrictEqual([])
-        })
-      }
+        expect(items.length).toBeGreaterThan(2)
+        expect(
+          items.filter((item) => !item.pairs.some(([a = [], b = []]) => contrast(a, b) >= item.need)).map((item) => item.name)
+        ).toStrictEqual([])
+      })
     }
   }
 })
@@ -332,17 +315,10 @@ test.describe("表示の設定", () => {
     }
   }
 
-  test("強制カラーモードでも、帯の切り替えの状態と、選んでいる見た目が見える", async ({ page }) => {
+  test("強制カラーモードでも、帯の切り替えの状態が見える", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" })
     await page.goto("/")
-    await page
-      .getByRole("banner")
-      .getByRole("button", { name: /見た目/ })
-      .click()
 
-    const chosen = page.getByRole("dialog", { name: "見た目" }).getByRole("button", { pressed: true })
-    // 選んでいる見た目は、色見本を強調色で囲む。色見本だけは、本当の色で描く。
-    expect(await chosen.locator(".skin-preview").evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid")
     // 切り替えのつまみは強調色で描き、どちらの側にあるかを見せる。
     const knob = await page
       .getByRole("banner")

@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html"
 import { display, type LookupResult } from "../../src/entrypoints/site/display.ts"
 
 const SearchHitSchema = Schema.Struct({ url: Schema.String, title: Schema.String, excerpt: Schema.String })
+
 export type SearchHit = typeof SearchHitSchema.Type
 
 /** 検索の索引を引けなかった。 */
@@ -39,6 +40,7 @@ class RunSearch extends Command.Service<RunSearch>()("site/RunSearch", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const index = yield* SiteIndex
+
       return ({ query }) =>
         index.search(query).pipe(
           Effect.match({
@@ -54,6 +56,7 @@ class OpenPage extends Command.Service<OpenPage>()("site/OpenPage", { args: { ur
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const opener = yield* PageOpener
+
       return ({ url }) => opener.open(url).pipe(Effect.as(SearchMessage.OpenedPage()))
     })
   )
@@ -76,21 +79,27 @@ const announce = (
   if (page !== undefined) {
     return "日本語訳を開けます。"
   }
+
   if (unsupported !== undefined) {
     return unsupported
   }
+
   if (model.query.trim() === "") {
     return ""
   }
+
   if (model.status === "searching") {
     return "探しています。"
   }
+
   if (model.status === "failed") {
     return "検索できませんでした。"
   }
+
   if (model.status === "done") {
     return model.hits.length === 0 ? "見つかりませんでした。" : `${model.hits.length}件見つかりました。`
   }
+
   return ""
 }
 
@@ -117,6 +126,7 @@ const SearchNoDeps = Html.component({
     SubmittedQuery: ($) => {
       const lookup = display.lookupOf($.model.query)
       const url = lookup.kind === "page" ? `/${lookup.page}/` : $.model.hits[0]?.url
+
       return url === undefined ? $.model : $.run(OpenPage.make({ url }))
     },
     OpenedPage: ($) => $.model
@@ -125,6 +135,7 @@ const SearchNoDeps = Html.component({
     const lookup = model.query.trim() === "" ? undefined : display.lookupOf(model.query)
     const page = lookup?.kind === "page" ? lookup.page : undefined
     const unsupported = lookup !== undefined && "host" in lookup ? describeUnsupported(lookup) : undefined
+
     return h.search.class("lookup").children(
       h.form
         .class("lookup-form")

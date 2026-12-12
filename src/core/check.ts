@@ -39,6 +39,7 @@ const markdownTargetOf = (node: Nodes): ReadonlyArray<string> => {
   if (node.type === "link" || node.type === "image" || node.type === "definition") {
     return node.url === "" ? [] : [node.url]
   }
+
   return []
 }
 
@@ -64,6 +65,7 @@ const isUntranslated = (source: string, output: string): boolean => {
     .replaceAll(/\[[^\]]*\]\(⟦\w+⟧\)/g, " ")
     .replaceAll(/⟦[^⟧]*⟧/g, " ")
     .replace(HTML_TAG, " ")
+
   return count(prose, /\b[a-z][a-z]+\b/g) >= 3 && !JAPANESE.test(output)
 }
 
@@ -109,10 +111,12 @@ export const segmentErrors = (source: string, output: string | undefined, kind: 
   if (output === undefined) {
     return ["missing"]
   }
+
   const sourceTree = parseMarkdown(source)
   const outputTree = parseMarkdown(output)
   const allowed = new Set([...markdownTargets(sourceTree), ...htmlTargets(sourceTree)])
   const markers = markerFailures(source, output, outputTree, allowed)
+
   const checks: ReadonlyArray<readonly [SegmentError, boolean]> = [
     ["newline", output.includes("\n")],
     ["placeholder", markers.changed],
@@ -125,7 +129,8 @@ export const segmentErrors = (source: string, output: string | undefined, kind: 
     ["new link", markers.newTarget || htmlTargets(outputTree).some((url) => !allowed.has(url))],
     ["untranslated", isUntranslated(source, output)]
   ]
-  return checks.filter(([, failed]) => failed).map(([error]) => error)
+
+  return checks.flatMap(([error, failed]) => (failed ? [error] : []))
 }
 
 const CJK = String.raw`　-ヿ㐀-鿿＀-￯`
@@ -139,10 +144,12 @@ const SPACE_BEFORE_CJK = new RegExp(`(?<=\\S) +(?=[${CJK}])`, "g")
  */
 export const tidy = (text: string, keep: ReadonlySet<string> = new Set()): string => {
   let tidied = text.replaceAll(SPACE_AFTER_CJK, "").replaceAll(SPACE_BEFORE_CJK, "")
+
   for (const id of keep) {
     tidied = tidied
       .replaceAll(new RegExp(`(?<=[^\\s(\\[<])⟦${id}⟧`, "g"), ` ⟦${id}⟧`)
       .replaceAll(new RegExp(`⟦${id}⟧(?=[^\\s)\\]>.,;:!?])`, "g"), `⟦${id}⟧ `)
   }
+
   return tidied
 }

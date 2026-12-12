@@ -5,6 +5,7 @@ import { isLockfileName, listFiles, report } from "./files.ts"
 import { useTempDir } from "./temp-dir.ts"
 
 const dir = useTempDir("lint-files-")
+
 const names = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   files.map((file) => relative(dir.root(), file).replaceAll(sep, "/")).toSorted()
 
@@ -25,6 +26,14 @@ describe("listFiles", () => {
     dir.write("pnpm-lock.yaml")
     symlinkSync(join(dir.root(), "a.md"), join(dir.root(), "link.md"))
     expect(names(listFiles([], dir.root()))).toStrictEqual(["a.md", "src/b.ts"])
+  })
+
+  it("写したコードは、全体を探すときも、直接渡したときも除く", () => {
+    dir.write("a.md")
+    const vendored = dir.write("tools/oxlint/anti-slop/index.ts")
+    dir.write("tools/oxlint/anti-slop-like/index.ts")
+    expect(names(listFiles([], dir.root()))).toStrictEqual(["a.md", "tools/oxlint/anti-slop-like/index.ts"])
+    expect(listFiles([vendored], dir.root())).toStrictEqual([])
   })
 
   it("渡したファイルとディレクトリだけを探し、無いパスは無視する", () => {

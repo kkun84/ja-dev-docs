@@ -22,12 +22,14 @@ const MAC_MODIFIERS: ReadonlyMap<string, string> = new Map([
   ["cmd", "⌘"],
   ["meta", "⌘"]
 ])
+
 const MAC_KEYS: ReadonlyMap<string, string> = new Map([
   ["up", "↑"],
   ["down", "↓"],
   ["left", "←"],
   ["right", "→"]
 ])
+
 // 先頭を大文字にするだけでは原文と同じにならない名前。
 const KEY_NAMES: ReadonlyMap<string, string> = new Map([
   ["pageup", "PageUp"],
@@ -39,17 +41,25 @@ const capitalize = (word: string): string => word.charAt(0).toUpperCase() + word
 const keyName = (key: string): string => KEY_NAMES.get(key) ?? (key.length === 1 ? key.toUpperCase() : capitalize(key))
 
 // `ctrl++`のように、キーそのものが`+`のことがある。最後の`+`の後ろが空なら、`+`をキーとみなす。
-const splitChord = (chord: string): { readonly modifiers: ReadonlyArray<string>; readonly key: string } => {
+interface Chord {
+  readonly modifiers: ReadonlyArray<string>
+  readonly key: string
+}
+
+const splitChord = (chord: string): Chord => {
   const parts = chord.endsWith("++") ? [...chord.slice(0, -2).split("+"), "+"] : chord.split("+")
   const key = parts.at(-1) ?? ""
+
   return { modifiers: parts.slice(0, -1), key }
 }
 
 const formatChord = (chord: string, os: KeybindingOs): string => {
   const { modifiers, key } = splitChord(chord)
+
   if (os !== "osx") {
     return [...modifiers.map((modifier) => capitalize(modifier)), keyName(key)].join("+")
   }
+
   return modifiers.map((modifier) => MAC_MODIFIERS.get(modifier) ?? capitalize(modifier)).join("") + (MAC_KEYS.get(key) ?? keyName(key))
 }
 
@@ -63,6 +73,7 @@ export const formatKeys = (binding: string, os: KeybindingOs): string =>
 // コマンドごとに、最後に出てきた割り当てを使う。原文のサイトと同じ。読めないJSONは、割り当てが無いものとして扱う。
 const lastBindings = (json: string | undefined): ReadonlyMap<string, string> => {
   const bindings = json === undefined ? [] : Option.getOrElse(decodeBindings(json), () => [])
+
   return new Map(bindings.map(({ key, command }) => [command, key]))
 }
 
@@ -82,9 +93,11 @@ export const keybindingTable = (
     ["osx", lastBindings(osx)],
     ["linux", lastBindings(linux)]
   ])
+
   return (command) => {
     const found = OS_ORDER.map((os) => tables.get(os)?.get(command)).find((key) => key !== undefined)
     const keysFor = (os: KeybindingOs): string => formatKeys(tables.get(os)?.get(command) ?? found ?? "", os)
+
     return found === undefined ? undefined : { osx: keysFor("osx"), win: keysFor("win"), linux: keysFor("linux") }
   }
 }
@@ -99,6 +112,7 @@ const fallbackText = (keys: Keybinding): string => {
   if (keys.osx === keys.win && keys.win === keys.linux) {
     return keyLabel(keys.osx)
   }
+
   return keys.win === keys.linux
     ? `${keyLabel(keys.osx)} (Windows, Linux ${keyLabel(keys.win)})`
     : `${keyLabel(keys.osx)} (Windows ${keyLabel(keys.win)}, Linux ${keyLabel(keys.linux)})`

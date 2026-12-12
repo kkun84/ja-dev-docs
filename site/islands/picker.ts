@@ -14,6 +14,7 @@ const SignalsSchema = Schema.Struct({
   /** 原文のサイトの`parseUserAgent`の規則で読んだOS。 */
   os: Schema.String
 })
+
 type PickerSignals = typeof SignalsSchema.Type
 
 /** URL、cookie、UAを読み、本文の表示を切り替える。本文は島の外にあるので、このサービスを通して触る。 */
@@ -39,6 +40,7 @@ class ShowValue extends Command.Service<ShowValue>()("site/ShowPickerValue", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const preference = yield* PickerPreference
+
       return ({ scope, value, remember }) => preference.show(scope, value, remember).pipe(Effect.as(PickerMessage.ShowedValue()))
     })
   )
@@ -71,10 +73,12 @@ const PickerNoDeps = Html.component({
   update: {
     ReadSignals: ($, { signals }) => {
       const { scope, choices, defaultValue } = $.props
+
       const value =
         scope === "platform"
           ? display.choosePlatform(choices, { ...signals, defaultValue })
           : display.chooseTool(choices, { ...signals, defaultValue })
+
       return $.evolve({ selected: value }).run(ShowValue.make({ scope, value, remember: false }))
     },
     ChoseValue: ($, { value }) => $.evolve({ selected: value }).run(ShowValue.make({ scope: $.props.scope, value, remember: true })),

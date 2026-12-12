@@ -32,6 +32,7 @@ describe("findSuppressions in TypeScript", () => {
 
   it("flags each directive used as a comment", () => {
     const inputs = [`// ${TS_EXPECT}\n`, `// ${TS_IGNORE}\n`, `// ${TS_NOCHECK}\n`, `// ${ESLINT}-next-line\n`, `// ${FALLOW}-next-line\n`]
+
     for (const input of inputs) {
       expect(findSuppressions(input, ".ts")).toHaveLength(1)
     }

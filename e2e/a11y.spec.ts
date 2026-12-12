@@ -19,7 +19,9 @@ const ALL_PAGES = [...OWN_PAGES, ["VS Codeの文書", VSCODE_PAGE], ["GitHub Doc
 const focused = (page: Page) =>
   page.evaluate(() => {
     const element = document.activeElement
+
     if (element === null || element === document.body) return null
+
     return `${element.tagName.toLowerCase()} ${element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 30) ?? ""}`
   })
 
@@ -28,7 +30,9 @@ const focused = (page: Page) =>
 const coveredBy = (page: Page) =>
   page.evaluate(() => {
     const element = document.activeElement
+
     if (!(element instanceof HTMLElement) || element === document.body) return null
+
     const tops = [...element.getClientRects()].flatMap((box) =>
       [
         [box.left + box.width / 2, box.top + box.height / 2],
@@ -38,8 +42,10 @@ const coveredBy = (page: Page) =>
         [box.right - 2, box.bottom - 2]
       ].map(([x = 0, y = 0]) => document.elementFromPoint(x, y))
     )
+
     if (tops.some((top) => top !== null && (element.contains(top) || top.contains(element)))) return null
     const cover = tops.find((top) => top !== null)
+
     return `${element.outerHTML.slice(0, 80)} は ${cover?.outerHTML.slice(0, 80) ?? "画面の外"} に隠れている`
   })
 
@@ -73,10 +79,13 @@ test.describe("キーボード", () => {
         const walk = async (step: number, seen: ReadonlySet<string>, hidden: ReadonlyArray<string>) => {
           await page.keyboard.press("Tab")
           const current = await focused(page)
+
           if (current === null || step >= 600) return { seen, hidden }
           const cover = await coveredBy(page)
+
           return walk(step + 1, new Set([...seen, current]), cover === null ? hidden : [...hidden, cover])
         }
+
         const { seen, hidden } = await walk(0, new Set(), [])
 
         expect(seen.size).toBeGreaterThan(3)
@@ -188,6 +197,7 @@ const luminance = (rgb: ReadonlyArray<number>) =>
 /** 2つの色の対比(WCAGの式)。 */
 const contrast = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
   const [high = 0, low = 0] = [luminance(a), luminance(b)].toSorted((x, y) => y - x)
+
   return (high + 0.05) / (low + 0.05)
 }
 
@@ -199,20 +209,26 @@ const contrast = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
 const uiColorPairs = (page: Page) =>
   page.evaluate(() => {
     const context = new OffscreenCanvas(1, 1).getContext("2d")
+
     if (context === null) throw new Error("canvasが使えない")
+
     // CSSの色を、1画素に塗ってsRGBの値にする。oklchやcolor-mixもそのまま読める。半透明の色は、下の色に重ねる。
     const paint = (color: string, under: string = "#fff") => {
       context.fillStyle = under
       context.fillRect(0, 0, 1, 1)
       context.fillStyle = color
       context.fillRect(0, 0, 1, 1)
+
       return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
     }
+
     // 影で描いた線を、下の色に重ねて塗る。計算した影は、先頭に色を書き、その後に「0px 0px 0px 1px」のような長さが続く。
     const paintShadow = (shadow: string, under: string) => paint(/^(.*?\))\s/.exec(shadow)?.[1] ?? "transparent", under)
+
     const knobs = [...document.querySelectorAll(".switch")].map((element) => {
       const track = getComputedStyle(element).backgroundColor
       const knob = getComputedStyle(element, "::before")
+
       return {
         name: `切り替え「${element.getAttribute("aria-label") ?? ""}」のつまみ`,
         need: 3,
@@ -222,13 +238,16 @@ const uiColorPairs = (page: Page) =>
         ]
       }
     })
+
     const fields = [...document.querySelectorAll<HTMLInputElement>("input[placeholder]")].flatMap((input) => {
       let box: Element | null = input
+
       while (box !== null && getComputedStyle(box).backgroundColor === "rgba(0, 0, 0, 0)") box = box.parentElement
       const under = box === null ? "#fff" : getComputedStyle(box).backgroundColor
       const field = input.closest(".lookup-form, .filter") ?? input
       const style = getComputedStyle(field)
       const edge = style.borderTopWidth === "0px" ? paintShadow(style.boxShadow, under) : paint(style.borderTopColor, under)
+
       return [
         {
           name: `${field.className}の入力の例`,
@@ -238,6 +257,7 @@ const uiColorPairs = (page: Page) =>
         { name: `${field.className}の縁`, need: 3, pairs: [[edge, paint(under)]] }
       ]
     })
+
     return [...fields, ...knobs]
   })
 
@@ -283,17 +303,17 @@ test.describe("表示の設定", () => {
       })
 
       const clipped = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>(".bar *, main *")]
-          .filter((element) => {
-            const style = getComputedStyle(element)
-            const hides = /hidden|clip/.test(style.overflowX + style.overflowY)
-            // 1px四方に畳んだ、読み上げだけのための文字は除く。
-            const folded = element.getBoundingClientRect().width <= 1
-            return hides && element.checkVisibility() && !folded
-          })
-          .filter((element) => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1)
-          .map((element) => element.outerHTML.slice(0, 80))
+        [...document.querySelectorAll<HTMLElement>(".bar *, main *")].flatMap((element) => {
+          const style = getComputedStyle(element)
+          const hides = /hidden|clip/.test(style.overflowX + style.overflowY)
+          // 1px四方に畳んだ、読み上げだけのための文字は除く。
+          const folded = element.getBoundingClientRect().width <= 1
+          const overflows = element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1
+
+          return hides && element.checkVisibility() && !folded && overflows ? [element.outerHTML.slice(0, 80)] : []
+        })
       )
+
       expect(clipped).toStrictEqual([])
     })
   }
@@ -324,6 +344,7 @@ test.describe("表示の設定", () => {
       .getByRole("banner")
       .getByRole("switch", { name: "動き" })
       .evaluate((element) => getComputedStyle(element, "::before").backgroundColor)
+
     expect(knob).not.toBe("rgba(0, 0, 0, 0)")
   })
 })

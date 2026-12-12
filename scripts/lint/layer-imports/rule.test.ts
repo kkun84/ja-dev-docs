@@ -57,5 +57,6 @@ describe("violations", () => {
     expect(zoneOf("src/entrypoints/site/a.ts")).toBeUndefined()
     expect(zoneOf("src/core/a.test.ts")).toBeUndefined()
     expect(messages("src/core/a.test.ts", 'import * as fc from "fast-check"')).toStrictEqual([])
+    expect(messages("src/layers/d1/a.tear.ts", 'import { test } from "@anomaly/tear/mbt"')).toStrictEqual([])
   })
 })

@@ -11,12 +11,15 @@ export const run = (args: ReadonlyArray<string>): CliResult => {
     args.filter((arg) => !arg.startsWith("--")),
     REPO_ROOT
   ).filter((file) => isSupportedSuppressionFile(file))
+
   const lines = files.flatMap((file) => {
     const display = relative(REPO_ROOT, file) || file
+
     return findSuppressions(readFileSync(file, "utf8"), extname(file).toLowerCase()).map(
       (finding) => `${display}:${finding.line}:${finding.column}: ${finding.message}`
     )
   })
+
   return report("no-suppress", lines)
 }
 

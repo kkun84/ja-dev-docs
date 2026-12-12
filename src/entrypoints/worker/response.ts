@@ -1,5 +1,5 @@
 import { SECURITY_HEADERS } from "../../core/security-headers.ts"
-import { REJECTIONS, UNEXPECTED_MESSAGE, type Rejection } from "../../core/reply.ts"
+import { REJECTIONS, UNEXPECTED_MESSAGE, type Rejection, type StatusReply } from "../../core/reply.ts"
 
 const OK = 200
 const MOVED_PERMANENTLY = 301
@@ -7,7 +7,7 @@ const NOT_FOUND = 404
 const INTERNAL_SERVER_ERROR = 500
 
 /** JSONの答え。キャッシュさせない。 */
-export const json = (body: unknown, status: number = OK): Response =>
+export const json = (body: StatusReply | { readonly error: string }, status: number = OK): Response =>
   Response.json(body, { status, headers: { "cache-control": "no-store", ...SECURITY_HEADERS } })
 
 /** 受け付けなかった理由を、決めた状態コードと文言で答える。 */

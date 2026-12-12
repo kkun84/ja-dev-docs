@@ -18,15 +18,19 @@ export const turnstileLayer = (options: TurnstileOptions): Layer.Layer<BotCheck>
   Layer.succeed(BotCheck, {
     verify: (token, ip) => {
       const { secret } = options
+
       if (secret === undefined || secret === "") {
         return Effect.fail(new BotCheckNotConfigured())
       }
+
       return Effect.tryPromise(async () => {
         const response = await options.fetch(VERIFY_URL, {
           method: "POST",
           body: new URLSearchParams({ secret, response: token, remoteip: ip })
         })
+
         const body: unknown = await response.json()
+
         return Option.exists(decodeVerdict(body), (verdict) => verdict.success)
       }).pipe(
         // 確かめられなかったときは通さない。読者には「確認に失敗」と見えるので、原因はログに残す。

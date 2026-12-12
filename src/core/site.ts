@@ -65,9 +65,11 @@ export interface CatalogHost {
 export const catalogOf = (entries: ReadonlyArray<CatalogEntry>): ReadonlyArray<CatalogHost> => {
   const sorted = entries.toSorted((left, right) => left.id.localeCompare(right.id))
   const hosts = new Set([...SOURCE_SITES.map((site) => site.host), ...sorted.map((entry) => hostOf(entry.id))])
+
   return [...hosts].map((host) => {
     const pages = sorted.filter((entry) => hostOf(entry.id) === host)
     const sections = Map.groupBy(pages, (entry) => sectionOf(entry.id).slice(host.length + 1))
+
     return {
       host,
       label: hostLabel(host),
@@ -98,6 +100,7 @@ export interface Page<V> {
 
 const rank = (model: string): number => {
   const index = MODEL_ORDER.indexOf(model)
+
   return index === -1 ? MODEL_ORDER.length : index
 }
 
@@ -106,9 +109,12 @@ export const groupPages = <V>(variants: ReadonlyArray<V>, describe: (variant: V)
   [...Map.groupBy(variants, (variant) => describe(variant).page)].flatMap(([id, group]) => {
     const sorted = group.toSorted((left, right) => {
       const [a, b] = [describe(left).record, describe(right).record]
+
       return a.untranslated.length - b.untranslated.length || rank(a.model) - rank(b.model)
     })
+
     const [primary] = sorted
+
     return primary === undefined ? [] : [{ id, variants: sorted, primary }]
   })
 
@@ -130,25 +136,30 @@ export const alertsToCallouts = (markdown: string): string => {
   const lines = markdown.split("\n")
   const out: string[] = []
   let index = 0
+
   while (index < lines.length) {
     const line = lines[index] ?? ""
     const match = ALERT_LINE.exec(line)
     const callout = CALLOUTS.get(capture(match, 2))
     index += 1
+
     if (match === null || callout === undefined) {
       out.push(line)
     } else {
       const indent = capture(match, 1)
       const [kind, title] = callout
       out.push(`${indent}<div class="callout callout-${kind}"><p class="callout-title">${title}</p>`, "")
+
       // 引用が続く間の行を、>を除いて中身にする。
       while (lines[index]?.startsWith(`${indent}>`) === true) {
         out.push(indent + (lines[index] ?? "").slice(indent.length + 1).replace(/^[ \t]/, ""))
         index += 1
       }
+
       out.push("", `${indent}</div>`)
     }
   }
+
   return out.join("\n")
 }
 
@@ -156,11 +167,14 @@ const DISPLAY_LINE = /^(\w+):[ \t]+(.+)$/
 
 const displayValue = (raw: string): string => {
   const value = raw.trim()
+
   if (!value.startsWith('"')) {
     return value.replace(/^'(.*)'$/, "$1").replaceAll("''", "'")
   }
+
   try {
     const parsed: unknown = JSON.parse(value)
+
     return typeof parsed === "string" ? parsed : value
   } catch {
     return value
@@ -171,6 +185,7 @@ const displayFrontMatter = (front: string | undefined): ReadonlyMap<string, stri
   new Map(
     (front ?? "").split("\n").flatMap((line) => {
       const match = DISPLAY_LINE.exec(line)
+
       return match === null ? [] : [[capture(match, 1), displayValue(capture(match, 2))] as const]
     })
   )
@@ -180,10 +195,12 @@ const displayFrontMatter = (front: string | undefined): ReadonlyMap<string, stri
 const stripComments = (text: string): string => {
   let current = text
   let previous = ""
+
   while (current !== previous) {
     previous = current
     current = current.replaceAll(/<!--[\s\S]*?-->/g, "")
   }
+
   return current.replaceAll("<!--", "")
 }
 
@@ -216,6 +233,7 @@ const MONTHS = [
 export const releaseDate = (date: string): string => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
   const month = match === null ? undefined : MONTHS[Number(capture(match, 2)) - 1]
+
   return match === null || month === undefined ? date : `${month} ${Number(capture(match, 3))}, ${capture(match, 1)}`
 }
 
@@ -257,6 +275,7 @@ export interface ChildEntry {
 const markdownOf = (source: string, node: Nodes | undefined): string | undefined => {
   const start = node?.position?.start.offset
   const end = node?.position?.end.offset
+
   return start === undefined || end === undefined ? undefined : source.slice(start, end)
 }
 
@@ -265,13 +284,17 @@ const childEntries = (markdown: string | undefined): ReadonlyArray<ChildEntry> |
   if (markdown === undefined) {
     return undefined
   }
+
   const list = parseMarkdown(markdown).children.find((node) => node.type === "list")
+
   return (list?.children ?? []).flatMap((item) => {
     const [first, second] = item.children
     const link = first?.type === "paragraph" ? first.children.find((node) => node.type === "link") : undefined
+
     if (link === undefined) {
       return []
     }
+
     return [{ path: link.url, title: toString(link), intro: markdownOf(markdown, second)?.replaceAll(/\n {2}/g, "\n") }]
   })
 }
@@ -280,9 +303,12 @@ const childEntries = (markdown: string | undefined): ReadonlyArray<ChildEntry> |
 const githubFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage> => {
   const text = (key: "defaultPlatform" | "defaultTool" | "permissions" | "product"): Partial<DisplayPage> => {
     const value = fields.get(key)
+
     return value === undefined ? {} : { [key]: value }
   }
+
   const children = childEntries(fields.get("childPages"))
+
   return {
     ...text("defaultPlatform"),
     ...text("defaultTool"),
@@ -294,6 +320,7 @@ const githubFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage>
 
 const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => {
   const date = fields.get("Date")
+
   return date === undefined
     ? undefined
     : { date: releaseDate(date), edition: fields.get("ProductEdition"), version: fields.get("DownloadVersion") }
@@ -309,6 +336,7 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
   const fields = displayFrontMatter(front)
   const h1 = /^\s*# (.+)\n/.exec(body)
   const markdown = h1 === null ? body : body.slice(h1[0].length)
+
   return {
     title: fields.get("title") ?? fields.get("PageTitle") ?? (h1 === null ? undefined : stripComments(capture(h1, 1)).trim()),
     description: fields.get("intro") ?? fields.get("MetaDescription"),
@@ -343,6 +371,7 @@ const uniqueSlug = (slugger: GithubSlugger, slug: string): string => {
   const seen = slugger.occurrences
   const count = seen[slug] ?? 0
   seen[slug] = count + 1
+
   return count === 0 ? slug : `${slug}-${count}`
 }
 
@@ -354,7 +383,9 @@ export const headingId = (slugger: GithubSlugger, heading: string, host: string)
   if (host === "mermaid.js.org") {
     return uniqueSlug(slugger, vitepressSlug(heading))
   }
+
   const slug = slugger.slug(heading)
+
   return host === "code.visualstudio.com" ? `_${slug.replaceAll(/-{2,}/g, "-")}` : slug
 }
 
@@ -365,6 +396,7 @@ export const headingId = (slugger: GithubSlugger, heading: string, host: string)
  */
 export const headingIds = (originalHeadings: ReadonlyArray<string>, host: string): ReadonlyArray<string> => {
   const slugger = new GithubSlugger()
+
   return originalHeadings.map((heading) => (heading === "" ? "" : headingId(slugger, heading, host)))
 }
 
@@ -380,6 +412,7 @@ const GITHUB_LICENSE: License = {
   url: "https://creativecommons.org/licenses/by/4.0/",
   author: "GitHub, Inc. and contributors"
 }
+
 const VSCODE_LICENSE: License = {
   name: "CC BY 3.0 US",
   url: "https://creativecommons.org/licenses/by/3.0/us/",

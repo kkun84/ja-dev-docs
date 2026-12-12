@@ -179,6 +179,7 @@ interface Source {
  */
 export const ArticleChrome = <M, C extends View.Children<M, never>>(h: Html.H<M>, source: Source, about: C) => {
   const { host, pathname } = new URL(source.url)
+
   return [
     SkipLink(h),
     ...Ground(h),

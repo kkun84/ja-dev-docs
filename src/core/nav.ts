@@ -73,17 +73,21 @@ interface TocSection {
   readonly name: string
   readonly topics: ReadonlyArray<TocTopic>
 }
+
 type TocTopic = readonly [string, string] | readonly [string, string, TocOptions]
+
 type TocOptions = TocSection | { readonly secondary?: boolean | undefined }
 
 const TocSectionSchema: Schema.Codec<TocSection> = Schema.Struct({
   name: Schema.String,
   topics: Schema.Array(Schema.suspend(() => TocTopicSchema))
 })
+
 const TocOptionsSchema: Schema.Codec<TocOptions> = Schema.Union([
   Schema.suspend(() => TocSectionSchema),
   Schema.Struct({ secondary: Schema.optional(Schema.Boolean) })
 ])
+
 const TocTopicSchema: Schema.Codec<TocTopic> = Schema.Union([
   Schema.Tuple([Schema.String, Schema.String]),
   Schema.Tuple([Schema.String, Schema.String, TocOptionsSchema])
@@ -95,11 +99,19 @@ export const VscodeTocSchema = Schema.Array(TocSectionSchema)
 const VSCODE = "code.visualstudio.com"
 
 // toc.jsonのパスは/docs/editing/codebasicsのようなサイトのパス。外のサイトへのリンクもある。
-const vscodeLink = (path: string): { readonly page?: string; readonly url?: string } => {
+// 訳したページへのリンクか、原文のサイトへのリンク。
+interface VscodeLink {
+  readonly page?: string
+  readonly url?: string
+}
+
+const vscodeLink = (path: string): VscodeLink => {
   if (/^https?:\/\//.test(path)) {
     return { url: path }
   }
+
   const clean = path.replace(/#.*$/, "").replaceAll(/^\/+|\/+$/g, "")
+
   return clean === "" ? {} : { page: `${VSCODE}/${clean}` }
 }
 
@@ -146,11 +158,14 @@ export const pathTo = (items: ReadonlyArray<NavItem>, page: string): ReadonlyArr
     if (item.page === page) {
       return [item]
     }
+
     const below = pathTo(item.children, page)
+
     if (below.length > 0) {
       return [item, ...below]
     }
   }
+
   return []
 }
 
@@ -163,6 +178,7 @@ const MAX_FALLBACK_ITEMS = 200
  */
 export const fallbackNav = (pages: ReadonlyArray<{ readonly id: string; readonly title: string }>, current: string): NavTree => {
   const section = sectionOf(current)
+
   return {
     title: `${hostLabel(hostOf(current))}: ${section.split("/").slice(1).join("/")}`,
     page: undefined,
@@ -191,16 +207,18 @@ interface GithubNavEntry {
 /** GitHub Docsの原文のフロントマターから、題名と下に並ぶページを取り出す。読めなければ`None`。 */
 export const githubNavEntry = (markdown: string): Option.Option<GithubNavEntry> => {
   const { front } = splitFrontMatter(markdown)
+
   return Option.fromUndefinedOr(front).pipe(
-    Option.flatMap((yaml) => Schema.decodeUnknownOption(GithubFrontMatterSchema)(parseYamlOrUndefined(yaml))),
+    Option.flatMap(decodeGithubFrontMatter),
     Option.map((fields) => ({ title: fields.shortTitle ?? fields.title, children: fields.children ?? [] }))
   )
 }
 
-const parseYamlOrUndefined = (yaml: string): unknown => {
+// YAMLとして読めなければ`None`。
+const decodeGithubFrontMatter = (yaml: string): Option.Option<typeof GithubFrontMatterSchema.Type> => {
   try {
-    return parseYaml(yaml)
+    return Schema.decodeUnknownOption(GithubFrontMatterSchema)(parseYaml(yaml))
   } catch {
-    return undefined
+    return Option.none()
   }
 }

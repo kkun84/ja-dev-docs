@@ -12,6 +12,7 @@ import { untranslatedReleaseNotes } from "../../services/release-notes.ts"
 import { runMain, storeLayer } from "./runtime.ts"
 
 const environment = process.env
+
 const layer = Layer.mergeAll(
   sourceRepositoryLayer({ fetch, githubToken: environment["GITHUB_TOKEN"] }),
   storeLayer,

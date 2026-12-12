@@ -8,6 +8,7 @@ const tabs = [
   { value: "chat-view", label: "Chat view", id: "v0-tab-0", panel: "v0-panel-0" },
   { value: "agents-window", label: "Agents window", id: "v0-tab-1", panel: "v0-panel-1" }
 ]
+
 const selected = Locator.attr("aria-selected", "true")
 const nothing = { query: undefined, cookie: undefined }
 
@@ -17,14 +18,17 @@ const play = (look: "vscode" | "github") =>
   Effect.gen(function* () {
     const calls = yield* Ref.make<Selected>([])
     const changes = yield* PubSub.unbounded<string>()
+
     const groups = Layer.succeed(TabGroups, {
       read: () => Effect.succeed(nothing),
       select: (group, value, remember) => Ref.update(calls, (all) => [...all, { group, value, remember }]),
       changes: () => Stream.fromPubSub(changes)
     })
+
     const view = yield* HtmlPlay.make(Tabs, { group: "switcher:agent-surface", look, tabs }).pipe(
       Effect.provide(Layer.mergeAll(groups, TestHost.layer()))
     )
+
     return { view, calls: Ref.get(calls), changes }
   })
 

@@ -1,6 +1,6 @@
 import { differs, oracleProperty, pass, type Observation } from "@tanstack/oracles"
 import * as fc from "fast-check"
-import type { Root, RootContent, ElementContent } from "hast"
+import type { ElementContent, Properties, Root, RootContent } from "hast"
 import rehypeRaw from "rehype-raw"
 import { unified } from "unified"
 import { fillRequestPage } from "./request-page.ts"
@@ -22,6 +22,7 @@ import { fillRequestPage } from "./request-page.ts"
 
 // テンプレートの形。島の要素は、入れ子になった入れ物(path)の一番内側に置き、前後にほかの節を置く。
 type Attribute = readonly [name: string, value: string]
+
 type Node =
   | {
       readonly kind: "element"
@@ -63,8 +64,8 @@ interface History {
 }
 
 // 読んだ文書を比べる形。hastの要素、テキスト、コメント、文書型宣言から、位置の情報を除いたもの。
-type Shape =
-  | { readonly element: string; readonly properties: Readonly<Record<string, unknown>>; readonly children: ReadonlyArray<Shape> }
+type Outline =
+  | { readonly element: string; readonly properties: Properties; readonly children: ReadonlyArray<Outline> }
   | { readonly text: string }
   | { readonly comment: string }
   | { readonly doctype: true }
@@ -77,7 +78,7 @@ interface Slot {
 
 interface Expected {
   readonly islands: ReadonlyArray<Slot> | null
-  readonly document: ReadonlyArray<Shape> | null
+  readonly document: ReadonlyArray<Outline> | null
 }
 
 const ISLAND_NAME = "request"
@@ -86,6 +87,7 @@ const HEAD_TITLE = "まだ日本語訳がありません"
 // テンプレートを、サイトのビルドと同じく、属性を二重引用符で囲んで書く。
 const escapeText = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const escapeAttribute = (value: string): string => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+
 const writeAttributes = (attributes: ReadonlyArray<Attribute>): string =>
   attributes.map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`).join("")
 
@@ -93,23 +95,28 @@ const writeNode = (node: Node): string => {
   if (node.kind === "text") {
     return escapeText(node.text)
   }
+
   if (node.kind === "comment") {
     return `<!--${node.text}-->`
   }
+
   return `<${node.tag}${writeAttributes(node.attributes)}>${node.children.map((child) => writeNode(child)).join("")}</${node.tag}>`
 }
 
 const islandAttributes = (island: Island): ReadonlyArray<Attribute> => {
   const at = Math.min(island.at, island.attributes.length)
+
   return [...island.attributes.slice(0, at), ["data-island", ISLAND_NAME], ...island.attributes.slice(at)]
 }
 
 // 島の要素を入れ物で包んだ節。島が無ければ、入れ物だけが残る。
 const nest = (wrappers: ReadonlyArray<Wrapper>, island: Node | null): ReadonlyArray<Node> => {
   const [outer, ...rest] = wrappers
+
   if (outer === undefined) {
     return island === null ? [] : [island]
   }
+
   return [
     { kind: "element", tag: outer.tag, attributes: outer.attributes, children: [...outer.before, ...nest(rest, island), ...outer.after] }
   ]
@@ -128,9 +135,11 @@ const writeTemplate = (template: Template): string => {
     template.island === null
       ? null
       : { kind: "element", tag: template.island.tag, attributes: islandAttributes(template.island), children: template.island.children }
+
   const body = bodyOf(template, island)
     .map((node) => writeNode(node))
     .join("")
+
   return template.document ? `<!doctype html><html lang="ja">${HEAD_HTML}<body>${body}</body></html>` : body
 }
 
@@ -145,52 +154,61 @@ const propertyOf = (name: string): string => {
   if (name === "class") {
     return "className"
   }
+
   return name === "charset" ? "charSet" : camel(name)
 }
 
-const attributeValueOf = (name: string, value: string): unknown =>
+const attributeValueOf = (name: string, value: string): string | Array<string> =>
   name === "class" ? value.split(/[\t\n\f\r ]+/).filter((token) => token !== "") : value
 
-const propertiesOf = (attributes: ReadonlyArray<Attribute>): Readonly<Record<string, unknown>> =>
+const propertiesOf = (attributes: ReadonlyArray<Attribute>): Properties =>
   Object.fromEntries(attributes.map(([name, value]) => [propertyOf(name), attributeValueOf(name, value)]))
 
-const mergeTexts = (shapes: ReadonlyArray<Shape>): ReadonlyArray<Shape> => {
-  const merged: Array<Shape> = []
-  for (const shape of shapes) {
+const mergeTexts = (outlines: ReadonlyArray<Outline>): ReadonlyArray<Outline> => {
+  const merged: Array<Outline> = []
+
+  for (const outline of outlines) {
     const last = merged.at(-1)
-    if (last !== undefined && "text" in last && "text" in shape) {
-      merged[merged.length - 1] = { text: last.text + shape.text }
+
+    if (last !== undefined && "text" in last && "text" in outline) {
+      merged[merged.length - 1] = { text: last.text + outline.text }
     } else {
-      merged.push(shape)
+      merged.push(outline)
     }
   }
+
   return merged
 }
 
-const expectNode = (node: Node): Shape => {
+const expectNode = (node: Node): Outline => {
   if (node.kind === "text") {
     return { text: node.text }
   }
+
   if (node.kind === "comment") {
     return { comment: node.text }
   }
+
   return { element: node.tag, properties: propertiesOf(node.attributes), children: expectNodes(node.children) }
 }
 
-const expectNodes = (nodes: ReadonlyArray<Node>): ReadonlyArray<Shape> => mergeTexts(nodes.map((node) => expectNode(node)))
+const expectNodes = (nodes: ReadonlyArray<Node>): ReadonlyArray<Outline> => mergeTexts(nodes.map((node) => expectNode(node)))
 
 const model = ({ template, page, siteKey }: History): Expected => {
   if (template.island === null) {
     return { islands: null, document: null }
   }
+
   const island: Node = {
     kind: "element",
     tag: template.island.tag,
     attributes: [...islandAttributes(template.island), ["data-page", page], ["data-site-key", siteKey]],
     children: template.island.children
   }
+
   const body = expectNodes(bodyOf(template, island))
-  const document: ReadonlyArray<Shape> = template.document
+
+  const document: ReadonlyArray<Outline> = template.document
     ? [
         { doctype: true },
         {
@@ -210,6 +228,7 @@ const model = ({ template, page, siteKey }: History): Expected => {
         }
       ]
     : body
+
   return { islands: [{ page, siteKey }], document }
 }
 
@@ -224,28 +243,31 @@ const parseHtml = (html: string): Root =>
       children: html.startsWith("<!doctype html>") ? [{ type: "doctype" }, { type: "raw", value: html }] : [{ type: "raw", value: html }]
     })
 
-const shapeOf = (node: RootContent | ElementContent): ReadonlyArray<Shape> => {
+const outlineOf = (node: RootContent | ElementContent): ReadonlyArray<Outline> => {
   if (node.type === "element") {
-    return [{ element: node.tagName, properties: { ...node.properties }, children: node.children.flatMap((child) => shapeOf(child)) }]
+    return [{ element: node.tagName, properties: { ...node.properties }, children: node.children.flatMap((child) => outlineOf(child)) }]
   }
+
   if (node.type === "text") {
     return [{ text: node.value }]
   }
+
   if (node.type === "comment") {
     return [{ comment: node.value }]
   }
+
   return node.type === "doctype" ? [{ doctype: true }] : []
 }
 
 // 文書の中で、島として読まれる要素(data-islandが"request")の、data-pageとdata-site-keyの値。
-const slotsOf = (shapes: ReadonlyArray<Shape>): ReadonlyArray<Slot> =>
-  shapes.flatMap((shape) =>
-    "element" in shape
+const slotsOf = (outlines: ReadonlyArray<Outline>): ReadonlyArray<Slot> =>
+  outlines.flatMap((outline) =>
+    "element" in outline
       ? [
-          ...(shape.properties["dataIsland"] === ISLAND_NAME
-            ? [{ page: shape.properties["dataPage"] ?? null, siteKey: shape.properties["dataSiteKey"] ?? null }]
+          ...(outline.properties["dataIsland"] === ISLAND_NAME
+            ? [{ page: outline.properties["dataPage"] ?? null, siteKey: outline.properties["dataSiteKey"] ?? null }]
             : []),
-          ...slotsOf(shape.children)
+          ...slotsOf(outline.children)
         ]
       : []
   )
@@ -263,7 +285,9 @@ const TEXTS = [
   'data-page="x"',
   "tab\there"
 ] as const
+
 const COMMENTS = ["[/SitePage", "]/SitePage", "[/Search[search]", "]/Search[search]", " island ", "data-page", ""] as const
+
 const VALUES = [
   "island",
   "island island-request",
@@ -282,7 +306,9 @@ const VALUES = [
   "",
   " x  y "
 ] as const
+
 const ATTRIBUTE_NAMES = ["class", "id", "title", "lang", "aria-label", "data-state", "data-island-state"] as const
+
 // ほかの島。名前がrequestに似ていても、島を探す文字列とは一致しない。
 const OTHER_ISLANDS = ["search", "model-switch", "request-status", "requests"] as const
 const BLOCK_TAGS = ["div", "section", "main", "header", "footer", "nav", "aside", "article"] as const
@@ -292,6 +318,7 @@ const ISLAND_TAGS = ["div", "section", "span"] as const
 const attribute: fc.Arbitrary<Attribute> = fc.tuple(fc.constantFrom(...ATTRIBUTE_NAMES), fc.constantFrom(...VALUES))
 const attributes = fc.uniqueArray(attribute, { selector: ([name]) => name, maxLength: 3 })
 const otherIslandAttribute: fc.Arbitrary<Attribute> = fc.tuple(fc.constant("data-island"), fc.constantFrom(...OTHER_ISLANDS))
+
 // 島の外の要素の属性。ほかの島の印を持つこともある。
 const elementAttributes = fc.uniqueArray(fc.oneof({ weight: 3, arbitrary: attribute }, { weight: 1, arbitrary: otherIslandAttribute }), {
   selector: ([name]) => name,
@@ -391,6 +418,7 @@ const PIECES = [
   "<script>",
   "code.visualstudio.com/docs/a"
 ] as const
+
 // NULは生成しない。理由は法則のlimitsに書いた(2026-12-10に利用者が承認)。
 const name = fc.string({
   unit: fc.oneof(
@@ -411,6 +439,7 @@ const SITE_HEADER: Node = {
     { kind: "element", tag: "div", attributes: [["data-island", "search"]], children: [{ kind: "comment", text: "[/Search[search]" }] }
   ]
 }
+
 const BUILT: Template = {
   document: true,
   before: [{ kind: "comment", text: "[/SitePage" }],
@@ -431,6 +460,7 @@ const BUILT: Template = {
   island: { tag: "div", attributes: [["class", "island island-request"]], at: 1, children: [] },
   after: [{ kind: "comment", text: "]/SitePage" }]
 }
+
 const BARE: Template = { document: false, before: [], path: [], island: { tag: "div", attributes: [], at: 0, children: [] }, after: [] }
 
 const SAME_VALUE = "the page name and the site key come back unchanged"
@@ -510,17 +540,21 @@ oracleProperty({
   // 本番の入口にテンプレートを書いた文字列を渡し、出力をパーサで読んで、島の値と文書の形を記録する。
   driver: (input, observe) => {
     const filled = fillRequestPage(writeTemplate(input.template), input.page, input.siteKey)
+
     if (filled === undefined) {
       observe("islands", null)
       observe("document", null)
+
       return
     }
-    const document = parseHtml(filled).children.flatMap((node) => shapeOf(node))
+
+    const document = parseHtml(filled).children.flatMap((node) => outlineOf(node))
     observe("islands", slotsOf(document))
     observe("document", document)
   },
   check: (_input, observations: ReadonlyArray<Observation>, expected) => {
     const valueOf = (checkpoint: string) => observations.find((observation) => observation.checkpoint === checkpoint)?.value
+
     return (
       differs("islands", SAME_VALUE, valueOf("islands"), expected.islands) ??
       differs("document", SAME_DOCUMENT, valueOf("document"), expected.document) ??
@@ -537,7 +571,8 @@ oracleProperty({
           'data-island="request"',
           `data-island="request" data-page="${input.page}" data-site-key="${input.siteKey}"`
         )
-        const document = parseHtml(filled).children.flatMap((node) => shapeOf(node))
+
+        const document = parseHtml(filled).children.flatMap((node) => outlineOf(node))
         observe("islands", slotsOf(document))
         observe("document", document)
       }
@@ -548,11 +583,13 @@ oracleProperty({
       history: { fixed: "a page name that looks like character references" },
       driver: (input, observe) => {
         const quote = (text: string) => text.replaceAll('"', "&quot;")
+
         const filled = writeTemplate(input.template).replace(
           'data-island="request"',
           `data-island="request" data-page="${quote(input.page)}" data-site-key="${quote(input.siteKey)}"`
         )
-        const document = parseHtml(filled).children.flatMap((node) => shapeOf(node))
+
+        const document = parseHtml(filled).children.flatMap((node) => outlineOf(node))
         observe("islands", slotsOf(document))
         observe("document", document)
       }
@@ -574,7 +611,7 @@ oracleProperty({
       history: { fixed: "the built page with a plain page name" },
       driver: (input, observe) => {
         const filled = fillRequestPage(writeTemplate(input.template), input.page, input.siteKey)?.replace(/<footer.*<\/footer>/, "")
-        const document = filled === undefined ? null : parseHtml(filled).children.flatMap((node) => shapeOf(node))
+        const document = filled === undefined ? null : parseHtml(filled).children.flatMap((node) => outlineOf(node))
         observe("islands", document === null ? null : slotsOf(document))
         observe("document", document)
       }

@@ -26,14 +26,17 @@
     "playwright.config.ts",
     "e2e/**/*.spec.ts",
     "src/**/*.test.ts",
+    // tearのモデルテスト。pnpm test:tearが動かす。
+    "src/**/*.tear.ts",
     "scripts/**/*.test.ts",
     "site/**/*.test.ts"
   ],
-  // prototypes/は、画面の案を比べるための使い捨ての試作。
-  "ignorePatterns": [".cloudflare/**", "prototypes/**"],
+  // prototypes/は、画面の案を比べるための使い捨ての試作。tools/oxlint/anti-slop/は、写したlintの規則。
+  "ignorePatterns": [".cloudflare/**", "prototypes/**", "tools/oxlint/anti-slop/**"],
   // @effect/tsgoはscripts/typecheck.tsがバイナリとして呼び、@effect/language-serviceは
   // tsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
-  "ignoreDependencies": ["@effect/language-service", "@effect/tsgo"],
+  // @oxlint/pluginsは、写したlintの規則(tools/oxlint/anti-slop/)を、oxlintが読み込むときに使う。
+  "ignoreDependencies": ["@effect/language-service", "@effect/tsgo", "@oxlint/plugins"],
   // hkはnpmではなくNixの開発環境から入る。scripts/check-env.tsが版を確かめるために呼ぶ。
   "ignoreBinaries": ["hk"],
   "rulePacks": ["architecture.rules.json"],
@@ -48,7 +51,7 @@
   },
   "boundaries": {
     "zones": [
-      { "name": "unit-tests", "patterns": ["src/**/*.test.ts"] },
+      { "name": "unit-tests", "patterns": ["src/**/*.test.ts", "src/**/*.tear.ts"] },
       { "name": "core", "patterns": ["src/core/**"] },
       { "name": "services", "patterns": ["src/services/**"] },
       { "name": "layers-d1", "patterns": ["src/layers/d1/**"] },

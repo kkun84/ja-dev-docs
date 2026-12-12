@@ -13,6 +13,7 @@ export const StatusReplySchema = Schema.Struct({
   published: Schema.optional(Schema.Boolean),
   error: Schema.optional(Schema.String)
 })
+
 export type StatusReply = typeof StatusReplySchema.Type
 
 /** 翻訳のリクエストと状況のAPI。 */
@@ -54,6 +55,7 @@ class SendRequest extends Command.Service<SendRequest>()("site/SendRequest", {
     Effect.gen(function* () {
       const api = yield* RequestApi
       const turnstile = yield* Turnstile
+
       return ({ page, token }) =>
         api.request(page, token).pipe(
           // 断られたら、使ったトークンでは送り直せないので、新しいトークンを作らせる。
@@ -71,6 +73,7 @@ class CheckStatus extends Command.Service<CheckStatus>()("site/CheckStatus", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* RequestApi
+
       return ({ page, wait }) => api.status(page, wait).pipe(Effect.map((reply) => RequestMessage.Replied({ ok: true, reply })))
     })
   )
@@ -80,6 +83,7 @@ class ReloadPage extends Command.Service<ReloadPage>()("site/ReloadPage", { args
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* RequestApi
+
       return () => api.reload.pipe(Effect.as(RequestMessage.Done()))
     })
   )
@@ -110,9 +114,11 @@ export const describeReply = (reply: StatusReply): string => {
   if (reply.published === true) {
     return "日本語訳ができました。表示を切り替えます。"
   }
+
   if (reply.error !== undefined) {
     return reply.error
   }
+
   return reply.state === "queued"
     ? `順番待ちです(${reply.position ?? 1}番目)。ページを閉じても翻訳は続きます。`
     : STATE_TEXT[reply.state ?? "none"]
@@ -129,6 +135,7 @@ const stageOf = (reply: StatusReply): number => {
   if (reply.published === true) {
     return STAGES.length
   }
+
   return reply.state === undefined ? -1 : STAGE_OF[reply.state]
 }
 
@@ -152,9 +159,11 @@ const RequestPanelNoDeps = Html.component({
     Replied: ($, { ok, reply }) => {
       const message = describeReply(reply)
       const stage = stageOf(reply)
+
       if (reply.published === true) {
         return $.evolve({ phase: "published", message, stage }).run(ReloadPage.make({}))
       }
+
       return !ok || reply.state === "failed" || reply.error !== undefined
         ? $.evolve({ phase: "idle", message, stage: -1 })
         : $.evolve({ phase: "waiting", message, stage }).run(CheckStatus.make({ page: $.props.page, wait: true }))
@@ -163,6 +172,7 @@ const RequestPanelNoDeps = Html.component({
   },
   view: (h, model) => {
     const requested = model.phase === "waiting" || model.phase === "published"
+
     return h.div
       .class("request-panel card")
       .attr("data-phase", model.phase)

@@ -47,12 +47,15 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
   const untranslated = untranslatedIds(plan, done)
 
   const problem = unpublishable(steps, untranslated.length, plan.segments.length)
+
   if (problem !== undefined) {
     yield* Effect.logWarning(`not publishable: ${pageUrl(ref)}`, ...steps.map((step) => describeStep(step)))
+
     return yield* new PageNotPublishable(problem)
   }
 
   const model = primaryModel(usedModel, chain)
+
   const record: TranslationRecord = {
     url: pageUrl(ref),
     repo: source.repo,
@@ -69,6 +72,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     unresolvedLiquid: unresolvedLiquid(text, variables, expanded?.unresolved),
     steps
   }
+
   const markdown = renderPage(plan, done, siteData)
   yield* (yield* TranslationStore).write(translationPath(source.host, ref.path, model), markdown, encodeRecord(record))
 
@@ -79,5 +83,6 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     segmentsByModel: record.segmentsByModel,
     untranslated: untranslated.length
   }
+
   return summary
 })

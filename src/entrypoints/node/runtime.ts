@@ -35,6 +35,7 @@ export const chainOr = (chain: ReadonlyArray<string> | undefined): ReadonlyArray
 export const runMain = (program: Effect.Effect<number | void, unknown>): void => {
   const main = async (): Promise<void> => {
     const exit = await Effect.runPromiseExit(disableFetchTimeouts.pipe(Effect.andThen(program)))
+
     if (Exit.isSuccess(exit)) {
       process.exitCode = exit.value ?? 0
     } else {
@@ -42,6 +43,7 @@ export const runMain = (program: Effect.Effect<number | void, unknown>): void =>
       process.exitCode = 1
     }
   }
+
   void main()
 }
 

@@ -26,14 +26,17 @@ const answer = (request: MiniflareRequest, body: string): MiniflareResponse => {
   if (request.url === TURNSTILE_VERIFY) {
     return MiniflareResponse.json({ success: new URLSearchParams(body).get("response") === BROWSER_TOKEN })
   }
+
   if (request.url.startsWith(GITHUB_RAW)) {
     return request.url.includes(MISSING_SOURCE)
       ? new MiniflareResponse("Not Found", { status: 404 })
       : new MiniflareResponse("# Title\n", { status: 200 })
   }
+
   if (request.url.startsWith(GITHUB_API)) {
     return new MiniflareResponse(null, { status: 204 })
   }
+
   return new MiniflareResponse("blocked in E2E", { status: 502 })
 }
 
@@ -52,14 +55,17 @@ export const test = base.extend<{ outbound: Array<Outbound> }, { secrets: Readon
   worker: [
     async ({ secrets }, use) => {
       const outbound: Array<Outbound> = []
+
       const miniflare = await startLocalWorker({
         secrets,
         outbound: async (request) => {
           const body = await request.text()
           outbound.push({ url: request.url, method: request.method, body })
+
           return answer(request, body)
         }
       })
+
       await use({ miniflare, url: (await miniflare.ready).href, outbound })
       await miniflare.dispose()
     },
@@ -108,6 +114,7 @@ export const axeViolations = async (page: Page) => {
   const own = await new AxeBuilder({ page }).exclude(".well").withTags(["best-practice"]).analyze()
   // 独自の部分で色の対比を測れなかった文字は、違反と同じに扱う。測れない地の上に文字を置かない。
   const unmeasured = (await new AxeBuilder({ page }).exclude(".well").withRules(["color-contrast"]).analyze()).incomplete
+
   return [
     ...[...wcag.violations, ...own.violations].map((result) => describe(result.id, result.nodes)),
     ...unmeasured.map((result) => describe(`${result.id}(判定できない)`, result.nodes))

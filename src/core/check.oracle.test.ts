@@ -17,7 +17,9 @@ import type { SegmentKind } from "./segment.ts"
 // judgeの書き間違いの修復と空白の整理は通さない。
 
 const MARK_KINDS = ["code", "variable", "bareurl", "kbd", "liquid", "comment", "break"] as const
+
 type MarkKind = (typeof MARK_KINDS)[number]
+
 const KINDS: ReadonlyArray<SegmentKind> = ["paragraph", "heading", "cell", "html", "front"]
 
 // 原文の目印のIDは、本番と同じ30文字からZを除いた29文字から4文字。Zは新しい目印に取っておく。
@@ -75,6 +77,7 @@ interface History {
 
 // 訳の部品。原文の目印から来たものは、どの目印から来たか(slot)を持つ。
 type Target = { readonly t: "mark"; readonly id: string } | { readonly t: "bad"; readonly text: string } | { readonly t: "none" }
+
 type OutputPart =
   | { readonly t: "ja"; readonly text: string }
   | { readonly t: "mark"; readonly id: string; readonly slot?: number }
@@ -102,36 +105,46 @@ const malformed = (id: string, form: Malformed): string => {
   if (form === "unclosed") {
     return `⟦${id} `
   }
+
   if (form === "unopened") {
     return `${id}⟧`
   }
+
   if (form === "spaced") {
     return `⟦${id.slice(0, 2)} ${id.slice(2)}⟧`
   }
+
   return form === "long" ? `⟦${id.repeat(4).slice(0, 13)}⟧` : "⟦⟧"
 }
 
 type Slot = Extract<SourcePart, { readonly t: "mark" | "link" }>
+
 const sourceSlots = (source: ReadonlyArray<SourcePart>): ReadonlyArray<Slot> =>
   source.filter((part): part is Slot => part.t === "mark" || part.t === "link")
 
 // 目印を保った訳。原文の部品(語句を除く)を鍵の順に並べ、間に日本語を入れる。日本語で始まり、日本語で終わる。
 const keptOutput = (history: History): Array<OutputPart> => {
   const slots = sourceSlots(history.source)
+
   const parts = history.source
     .filter((part) => part.t !== "words")
     .map((part, index) => ({ part, key: history.order[index % history.order.length] ?? 0, index }))
     .toSorted((left, right) => left.key - right.key || left.index - right.index)
+
   const japanese = (index: number): string => history.japanese[index % history.japanese.length] ?? "訳"
   const output: Array<OutputPart> = [{ t: "ja", text: japanese(0) }]
+
   if (history.flourish === "list" && history.kind === "front") {
     output.splice(0, 1, { t: "ja", text: `1. ${japanese(0)}` })
   }
+
   if (history.flourish === "pipe" && history.kind !== "cell") {
     output.push({ t: "ja", text: "既定|設定" })
   }
+
   for (const [index, { part }] of parts.entries()) {
     const slot = slots.findIndex((candidate) => candidate === part)
+
     if (part.t === "mark") {
       output.push({ t: "mark", id: part.id, slot })
     } else if (part.t === "link") {
@@ -139,12 +152,16 @@ const keptOutput = (history: History): Array<OutputPart> => {
     } else if (part.t === "tag") {
       output.push({ t: "tag", tag: part.tag })
     }
+
     output.push({ t: "ja", text: japanese(index + 1) })
   }
+
   const first = output.findIndex((part) => part.t === "link" && !part.image)
+
   if (history.flourish === "definition" && history.kind === "front" && first >= 0) {
     output.unshift(...output.splice(first, 1))
   }
+
   return output
 }
 
@@ -152,6 +169,7 @@ const keptOutput = (history: History): Array<OutputPart> => {
 // リンク定義の題は文字列なので、残りに書いたリンクはリンクにならない。
 const isDefinition = (history: History, output: ReadonlyArray<OutputPart>): boolean => {
   const head = output[0]
+
   return history.flourish === "definition" && history.kind === "front" && head?.t === "link" && !head.image && head.target.t === "mark"
 }
 
@@ -167,6 +185,7 @@ type Replacement = Target | { readonly t: "literal"; readonly text: string }
 const replaceSlot = (output: Array<OutputPart>, slot: number, next: Replacement): void => {
   const index = output.findIndex((part) => (part.t === "mark" || part.t === "link") && part.slot === slot)
   const part = output[index]
+
   if (part?.t === "mark") {
     output.splice(index, 1, ...(next.t === "none" ? [] : [next]))
   } else if (part?.t === "link" && part.target.t === "mark") {
@@ -181,24 +200,30 @@ const replacement = (op: Exclude<SlotOp, { readonly op: "repeat" }>, source: Slo
   if (op.op === "drop") {
     return { t: "none" }
   }
+
   if (op.op === "retarget") {
     return { t: "mark", id: slots[op.to % slots.length]?.id ?? source.id }
   }
+
   if (op.op === "invent") {
     return { t: "mark", id: op.id }
   }
+
   if (op.op === "break") {
     return { t: "bad", text: malformed(source.id, op.form) }
   }
+
   return { t: "literal", text: LITERAL[source.t === "link" ? "url" : source.kind][op.changed ? 1 : 0] }
 }
 
 const applySlotOp = (output: Array<OutputPart>, op: SlotOp, slots: ReadonlyArray<Slot>): void => {
   const slot = op.slot % Math.max(slots.length, 1)
   const source = slots[slot]
+
   if (source === undefined) {
     return
   }
+
   if (op.op === "repeat") {
     insertAt(output, op.at, { t: "mark", id: source.id })
   } else {
@@ -210,6 +235,7 @@ const applySlotOp = (output: Array<OutputPart>, op: SlotOp, slots: ReadonlyArray
 const outputParts = (history: History): ReadonlyArray<OutputPart> => {
   const slots = sourceSlots(history.source)
   const output = keptOutput(history)
+
   for (const op of history.ops) {
     if (op.op === "add") {
       insertAt(output, op.at, { t: "mark", id: op.id })
@@ -217,6 +243,7 @@ const outputParts = (history: History): ReadonlyArray<OutputPart> => {
       insertAt(output, op.at, { t: "bad", text: malformed("ZQ7K", op.form) })
     } else if (op.op === "reword") {
       const index = op.at % output.length
+
       if (output[index]?.t === "ja") {
         output.splice(index, 1, { t: "ja", text: op.text })
       }
@@ -224,6 +251,7 @@ const outputParts = (history: History): ReadonlyArray<OutputPart> => {
       applySlotOp(output, op, slots)
     }
   }
+
   return output
 }
 
@@ -233,12 +261,15 @@ const renderSource = (lead: string, source: ReadonlyArray<SourcePart>): string =
       if (part.t === "words") {
         return part.text
       }
+
       if (part.t === "mark") {
         return `⟦${part.id}⟧`
       }
+
       if (part.t === "link") {
         return `${part.image ? "!" : ""}[${part.text}](⟦${part.id}⟧)`
       }
+
       return part.tag
     })
     .join(" ")
@@ -247,6 +278,7 @@ const renderTarget = (target: Target): string => {
   if (target.t === "mark") {
     return `⟦${target.id}⟧`
   }
+
   return target.t === "bad" ? target.text : ""
 }
 
@@ -256,18 +288,22 @@ const renderParts = (output: ReadonlyArray<OutputPart>): string =>
       if (part.t === "mark") {
         return `⟦${part.id}⟧`
       }
+
       if (part.t === "link") {
         return `${part.image ? "!" : ""}[${part.label}](${renderTarget(part.target)})`
       }
+
       return part.t === "tag" ? part.tag : part.text
     })
     .join("")
 
 const renderOutput = (history: History, output: ReadonlyArray<OutputPart>): string => {
   const [head, ...rest] = output
+
   if (isDefinition(history, output) && head?.t === "link") {
     return `[${head.label}]: ${renderTarget(head.target)} "${renderParts(rest)}"`
   }
+
   return renderParts(output)
 }
 
@@ -278,19 +314,27 @@ const renderOutput = (history: History, output: ReadonlyArray<OutputPart>): stri
 //   リンク定義の題に入ったリンクは、リンクではないので見ない。行き先が空のリンクは、行き先を持たないので見ない。
 // どれかに当たれば不合格、どれにも当たらなければ目印を保った訳なので合格。
 // コードを書き換えた訳は、コードの目印がliteralかbadに置き換わり、目印の集まりが変わるので不合格になる。
-const model = (history: History): { readonly rejected: boolean } => {
+// モデルの答え。訳を捨てるか。
+interface Expected {
+  readonly rejected: boolean
+}
+
+const model = (history: History): Expected => {
   const slots = sourceSlots(history.source)
   const output = outputParts(history)
   const sourceIds = slots.map((slot) => slot.id).toSorted()
   const linkTargets = new Set(slots.filter((slot) => slot.t === "link").map((slot) => slot.id))
+
   const outputIds = output
     .flatMap((part) => {
       if (part.t === "mark") {
         return [part.id]
       }
+
       return part.t === "link" && part.target.t === "mark" ? [part.target.id] : []
     })
     .toSorted()
+
   const changed = sourceIds.length !== outputIds.length || sourceIds.some((id, index) => id !== outputIds[index])
   const broken = output.some((part) => part.t === "bad" || (part.t === "link" && part.target.t === "bad"))
   // 隠していた中身をそのまま書いた部品。同じ目印を別の所に書き足してあれば目印の集まりは変わらないが、中身を書いたことに変わりはない。
@@ -298,15 +342,18 @@ const model = (history: History): { readonly rejected: boolean } => {
   const leaked = output.some((part) => part.t === "literal" && !WORD_LIKE.has(part.text))
   const links = isDefinition(history, output) ? output.slice(0, 1) : output
   const moved = links.some((part) => part.t === "link" && part.target.t === "mark" && !linkTargets.has(part.target.id))
+
   return { rejected: changed || broken || moved || leaked }
 }
 
 // 生成。原文は英語の語句で始まり、目印、リンク、タグ、語句を1から8個持つ。訳への操作は0から3個で、0個(目印を保った訳)を多めにする。
 // 固定の履歴も生成できる形にするため、mapを使わず、recordとarrayだけで組む。
 const sourceId = fc.string({ unit: fc.constantFrom(...SOURCE_ALPHABET), minLength: 4, maxLength: 4 })
+
 // 原文のIDに無い文字(Z、z、0、1)だけでできているので、原文に無い。1から12文字で、12文字は目印として正しい形の境目。
 const freshId = fc.string({ unit: fc.constantFrom(...FRESH_UNITS), minLength: 1, maxLength: 12 })
 const words = fc.constantFrom("open the", "select", "in the", "in", "Visual Studio Code", "and then run", "to", "settings for your")
+
 const part: fc.Arbitrary<SourcePart> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ t: fc.constant("mark" as const), kind: fc.constantFrom(...MARK_KINDS), id: sourceId }) },
   {
@@ -321,13 +368,16 @@ const part: fc.Arbitrary<SourcePart> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ t: fc.constant("tag" as const), tag: fc.constantFrom("<br>", "<kbd>", "</kbd>", "<sup>") }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant("words" as const), text: words }) }
 )
+
 // 本番の目印は1回ずつしか出ないので、同じIDの目印やリンクは作らない。
 const sameMarker = (left: SourcePart, right: SourcePart): boolean =>
   (left.t === "mark" || left.t === "link") && (right.t === "mark" || right.t === "link") && left.id === right.id
+
 const japaneseText = fc.constantFrom("設定を開き", "次に", "を実行します", "で", "。", "ターミナルの", "訳")
 const form = fc.constantFrom<Malformed>("unclosed", "unopened", "spaced", "long", "empty")
 const slot = fc.nat({ max: 9 })
 const at = fc.nat({ max: 20 })
+
 const op: fc.Arbitrary<Op> = fc.oneof(
   fc.record({ op: fc.constant("drop" as const), slot }),
   fc.record({ op: fc.constant("repeat" as const), slot, at }),
@@ -339,6 +389,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   fc.record({ op: fc.constant("addBroken" as const), form, at }),
   fc.record({ op: fc.constant("reword" as const), at, text: japaneseText })
 )
+
 const history: fc.Arbitrary<History> = fc.record({
   kind: fc.constantFrom(...KINDS),
   lead: words,
@@ -362,6 +413,7 @@ const FIXED_SOURCE: ReadonlyArray<SourcePart> = [
   { t: "words", text: "and then run" },
   { t: "mark", kind: "variable", id: "H4NP" }
 ]
+
 // 固定の履歴の原文で、リンクを画像にしたもの。「open the ⟦K7QM⟧ in ![settings](⟦R2TX⟧) <kbd> and then run ⟦H4NP⟧」。
 const FIXED_IMAGE_SOURCE: ReadonlyArray<SourcePart> = [
   { t: "mark", kind: "code", id: "K7QM" },
@@ -371,6 +423,7 @@ const FIXED_IMAGE_SOURCE: ReadonlyArray<SourcePart> = [
   { t: "words", text: "and then run" },
   { t: "mark", kind: "variable", id: "H4NP" }
 ]
+
 const fixed = (ops: ReadonlyArray<Op>, order: ReadonlyArray<number> = [0, 1, 2, 3]): History => ({
   kind: "paragraph",
   lead: "open the",
@@ -561,6 +614,7 @@ oracleProperty({
   driver: (plan, observe) => {
     const output = renderOutput(plan, outputParts(plan))
     observe("output", output)
+
     try {
       const errors = segmentErrors(renderSource(plan.lead, plan.source), output, plan.kind)
       observe("errors", errors)
@@ -572,6 +626,7 @@ oracleProperty({
   // 検査が答えを返したことと、不合格かどうかを比べる。理由の一覧は、食い違ったときに読むために残す。
   check: (_plan, observations: ReadonlyArray<Observation>, expected) => {
     const valueOf = (checkpoint: string) => observations.find((observation) => observation.checkpoint === checkpoint)?.value
+
     return (
       differs("error", "the check answers without throwing", valueOf("error") ?? null, null) ??
       differs("rejected", "a broken translation fails and a kept one passes", valueOf("rejected"), expected.rejected) ??

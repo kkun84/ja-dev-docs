@@ -18,6 +18,7 @@ const record: TranslationRecord = {
   untranslated: [],
   headings: ["Title", "Section"]
 }
+
 const page = "code.visualstudio.com/docs/a"
 
 describe("loadTranslations", () => {

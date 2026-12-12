@@ -4,6 +4,6 @@
   "semi": false,
   "trailingComma": "none",
   "arrowParens": "always",
-  // contentは翻訳のジョブが書く訳文、test/fixturesは原文の写し。
-  "ignorePatterns": ["pnpm-lock.yaml", "content/**", "test/fixtures/**"]
+  // contentは翻訳のジョブが書く訳文、test/fixturesは原文の写し、tools/oxlint/anti-slopは写したlintの規則。
+  "ignorePatterns": ["pnpm-lock.yaml", "content/**", "test/fixtures/**", "tools/oxlint/anti-slop/**"]
 }

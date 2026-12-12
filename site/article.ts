@@ -27,6 +27,7 @@ const Attributions = <M>(h: Html.H<M>, article: Article) =>
       h.div.children(
         article.variants.map((variant, index) => {
           const { attribution } = variant
+
           return h.div
             .class("attribution")
             .attr("data-model", variant.model)
@@ -102,6 +103,7 @@ const snippetView = <M>(h: Html.H<M>, article: Article, rendered: RenderedMarkdo
 
 const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string) => {
   const toc = article.variants[0]?.rendered.toc ?? []
+
   return toc.length === 0
     ? null
     : h.nav
@@ -178,10 +180,13 @@ const downloadLink = <M>(h: Html.H<M>, version: string, { label, target, describ
 
 const ReleaseInfo = <M>(h: Html.H<M>, article: Article) => {
   const { release } = article
+
   if (release === undefined) {
     return null
   }
+
   const { version } = release
+
   return [
     h.p
       .class("release-metadata")
@@ -234,6 +239,7 @@ const sidebarView = <M>(h: Html.H<M>, article: Article) =>
 const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
   const product = article.nav.page === undefined ? [] : [{ title: article.nav.title, page: article.nav.page, url: undefined }]
   const crumbs = [...product, ...article.trail.filter((item) => item.page !== article.nav.page)]
+
   return h.nav
     .class("breadcrumbs")
     .attr("aria-label", "パンくずリスト")
@@ -246,6 +252,7 @@ const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
           const current = item.page === article.id
           // 原文のサイトと同じく、今のページは短い題名(shortTitle)で出す。
           const title = current ? (article.shortTitle ?? item.title) : item.title
+
           return h.li.children(
             href === undefined || current
               ? h.span.attr("aria-current", current ? "page" : undefined).children(title)
@@ -260,6 +267,7 @@ const Breadcrumbs = <M>(h: Html.H<M>, article: Article) => {
 const PermissionsCallout = <M>(h: Html.H<M>, article: Article) => {
   const { permissions, product } = article.snippets
   const icons: RenderedMarkdown["icons"] = article.variants[0]?.rendered.icons ?? new Map()
+
   const statement = (className: string, octicon: string, rendered: RenderedMarkdown | undefined) =>
     rendered === undefined
       ? null
@@ -267,6 +275,7 @@ const PermissionsCallout = <M>(h: Html.H<M>, article: Article) => {
           .class(className)
           .attr("data-testid", className)
           .children(octiconView(h, icons.get(octicon), octicon, ""), h.div.children(snippetView(h, article, rendered, className)))
+
   return permissions === undefined && product === undefined
     ? null
     : h.div
@@ -300,6 +309,7 @@ const ChildPages = <M>(h: Html.H<M>, article: Article) =>
 
 const githubView = <M>(h: Html.H<M>, article: Article) => {
   const navTitleHref = article.nav.page === undefined ? undefined : `/${article.nav.page}/`
+
   return h.div.class("layout layout-github").children(
     h.div.class("crumbs-row").children(NavOpener(h, article.nav.title), Breadcrumbs(h, article)),
     SideNav(h, [
@@ -340,6 +350,7 @@ const originOf = <M>(h: Html.H<M>, article: Article) => {
   if (article.flavor === "github") {
     return [GithubHeader(h), githubView(h, article)]
   }
+
   return [article.flavor === "mermaid" ? MermaidHeader(h) : VscodeHeader(h), sidebarView(h, article)]
 }
 

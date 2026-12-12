@@ -5,6 +5,7 @@ VS CodeとGitHubの公式ドキュメントを日本語で読めるようにす�
 ## 環境
 
 - Node.jsの版は`.node-version`に、pnpmの版は`package.json`の`packageManager`に固定しています。Nixがあれば`nix develop`で揃います。
+- tearのモデルテストはBunで動きます。Bunも`nix develop`で入ります。
 - 版が合っているかは`pnpm check-env`で確かめます。
 - Gitのフックは[hk](https://hk.jdx.dev/)で、設定は`hk.pkl`にあります。hkはNixの開発環境から入り、`hk install`でフックを入れます。`hk.pkl`の`amends`のURLの版は、nixpkgsのhkの版と揃えます。食い違うと`pnpm check-env`が失敗します。
 
@@ -20,7 +21,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 ## 完了の条件
 
-変更を終える前に`pnpm check`を実行し、成功することを確かめます。lint、型検査、テストとカバレッジ、サイトのビルド、Workerのバンドルの大きさの検査を順に動かします。
+変更を終える前に`pnpm check`を実行し、成功することを確かめます。lint、型検査、テストとカバレッジ、tearのモデルテスト、サイトのビルド、Workerのバンドルの大きさの検査を順に動かします。
 
 ## 層の分け方
 
@@ -43,6 +44,7 @@ Workerは小さく保ちます。訳文やMarkdownの解析(`src/core`の`page.t
 - `src/services`のテストは`src/layers/test`の層を使います。順番待ちの列は、本番と同じSQLを、マイグレーションを当てたメモリ上のSQLiteに実行します。
 - 待ち時間のある手順は、`src/layers/test/time.ts`の`passTime`でテストの時計を進めて動かします。
 - 本番のコードの法則は、TanStack Oraclesのオラクル(`*.oracle.test.ts`)で、独立した小さなモデルと突き合わせます。法則(`law`)は人が決めるもので、足したり変えたりするときは提案して承認を得ます。オラクルを弱めてはいけません(履歴や`runs`を減らす、期待を緩める、`skip`する)。`pnpm test:oracles`がgap checkを動かし、どのオラクルにも気づかれない変異が残れば失敗します。オラクルが`owns`に書いたファイルを変えたら実行します。新しいオラクルの`owns`は`scripts/oracle-gaps.sh`にも足します。
+- 並行して動く処理の状態の不具合は、[tear](https://github.com/anomalyco/tear)のモデルテスト(`*.tear.ts`)で探します。テストは確かめるコードの隣に置き、`pnpm test:tear`で動かします。失敗したら、表示された`replay:`のコマンドで同じ手順を再現できます。
 - E2Eテストは`e2e/`にあり、Playwrightで動かします。ビルドしたサイトとWorkerを`scripts/local-worker.ts`が手元のworkerdで動かし、Workerが外へ出すfetchにはテストが答えます。Workerかサイトを変えたら、`pnpm build`と`pnpm build:worker`の後に`pnpm test:e2e`を実行します。CIでは別のジョブで動きます。
 
 ## 守ること

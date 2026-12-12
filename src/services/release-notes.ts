@@ -13,10 +13,13 @@ export const untranslatedReleaseNotes = Effect.fn("untranslatedReleaseNotes")(fu
   const { source, directory } = RELEASE_NOTES
   const names = yield* (yield* SourceRepository).list(source.repo, source.branch, directory)
   const latest = latestReleaseNotes(names)
+
   if (latest === undefined) {
     return yield* new SourceNotFound({ page: `${source.repo}/${directory}` })
   }
+
   const translated = yield* (yield* TranslationStore).list
   const page = pageId(source.host, latest.path)
+
   return translated.some((stored) => stored.page === page) ? Option.none<string>() : Option.some(pageUrl(latest))
 })

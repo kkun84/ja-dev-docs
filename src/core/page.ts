@@ -26,6 +26,7 @@ export type { RenderOptions } from "./render-masked.ts"
 
 // フロントマターのうち、1行の文として訳すキー。
 const FRONT_MATTER_KEYS: ReadonlySet<string> = new Set(["title", "shortTitle", "PageTitle", "MetaDescription"])
+
 // フロントマターのうち、Markdownとして訳すキー。GitHub Docsの導入文、「Who can use this feature?」の囲み、分類のページの下のページの一覧。
 // 値は複数の段落やリストを含むので、本文と同じく断片に分ける。
 const FRONT_MARKDOWN_KEYS: ReadonlySet<string> = new Set(["intro", "permissions", "product", "childPages"])
@@ -52,9 +53,15 @@ export interface PagePlan {
   readonly kinds: ReadonlyMap<number, SegmentKind>
 }
 
+interface SplitPage {
+  readonly front: string | undefined
+  readonly body: string
+}
+
 /** フロントマターと本文に分ける。 */
-export const splitFrontMatter = (text: string): { readonly front: string | undefined; readonly body: string } => {
+export const splitFrontMatter = (text: string): SplitPage => {
   const match = FRONT_MATTER.exec(text)
+
   return { front: match === null ? undefined : capture(match, 1), body: text.slice(match?.[0].length ?? 0) }
 }
 
@@ -62,6 +69,7 @@ export const splitFrontMatter = (text: string): { readonly front: string | undef
 const quotedScalar = (value: string): string | undefined => {
   try {
     const parsed: unknown = parseYaml(value)
+
     return typeof parsed === "string" ? parsed : undefined
   } catch {
     return undefined
@@ -71,9 +79,11 @@ const quotedScalar = (value: string): string | undefined => {
 // YAMLの1行の値を読む。引用符で囲まれていればYAMLとして解釈し、囲まれていなければそのまま使う。
 const scalar = (raw: string): string | undefined => {
   const value = raw.trim()
+
   if (/^['"]/.test(value)) {
     return quotedScalar(value)
   }
+
   // ブロックの記法、アンカー、タグ、配列やオブジェクトは、1行の文字列ではない。
   return /^[|>&*![{]/.test(value) ? undefined : value.replace(/\s+#.*$/, "")
 }
@@ -82,6 +92,7 @@ const scalar = (raw: string): string | undefined => {
 const frontEntry = (line: string): { readonly key: string; readonly value: string | undefined } | undefined => {
   const match = FRONT_MATTER_LINE.exec(line)
   const key = capture(match, 1)
+
   return match !== null && (FRONT_MATTER_KEYS.has(key) || FRONT_MARKDOWN_KEYS.has(key))
     ? { key, value: scalar(capture(match, 2)) }
     : undefined
@@ -98,18 +109,24 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
   const frontMarkdown = new Map<number, Prepared>()
   // フロントマターはLiquidを含み、厳密なYAMLでないことがあるので、1行の「キー: 値」だけを行単位で扱う。
   const frontLines = front?.split("\n")
+
   for (const [index, line] of (frontLines ?? []).entries()) {
     const entry = frontEntry(line)
+
     if (entry?.value !== undefined && FRONT_MARKDOWN_KEYS.has(entry.key)) {
       const markdown = renumber(prepare(entry.value, masker, options), segments.length)
       segments.push(...markdown.segments)
+
       for (const [id, kind] of markdown.kinds) {
         kinds.set(id, kind)
       }
+
       frontMarkdown.set(index, markdown)
       continue
     }
+
     const masked = entry?.value === undefined ? "" : maskInline(maskBlocks(entry.value, masker, options), masker)
+
     if (hasText(masked)) {
       const segment = { id: segments.length + 1, text: masked }
       segments.push(segment)
@@ -117,12 +134,14 @@ export const planPage = (text: string, options: PlanOptions): PagePlan => {
       frontSegments.set(index, segment)
     }
   }
+
   return { masker, body: prepared, frontLines, frontSegments, frontMarkdown, segments, kinds }
 }
 
 // 断片の番号をずらす。フロントマターのMarkdownの断片を、本文の断片の後ろに続けて数えるため。
 const renumber = (prepared: Prepared, offset: number): Prepared => {
   const shift = (segment: Segment): Segment => ({ id: segment.id + offset, text: segment.text })
+
   return {
     ...prepared,
     segments: prepared.segments.map((segment) => shift(segment)),
@@ -159,6 +178,7 @@ const LEADING_MARKER = /^(?:\d{1,9}[.)]|[-*+])[ \t]+/
 const keepLeadingMarker = (source: string, text: string): string => {
   const marker = LEADING_MARKER.exec(source)?.[0]
   const bare = marker?.trimEnd()
+
   return marker === undefined || bare === undefined || text.startsWith(marker) || !text.startsWith(bare)
     ? text
     : marker + text.slice(bare.length).trimStart()
@@ -181,29 +201,39 @@ const structureBreakers = (plan: PagePlan, candidates: ReadonlyMap<number, strin
   const original = skeletonsWith(plan, new Map())
   const kept = new Map<number, string>()
   const breakers = new Set<number>()
+
   const keeps = (entries: ReadonlyArray<readonly [number, string]>): boolean =>
     sameSkeleton(original, skeletonsWith(plan, new Map([...kept, ...entries])))
+
   // 構造を保つまとまりは丸ごと採り、崩すまとまりは半分に分けて調べる。1つずつ調べると、大きなページで解析の回数が訳の数だけ増えるため。
   const settle = (entries: ReadonlyArray<readonly [number, string]>): void => {
     if (entries.length === 0) {
       return
     }
+
     if (keeps(entries)) {
       for (const [id, text] of entries) {
         kept.set(id, text)
       }
+
       return
     }
+
     const [single] = entries
+
     if (entries.length === 1 && single !== undefined) {
       breakers.add(single[0])
+
       return
     }
+
     const middle = Math.ceil(entries.length / 2)
     settle(entries.slice(0, middle))
     settle(entries.slice(middle))
   }
+
   settle([...candidates])
+
   return breakers
 }
 
@@ -211,19 +241,25 @@ const structureBreakers = (plan: PagePlan, candidates: ReadonlyMap<number, strin
 export const judge = (plan: PagePlan, sent: ReadonlyArray<Segment>, output: ReadonlyMap<number, string>): Verdict => {
   const candidates = new Map<number, string>()
   const failed: FailedSegment[] = []
+
   for (const segment of sent) {
     const raw = output.get(segment.id)
+
     const text =
       raw === undefined ? undefined : keepLeadingMarker(segment.text, tidy(plan.masker.repair(raw), bareUrls(plan, segment.text)))
+
     const errors = segmentErrors(segment.text, text, plan.kinds.get(segment.id))
+
     if (text !== undefined && errors.length === 0) {
       candidates.set(segment.id, text)
     } else {
       failed.push({ id: segment.id, errors })
     }
   }
+
   const breakers = structureBreakers(plan, candidates)
   const accepted = new Map([...candidates].filter(([id]) => !breakers.has(id)))
+
   return { accepted, failed: [...failed, ...[...breakers].map((id) => ({ id, errors: ["page structure" as const] }))] }
 }
 
@@ -231,19 +267,26 @@ export const judge = (plan: PagePlan, sent: ReadonlyArray<Segment>, output: Read
 export const renderPage = (plan: PagePlan, translations: ReadonlyMap<number, string>, options: RenderOptions): string => {
   const unmask = unmaskWith(plan.masker, options)
   const body = unmask(assemble(plan.body, translations))
+
   const lines = plan.frontLines?.map((line, index) => {
     const markdown = plan.frontMarkdown.get(index)
+
     // Markdownの値は、訳した断片が1つも無ければ原文の行のまま残す。
     if (markdown !== undefined && markdown.segments.some((segment) => translations.has(segment.id))) {
       const value = unmask(assemble(markdown, translations))
+
       return line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(value)}`)
     }
+
     const translated = translations.get(plan.frontSegments.get(index)?.id ?? 0)
+
     return translated === undefined
       ? line
       : line.replace(/^(\w+):.*$/, (_all, key: string) => `${key}: ${JSON.stringify(unmask(translated))}`)
   })
+
   const front = lines === undefined ? "" : `---\n${lines.join("\n")}\n---\n`
+
   return front + body
 }
 
@@ -252,6 +295,7 @@ export const untranslatedIds = (plan: PagePlan, translations: ReadonlyMap<number
   plan.segments.filter((segment) => !translations.has(segment.id)).map((segment) => segment.id)
 
 const LIQUID_TAG = /\{%-?\s*(\w+)[^%\n]*%\}/g
+
 // 訳すときに目印にするタグ。展開できずに残ったものには数えない。
 // VS Codeのタブとaction-card(`{% action-card %}`は`action`と読む)は、表示用のHTMLにする。
 const EXPECTED_TAGS: ReadonlySet<string> = new Set(["data", "raw", "endraw", "tabs", "tab", "action"])
@@ -265,6 +309,7 @@ export const unresolvedLiquid = (
   variables: (path: string) => string | undefined,
   expanded?: ReadonlyArray<string>
 ): ReadonlyArray<string> => [
-  ...(expanded ?? new Set([...text.matchAll(LIQUID_TAG)].map((match) => capture(match, 1)).filter((tag) => !EXPECTED_TAGS.has(tag)))),
+  ...(expanded ??
+    new Set([...text.matchAll(LIQUID_TAG)].flatMap((match) => (EXPECTED_TAGS.has(capture(match, 1)) ? [] : [capture(match, 1)])))),
   ...unresolvedVariables(text, variables).map((path) => `data variables.${path}`)
 ]

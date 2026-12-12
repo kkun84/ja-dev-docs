@@ -63,14 +63,18 @@ const checkReleaseAgeExclude = (value: unknown, today: string): ReadonlyArray<st
   if (value === undefined) {
     return []
   }
+
   if (!Array.isArray(value)) {
     return ["pnpm-workspace.yaml: minimumReleaseAgeExclude must be a list of name@version"]
   }
+
   return value.flatMap((entry: unknown) => {
     const until = typeof entry === "string" ? RELEASE_AGE_EXCEPTIONS.get(entry) : undefined
+
     if (until === undefined) {
       return [`pnpm-workspace.yaml: minimumReleaseAgeExclude must not list ${String(entry)}`]
     }
+
     return today > until ? [`pnpm-workspace.yaml: the exception for ${String(entry)} expired on ${until}; remove it`] : []
   })
 }
@@ -79,20 +83,23 @@ const checkReleaseAgeExclude = (value: unknown, today: string): ReadonlyArray<st
 export const checkWorkspace = (source: string, today: string): ReadonlyArray<string> => {
   const parsed: unknown = parse(source)
   const config = isRecord(parsed) ? parsed : {}
-  const required = REQUIRED.filter(([key, ok]) => !ok(config[key])).map(
-    ([key, , expected]) => `pnpm-workspace.yaml: ${key} must be ${expected}`
-  )
-  const forbidden = FORBIDDEN_KEYS.filter((key) => key in config).map((key) => `pnpm-workspace.yaml: ${key} is not allowed`)
+
+  const required = REQUIRED.flatMap(([key, ok, expected]) => (ok(config[key]) ? [] : [`pnpm-workspace.yaml: ${key} must be ${expected}`]))
+
+  const forbidden = FORBIDDEN_KEYS.flatMap((key) => (key in config ? [`pnpm-workspace.yaml: ${key} is not allowed`] : []))
   const builds = isRecord(config["allowBuilds"]) ? Object.entries(config["allowBuilds"]) : []
-  const unexpectedBuilds = builds
-    .filter(([name, allowed]) => allowed !== false && !ALLOWED_BUILDS.has(name))
-    .map(([name]) => `pnpm-workspace.yaml: allowBuilds must not enable ${name}`)
+
+  const unexpectedBuilds = builds.flatMap(([name, allowed]) =>
+    allowed !== false && !ALLOWED_BUILDS.has(name) ? [`pnpm-workspace.yaml: allowBuilds must not enable ${name}`] : []
+  )
+
   return [...required, ...forbidden, ...checkReleaseAgeExclude(config["minimumReleaseAgeExclude"], today), ...unexpectedBuilds]
 }
 
 /** package.jsonにpnpmの設定が無いことを検査する。設定はpnpm-workspace.yamlだけに置く。 */
 export const checkPackageJson = (source: string): ReadonlyArray<string> => {
   const parsed: unknown = JSON.parse(source)
+
   return isRecord(parsed) && "pnpm" in parsed ? ['package.json: move the "pnpm" settings to pnpm-workspace.yaml'] : []
 }
 
@@ -109,7 +116,9 @@ export const checkCommands = (file: string, source: string): ReadonlyArray<strin
   source
     .split("\n")
     .flatMap((line, index) =>
-      FORBIDDEN_OPTIONS.filter((option) => new RegExp(`${option.replaceAll(".", "\\.")}(?![\\w-])`, "u").test(line)).map(
-        (option) => `${file}:${index + 1}: ${option} overrides the pnpm supply-chain policy`
+      FORBIDDEN_OPTIONS.flatMap((option) =>
+        new RegExp(`${option.replaceAll(".", "\\.")}(?![\\w-])`, "u").test(line)
+          ? [`${file}:${index + 1}: ${option} overrides the pnpm supply-chain policy`]
+          : []
       )
     )

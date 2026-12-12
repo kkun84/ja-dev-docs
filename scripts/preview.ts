@@ -5,7 +5,9 @@ import { TURNSTILE_ALWAYS_PASSES, startLocalWorker } from "./local-worker.ts"
 const PORT = 8787
 
 const miniflare = await startLocalWorker({ port: PORT, secrets: { TURNSTILE_SECRET: TURNSTILE_ALWAYS_PASSES } })
+
 process.stdout.write(`${(await miniflare.ready).href} で動いています。Ctrl+Cで止めます。\n`)
+
 process.once("SIGINT", () => {
   void miniflare.dispose()
 })

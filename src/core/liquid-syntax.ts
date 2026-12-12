@@ -92,15 +92,19 @@ const END_RAW = /\{%-?\s*endraw\s*-?%\}/g
 const readTag = (input: string, begin: number): Token | undefined => {
   const isOutput = input.startsWith("{{", begin)
   const close = input.indexOf(isOutput ? "}}" : "%}", begin + 2)
+
   if (close === -1) {
     return undefined
   }
+
   const content = input.slice(begin + 2, close)
   const inner = content.replace(/^-/, "").replace(/-$/, "").trim()
   const name = isOutput ? "" : capture1(/^(\w+)/.exec(inner))
+
   if (!isOutput && name === "") {
     return undefined
   }
+
   return {
     kind: isOutput ? "output" : "tag",
     text: input.slice(begin, close + 2),
@@ -119,11 +123,14 @@ const capture1 = (match: RegExpExecArray | null): string => match?.[1] ?? ""
 const readRaw = (input: string, tag: Token): readonly [Token, Token] | undefined => {
   END_RAW.lastIndex = tag.end
   const end = END_RAW.exec(input)
+
   if (end === null) {
     return undefined
   }
+
   const close = end[0]
   const raw = textToken(input.slice(tag.end, end.index), tag.end, "raw")
+
   const closing: Token = {
     ...tag,
     text: close,
@@ -133,22 +140,27 @@ const readRaw = (input: string, tag: Token): readonly [Token, Token] | undefined
     trimLeft: close.startsWith("{%-"),
     trimRight: close.endsWith("-%}")
   }
+
   return [raw, closing]
 }
 
 const tokenize = (input: string): Token[] => {
   const tokens: Token[] = []
   let position = 0
+
   for (OPEN.lastIndex = 0; ;) {
     const open = OPEN.exec(input)
     const tag = open === null ? undefined : readTag(input, open.index)
+
     if (open === null) {
       break
     }
+
     if (tag === undefined) {
       OPEN.lastIndex = open.index + 2
       continue
     }
+
     const raw = tag.name === "raw" ? readRaw(input, tag) : undefined
     // 閉じていない`{% raw %}`は、文字として残す。
     const opening: Token = tag.name === "raw" && raw === undefined ? { ...tag, kind: "text", trimLeft: false, trimRight: false } : tag
@@ -156,7 +168,9 @@ const tokenize = (input: string): Token[] => {
     position = raw?.[1].end ?? tag.end
     OPEN.lastIndex = position
   }
+
   tokens.push(textToken(input.slice(position), position))
+
   return trimWhitespace(tokens)
 }
 
@@ -165,13 +179,16 @@ const trimWhitespace = (tokens: Token[]): Token[] => {
   for (const [index, token] of tokens.entries()) {
     const before = tokens[index - 1]
     const after = tokens[index + 1]
+
     if (token.trimLeft && before?.kind === "text") {
       before.text = before.text.replace(/\s+$/, "")
     }
+
     if (token.trimRight && after?.kind === "text") {
       after.text = after.text.replace(/^\s+/, "")
     }
   }
+
   return tokens
 }
 
@@ -210,13 +227,21 @@ interface Parsed {
   readonly stop: Token | undefined
 }
 
+// 囲みのタグを読んだ結果。囲みは閉じるまで読むので、止まった場所は持たない。
+interface ParsedBlock {
+  readonly nodes: LiquidNode[]
+  readonly next: number
+}
+
 const leafOf = (token: Token): LiquidNode => {
   if (token.kind === "text" || token.kind === "raw") {
     return { kind: token.kind, text: token.text }
   }
+
   if (token.kind === "output") {
     return { kind: "output", expression: token.args, begin: token.begin, end: token.end }
   }
+
   return { kind: "tag", name: token.name, args: token.args, begin: token.begin, end: token.end }
 }
 
@@ -233,42 +258,52 @@ class Parser {
   parse(start: number, stops: ReadonlySet<string>): Parsed {
     const nodes: LiquidNode[] = []
     let index = start
+
     while (index < this.tokens.length) {
       const token = this.tokens[index]
       index += 1
+
       if (token === undefined) {
         break
       }
+
       if (token.kind === "tag" && stops.has(token.name)) {
         return { nodes, next: index, stop: token }
       }
+
       const blockRule = token.kind === "tag" ? this.blocks.get(token.name) : undefined
+
       if (blockRule === undefined) {
         nodes.push(leafOf(token))
         continue
       }
+
       const block = this.block(token, blockRule, index)
       nodes.push(...block.nodes)
       index = block.next
     }
+
     return { nodes, next: index, stop: undefined }
   }
 
   // 囲みのタグを、終了タグまで読む。閉じていなければ、開始タグを文字にして中身をそのまま並べる。
-  private block(open: Token, blockRule: BlockRule, start: number): { readonly nodes: LiquidNode[]; readonly next: number } {
+  private block(open: Token, blockRule: BlockRule, start: number): ParsedBlock {
     const stops = new Set([...blockRule.branches, blockRule.end])
     const branches: Branch[] = []
     let header: Token = open
     let index = start
     const collected: LiquidNode[] = []
+
     for (;;) {
       const parsed = this.parse(index, stops)
       branches.push({ name: header.name, args: header.args, children: parsed.nodes })
       collected.push(...(header === open ? [] : [leafOf({ ...header, kind: "text" })]), ...parsed.nodes)
       index = parsed.next
+
       if (parsed.stop === undefined) {
         return { nodes: [{ kind: "text", text: open.text }, ...collected], next: index }
       }
+
       if (parsed.stop.name === blockRule.end) {
         const node: BlockNode = {
           kind: "block",
@@ -280,8 +315,10 @@ class Parser {
           closeBegin: parsed.stop.begin,
           end: parsed.stop.end
         }
+
         return { nodes: [node], next: index }
       }
+
       header = parsed.stop
     }
   }
@@ -290,5 +327,6 @@ class Parser {
 /** 原文を解析する。`blockNames`は、決まった囲みのほかに囲みとして扱うタグの名前。 */
 export const parseLiquid = (input: string, blockNames: ReadonlyArray<string>): Template => {
   const blocks = new Map([...BASE_BLOCKS, ...blockNames.map((name) => rule(name))])
+
   return { input, nodes: new Parser(tokenize(input), blocks).parse(0, new Set()).nodes }
 }

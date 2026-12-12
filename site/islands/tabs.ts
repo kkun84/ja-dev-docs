@@ -11,6 +11,7 @@ const SignalsSchema = Schema.Struct({
   /** 前に選んで覚えたタブ。 */
   cookie: Schema.UndefinedOr(Schema.String)
 })
+
 type TabSignals = typeof SignalsSchema.Type
 
 /**
@@ -43,6 +44,7 @@ class SelectTab extends Command.Service<SelectTab>()("site/SelectTab", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const groups = yield* TabGroups
+
       return ({ group, value, remember }) => groups.select(group, value, remember).pipe(Effect.as(TabsMessage.Selected()))
     })
   )
@@ -89,6 +91,7 @@ const TabsNoDeps = Html.component({
   update: {
     ReadSignals: ($, { signals }) => {
       const value = display.chooseTab($.props.tabs, signals)
+
       return $.evolve({ selected: value }).run(SelectTab.make({ group: $.props.group, value, remember: false }))
     },
     ChoseTab: ($, { value }) => $.evolve({ selected: value }).run(SelectTab.make({ group: $.props.group, value, remember: true })),
@@ -110,12 +113,15 @@ const TabsNoDeps = Html.component({
   view: (h, model) => {
     const { tabs, look, group } = h.props
     const read = ReadTabs({ group }).pipe(Mount.map((signals) => TabsMessage.ReadSignals({ signals })))
+
     const moved = ({ key }: { readonly key: string }) => {
       const move = MOVES.get(key)
       const index = tabs.findIndex((tab) => tab.value === model.selected)
       const next = move === undefined ? undefined : tabs[move(index, tabs.length)]
+
       return next === undefined ? undefined : TabsMessage.MovedTab({ value: next.value })
     }
+
     return look === "vscode"
       ? h.div
           .class("docs-switcher-tabs")
@@ -125,6 +131,7 @@ const TabsNoDeps = Html.component({
           .children(
             tabs.map((tab) => {
               const selected = tab.value === model.selected
+
               return h.button
                 .key(tab.value)
                 .ref(Tab.at(tab.value))

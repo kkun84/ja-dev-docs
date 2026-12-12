@@ -1,4 +1,4 @@
-import { Cause, Clock, Effect, Option } from "effect"
+import { Cause, Clock, Effect, Exit, Match, Option } from "effect"
 import type { Outcome } from "../core/queue.ts"
 import { parsePageUrl } from "../core/source.ts"
 import { describeCause, type TranslatePageError } from "./errors.ts"
@@ -14,8 +14,10 @@ interface JobOptions {
 
 // 1回の実行で訳すページの数。
 const BATCH = 5
+
 // この時間を過ぎたら、残りのページは訳さずに列に戻す。ジョブの制限時間(60分)の前に、コミットと列への書き込みを済ませるため。
 const BUDGET_MILLIS = 40 * 60_000
+
 // ページの間で待つ時間。無料枠の1分あたりの上限を守る。
 const PAUSE_BETWEEN_PAGES = "4 seconds"
 
@@ -26,20 +28,26 @@ interface PageResult {
 }
 
 // 訳せなかった理由から、列の行の行き先を決める。
-const outcomeOf = (error: TranslatePageError): Outcome => {
-  if (error._tag === "PageNotPublishable") {
-    return { kind: error.retry ? "requeue" : "failed", reason: error.reason }
-  }
-  // 原文が無いページは、待っても訳せない。原文のリポジトリや訳文の置き場所の障害は、時間をおけば直る。
-  return error._tag === "SourceNotFound" ? { kind: "failed", reason: "source file not found" } : { kind: "requeue", reason: "error" }
-}
+// 原文が無いページは、待っても訳せない。原文のリポジトリや訳文の置き場所の障害は、時間をおけば直る。
+const outcomeOf = (error: TranslatePageError): Outcome =>
+  Match.value(error).pipe(
+    Match.tag("PageNotPublishable", (notPublishable): Outcome => ({
+      kind: notPublishable.retry ? "requeue" : "failed",
+      reason: notPublishable.reason
+    })),
+    Match.tag("SourceNotFound", (): Outcome => ({ kind: "failed", reason: "source file not found" })),
+    Match.orElse((): Outcome => ({ kind: "requeue", reason: "error" }))
+  )
 
 const translateOne = Effect.fn("translateOne")(function* (page: string, chain: ReadonlyArray<string>) {
   const ref = parsePageUrl(page)
+
   if (ref === undefined) {
     yield* Effect.logWarning(`unsupported URL: ${page}`)
+
     return { kind: "failed", reason: "unsupported URL" } satisfies Outcome
   }
+
   return yield* translatePage(ref, chain).pipe(
     Effect.tap((summary) => Effect.logInfo(JSON.stringify(summary))),
     Effect.as<Outcome>({ kind: "translated" }),
@@ -49,6 +57,7 @@ const translateOne = Effect.fn("translateOne")(function* (page: string, chain: R
         onNone: (): Outcome => ({ kind: "requeue", reason: "error" }),
         onSome: outcomeOf
       })
+
       return Effect.logWarning(`failed: ${page}`, describeCause(cause)).pipe(Effect.as(outcome))
     })
   )
@@ -58,6 +67,7 @@ const translateOne = Effect.fn("translateOne")(function* (page: string, chain: R
 export const translatePages = Effect.fn("translatePages")(function* (pages: ReadonlyArray<string>, chain: ReadonlyArray<string>) {
   const deadline = (yield* Clock.currentTimeMillis) + BUDGET_MILLIS
   const results: PageResult[] = []
+
   for (const page of pages) {
     if ((yield* Clock.currentTimeMillis) > deadline) {
       results.push({ page, outcome: { kind: "requeue", reason: "deadline" } })
@@ -66,6 +76,7 @@ export const translatePages = Effect.fn("translatePages")(function* (pages: Read
       yield* Effect.sleep(PAUSE_BETWEEN_PAGES)
     }
   }
+
   return results
 })
 
@@ -97,17 +108,20 @@ export const runJob = Effect.fn("runJob")(function* (options: JobOptions) {
   const pages = manual ? options.urls : yield* queue.takeNext(BATCH)
 
   const translated = yield* translatePages(pages, options.chain)
+
   // ナビゲーションは訳文を見せるための添え物なので、取り込めなくても訳文は公開する。前回のものが残る。
   if (translated.some((result) => result.outcome.kind === "translated")) {
     yield* refreshNavs().pipe(Effect.catch((error) => Effect.logWarning("could not refresh navigation", describeCause(Cause.fail(error)))))
   }
+
   const publishing = yield* Effect.exit((yield* Publisher).publish)
-  const results = afterPublish(translated, publishing._tag === "Success")
+  const results = afterPublish(translated, Exit.isSuccess(publishing))
 
   // 手で指定したページは列に無いので、列には書かない。
   if (!manual) {
     yield* Effect.forEach(results, ({ page, outcome }) => queue.finish(page, outcome), { discard: true })
   }
+
   const more = !manual && pages.length > 0 && !results.some((result) => mustWait(result)) && (yield* queue.countQueued) > 0
   yield* output.set("publish", String(results.some((result) => result.outcome.kind === "translated")))
   yield* output.set("more", String(more))

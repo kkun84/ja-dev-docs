@@ -26,13 +26,16 @@ type Translate = (segments: ReadonlyArray<Segment>) => ReadonlyMap<number, strin
 // 番号と空白で始まる断片(番号付きの見出し)では、番号の後ろに付ける。番号の前に付けると、番号付きリストの形が崩れるため。
 const fake: Translate = (segments) =>
   new Map(segments.map((segment) => [segment.id, segment.text.replace(/^((?:<[^>]+>)*(?:\d+\.[ \t])?)/, "$1訳")]))
+
 const nothing: Translate = () => new Map()
 const echo: Translate = (segments) => new Map(segments.map((segment) => [segment.id, segment.text]))
+
 // 断片の原文(目印入り)から訳を作る。
 const rewrite =
   (translate: (text: string) => string): Translate =>
   (segments) =>
     new Map(segments.map((segment) => [segment.id, translate(segment.text)]))
+
 const constant =
   (text: string): Translate =>
   (segments) =>
@@ -50,6 +53,7 @@ const variables = (path: string): string | undefined => (path === "product.prodn
 const run = (text: string, translate: Translate, options: Partial<PlanOptions & RenderOptions> = {}) => {
   const plan = planPage(text, { seed: "test", variables, ...options })
   const verdict = judge(plan, plan.segments, translate(plan.segments))
+
   return {
     plan,
     verdict,
@@ -58,26 +62,29 @@ const run = (text: string, translate: Translate, options: Partial<PlanOptions & 
   }
 }
 
-const SHAPELESS: ReadonlySet<string> = new Set(["text", "inlineCode", "emphasis", "strong", "link", "html", "break"])
+const INLINE_TYPES: ReadonlySet<string> = new Set(["text", "inlineCode", "emphasis", "strong", "link", "html", "break"])
 
 const describeNode = (node: Nodes, depth: number): string => {
   const level = "depth" in node ? String(node.depth) : ""
   const code = node.type === "code" ? `:${node.value}` : ""
   const rows = node.type === "table" ? `:${node.children.length}` : ""
+
   return `${depth}:${node.type}${level}${code}${rows}`
 }
 
 // 見出し、リスト、表、コードブロックの並び。文の中身は含めない。
-const shape = (markdown: string): ReadonlyArray<string> => {
+const structure = (markdown: string): ReadonlyArray<string> => {
   const walk = (node: Nodes, depth: number): ReadonlyArray<string> => [
-    ...(SHAPELESS.has(node.type) ? [] : [describeNode(node, depth)]),
+    ...(INLINE_TYPES.has(node.type) ? [] : [describeNode(node, depth)]),
     ...("children" in node ? node.children.flatMap((child) => walk(child, depth + 1)) : [])
   ]
+
   return walk(parseMarkdown(splitFrontMatter(markdown).body), 0)
 }
 
 // VS Codeのタブとaction-cardのタグの行と、それを直したHTMLの行。
 const BLOCK_TAG = /^[ \t]*\{%-?\s*\/?(?:tabs|tab|action-card)\b/m
+
 const BLOCK_TAG_LINE =
   /^[ \t]*(?:\{%-?\s*\/?(?:tabs|tab|action-card)\b.*%\}|<div class="(?:docs-switcher|docs-switcher-panel|action-card)"[^>]*>|<\/div>)[ \t]*$/
 
@@ -96,9 +103,11 @@ describe.each(fixtures)("%s", (name) => {
     const body = splitFrontMatter(result.markdown).body
 
     expect(withoutBlockTags(body)).toBe(withoutBlockTags(splitFrontMatter(text).body))
+
     if (!BLOCK_TAG.test(text)) {
       expect(body).toBe(splitFrontMatter(text).body)
     }
+
     expect(result.untranslated).toHaveLength(result.plan.segments.length)
   })
 
@@ -108,7 +117,7 @@ describe.each(fixtures)("%s", (name) => {
     const expected = BLOCK_TAG.test(text) ? run(text, nothing).markdown : text
 
     expect(result.untranslated).toStrictEqual([])
-    expect(shape(result.markdown)).toStrictEqual(shape(expected))
+    expect(structure(result.markdown)).toStrictEqual(structure(expected))
     // 大きな原文を2度組み立てるので、カバレッジを取りながら並べて動かすと既定の5秒を超えることがある。
   }, 30_000)
 })
@@ -149,6 +158,7 @@ describe("モデルの出力を信用しない", () => {
   it("1文字だけ書き間違えた目印は直して採る", () => {
     const result = run("Run `git push` to push.\n", (segments) => {
       const [id = ""] = tokenIds(segments[0]?.text ?? "")
+
       return new Map([[1, `⟦${id.slice(0, 3)}${id.endsWith("A") ? "B" : "A"}⟧を実行してpushします。`]])
     })
 
@@ -258,8 +268,12 @@ describe("組み立て", () => {
 })
 
 describe("VS Codeのタブ、action-card、機能の状態", () => {
-  const vscodeVariables = (path: string): string | undefined =>
-    path === "copilot.chat_view" ? "Chat view" : path === "product.prodname_vscode_shortname" ? "VS Code" : undefined
+  const VSCODE_VARIABLES = new Map([
+    ["copilot.chat_view", "Chat view"],
+    ["product.prodname_vscode_shortname", "VS Code"]
+  ])
+
+  const vscodeVariables = (path: string): string | undefined => VSCODE_VARIABLES.get(path)
 
   const tabs = [
     "Pick one.",
@@ -324,6 +338,7 @@ describe("VS Codeのタブ、action-card、機能の状態", () => {
       "{% /action-card %}",
       ""
     ].join("\n")
+
     const markdown = run(text, fake, { variables: vscodeVariables }).markdown
     const html = parseMarkdown(markdown).children.filter((node) => node.type === "html")
 
@@ -349,6 +364,7 @@ describe("VS Codeのタブ、action-card、機能の状態", () => {
   it("feature()を、機能の状態のバッジにする。状態の分からない機能は原文のまま残す", () => {
     const feature = (id: string) =>
       id === "cloud-sessions" ? { state: "experimental" as const, label: "Cloud sessions", message: undefined, date: undefined } : undefined
+
     const text = "Use cloud sessions `feature(cloud-sessions)` or `feature(unknown)` today.\n"
 
     expect(run(text, fake, { feature }).markdown).toBe(
@@ -424,6 +440,7 @@ describe("フロントマター", () => {
 
   it("フロントマターのMarkdownの構造を変える訳は採らない", () => {
     const page = `---\nintro: ${JSON.stringify("First line here\\\nand the second line.")}\n---\nBody text here.\n`
+
     const result = run(
       page,
       rewrite((source) => source.replaceAll(/(⟦\w+⟧)|[A-Za-z ]+/g, (_all, mark?: string) => (mark === undefined ? "訳" : `${mark}- Step `)))
@@ -468,6 +485,7 @@ describe("ページ全体の文書構造", () => {
 
   it("硬い改行の直後に-を置いて箇条書きにした訳は採らず、原文のまま残す", () => {
     const text = "First line here\\\nand the second line.\n"
+
     const result = run(
       text,
       rewrite((source) => source.replaceAll(/(⟦\w+⟧)|[A-Za-z ]+/g, (_all, mark?: string) => (mark === undefined ? "訳" : `${mark}- Step `)))
@@ -479,6 +497,7 @@ describe("ページ全体の文書構造", () => {
 
   it("裸のURLの直後に記号を置いてURLを伸ばした訳は採らない", () => {
     const text = "Visit https://example.com/docs for more.\n"
+
     const result = run(
       text,
       rewrite((source) => `${/⟦\w+⟧/.exec(source)?.[0] ?? ""}!を参照してください。`)
@@ -490,6 +509,7 @@ describe("ページ全体の文書構造", () => {
 
   it("リンクを画像に変えた訳は採らない", () => {
     const text = "See [the docs](https://example.com/a) here.\n"
+
     const result = run(
       text,
       rewrite((source) =>
@@ -505,6 +525,7 @@ describe("ページ全体の文書構造", () => {
 
   it("構造を変えない訳と、変える訳が同じページにあれば、変える訳だけを外す", () => {
     const text = "First paragraph with words.\n\nSee [the docs](https://example.com/a) here.\n"
+
     const result = run(
       text,
       rewrite((source) => (source.includes("[") ? source.replace("[the docs]", "![資料]") : "最初の段落です。"))

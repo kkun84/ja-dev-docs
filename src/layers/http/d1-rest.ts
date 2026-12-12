@@ -8,11 +8,13 @@ const API = "https://api.cloudflare.com/client/v4"
 const TIMEOUT_MILLIS = 30_000
 
 const Failure = Schema.Array(Schema.Struct({ message: Schema.String }))
+
 const DatabaseList = Schema.Struct({
   success: Schema.Boolean,
   errors: Failure,
   result: Schema.optional(Schema.Array(Schema.Struct({ uuid: Schema.String, name: Schema.String })))
 })
+
 // 文ごとの結果の配列。1つの要求で1つの文しか送らない。
 const QueryResult = Schema.Struct({
   success: Schema.Boolean,
@@ -21,6 +23,7 @@ const QueryResult = Schema.Struct({
 })
 
 const unavailable = (detail: string) => new QueueUnavailable({ detail })
+
 const failed = (path: string, errors: ReadonlyArray<{ readonly message: string }>) =>
   unavailable(`D1 ${path}: ${errors.map((error) => error.message).join("; ") || "unsuccessful"}`)
 
@@ -41,6 +44,7 @@ interface D1RestOptions {
 export const d1RestClient = (options: D1RestOptions): Effect.Effect<D1Client> =>
   Effect.gen(function* () {
     const { fetch } = options
+
     const call = <S extends Schema.Top>(schema: S, path: string, init: RequestInit = {}) =>
       Effect.tryPromise({
         try: async () => {
@@ -51,7 +55,9 @@ export const d1RestClient = (options: D1RestOptions): Effect.Effect<D1Client> =>
               TIMEOUT_MILLIS
             )
           )
+
           const body: unknown = await response.json()
+
           return body
         },
         catch: (error) => unavailable(`D1 ${path}: ${String(error)}`)
@@ -66,6 +72,7 @@ export const d1RestClient = (options: D1RestOptions): Effect.Effect<D1Client> =>
       call(DatabaseList, `/d1/database?name=${encodeURIComponent(options.database)}`).pipe(
         Effect.flatMap((list) => {
           const found = list.result?.find((database) => database.name === options.database)
+
           return list.success && found !== undefined ? Effect.succeed(found.uuid) : Effect.fail(failed("/d1/database", list.errors))
         })
       )
@@ -76,6 +83,7 @@ export const d1RestClient = (options: D1RestOptions): Effect.Effect<D1Client> =>
         databaseId.pipe(
           Effect.flatMap((id) => {
             const path = `/d1/database/${id}/query`
+
             return call(QueryResult, path, { method: "POST", body: JSON.stringify({ sql: inlineParams(sql, params) }) }).pipe(
               Effect.flatMap((reply) =>
                 reply.success ? Effect.succeed(reply.result?.[0]?.results ?? []) : Effect.fail(failed(path, reply.errors))

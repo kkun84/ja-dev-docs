@@ -29,6 +29,7 @@ export const Keybinding = Html.component({
   update: ($, { os }) => $.evolve({ os }),
   view: (h, model) => {
     const keys = h.props
+
     if (model.os === "") {
       return h.span
         .class("dynamic-keybinding")
@@ -43,7 +44,9 @@ export const Keybinding = Html.component({
           ")"
         )
     }
+
     const { text, title } = display.keyFor(model.os, keys)
+
     return h.span
       .class(`dynamic-keybinding keybinding ${model.os}`)
       .attr("data-command", keys.command)

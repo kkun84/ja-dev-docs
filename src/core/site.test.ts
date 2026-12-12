@@ -194,6 +194,7 @@ describe("displayPage", () => {
 
   it("GitHub Docsの既定のツール、使える人と製品、下のページの一覧を読む", () => {
     const children = JSON.stringify("* [概要](/a/b)\n\n  **導入**の文。\n  2行目。\n* [手順](/a/c)\n* 文だけの項目")
+
     const page = displayPage(
       `---\ndefaultTool: cli\ndefaultPlatform: mac\npermissions: "管理者"\nproduct: "[Pro](/plans)"\nchildPages: ${children}\n---\n本文\n`,
       []

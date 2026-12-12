@@ -20,10 +20,11 @@ const run = (url: string, options: TestOptions, chain: ReadonlyArray<string> = D
     yield* TestClock.setTime(NOW)
     const ref = parsePageUrl(url)
     const exit = yield* Effect.exit(ref === undefined ? Effect.die("unsupported URL in the test") : translatePage(ref, chain))
+
     return { exit, record: yield* (yield* TestRecorder).read }
   }).pipe(Effect.provide(testLayer(options)))
 
-const failureOf = (exit: Exit.Exit<unknown, unknown>): unknown =>
+const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
 
 const constant =
@@ -142,10 +143,11 @@ describe("translatePage: VS Codeのページ", () => {
   it.effect("用語集が決まった形でなければStoreFailedで失敗する", () =>
     Effect.gen(function* () {
       const broken = yield* run("code.visualstudio.com/docs/editing/basics", { files, glossary: "code.visualstudio.com: [a" })
-      const wrongShape = yield* run("code.visualstudio.com/docs/editing/basics", { files, glossary: "code.visualstudio.com: text" })
+      const malformedGlossary = yield* run("code.visualstudio.com/docs/editing/basics", { files, glossary: "code.visualstudio.com: text" })
 
       expect(failureOf(broken.exit)).toBeInstanceOf(StoreFailed)
-      expect(failureOf(wrongShape.exit)).toMatchObject({ _tag: "StoreFailed", path: "data/glossary.yml" })
+      expect(failureOf(malformedGlossary.exit)).toBeInstanceOf(StoreFailed)
+      expect(failureOf(malformedGlossary.exit)).toMatchObject({ path: "data/glossary.yml" })
     })
   )
 })
@@ -206,6 +208,7 @@ describe("translatePage: GitHub Docsのページ", () => {
       const { record } = yield* run("docs.github.com/en/x", {
         files: { [`${GITHUB}:content/x.md`]: "Some text here.\n\n{% unknowntag %}\n" }
       })
+
       const written = record.written.get("docs.github.com/en/x/gemini-3.5-flash-lite")
 
       expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["unknowntag"])
@@ -220,6 +223,7 @@ describe("translatePage: GitHub Docsのページ", () => {
           [`${GITHUB}:data/variables/product.yml`]: "other: Other\n"
         }
       })
+
       const written = record.written.get("docs.github.com/en/x/gemini-3.5-flash-lite")
 
       expect((yield* decodeRecord(written?.record ?? "")).unresolvedLiquid).toStrictEqual(["data variables.product.missing"])
@@ -235,6 +239,7 @@ describe("translatePage: 訳し直し", () => {
     Effect.gen(function* () {
       const translate = (spec: string, segments: ReadonlyArray<Segment>) =>
         spec === "a" ? constant("目印を落とした訳です")(spec, segments) : Effect.succeed(fakeTranslation(segments))
+
       const { record } = yield* run(url, { files, translate }, ["a", "b@low"])
       const written = record.written.get("code.visualstudio.com/docs/a/a")
 
@@ -260,6 +265,7 @@ describe("translatePage: 訳し直し", () => {
         segments.length > 1
           ? Effect.fail(new ModelRequestFailed({ spec, status: 400, detail: "too large" }))
           : Effect.succeed(fakeTranslation(segments))
+
       const { exit, record } = yield* run(
         url,
         { files: { [`${VSCODE}:docs/a.md`]: "One two three.\n\nFour five six.\n\nSeven eight nine.\n" }, translate },
@@ -284,10 +290,12 @@ describe("translatePage: 訳し直し", () => {
   it.effect("送る単位の1つでモデルを呼べなくても、ほかの単位の訳は採り、呼べなかった断片だけを次のモデルへ回す", () =>
     Effect.gen(function* () {
       const text = Array.from({ length: 250 }, (_, index) => `Sentence number ${index} here.\n`).join("\n")
+
       const lastBatchDown = (spec: string, segments: ReadonlyArray<Segment>) =>
         spec === "a" && segments.length === 10
           ? Effect.fail(new ModelRequestFailed({ spec, status: 503, detail: "overloaded" }))
           : Effect.succeed(fakeTranslation(segments))
+
       const { exit, record } = yield* run(url, { files: { [`${VSCODE}:docs/a.md`]: text }, translate: lastBatchDown }, ["a", "b"])
       const written = [...record.written.values()][0]
 
@@ -354,11 +362,13 @@ describe("translatePage: 訳し直し", () => {
   it.effect("少しの断片が訳せなくても、5%以下なら原文のまま残して書く", () =>
     Effect.gen(function* () {
       const text = Array.from({ length: 40 }, (_, index) => `Sentence number ${index} here.\n`).join("\n")
+
       const translate = (_spec: string, segments: ReadonlyArray<Segment>) =>
         Effect.succeed({
           ...fakeTranslation(segments),
           translations: new Map([...fakeTranslation(segments).translations].filter(([id]) => id > 2))
         })
+
       const { exit } = yield* run(url, { files: { [`${VSCODE}:docs/a.md`]: text }, translate }, ["a"])
 
       expect(exit).toMatchObject(Exit.succeed({ segments: 40, untranslated: 2 }))

@@ -11,8 +11,10 @@ export const passTime = <A, E, R>(effect: Effect.Effect<A, E, R>, step: "1 secon
   Effect.gen(function* () {
     const fiber = yield* Effect.forkChild(effect)
     yield* Effect.yieldNow
+
     while (fiber.pollUnsafe() === undefined) {
       yield* TestClock.adjust(step)
     }
+
     return yield* Fiber.join(fiber)
   })

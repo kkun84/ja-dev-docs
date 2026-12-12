@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Logger, Option } from "effect"
+import { Effect, Logger, Option, Schema } from "effect"
 import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
 import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
@@ -17,13 +17,20 @@ interface Sent {
 }
 
 // 決めた応答を順に返し、送られた要求を覚えておく偽のfetch。応答を使い切ったら、最後の応答を返し続ける。
-const fakeFetch = (...responses: ReadonlyArray<() => Response>): { readonly fetch: Fetch; readonly sent: Sent[] } => {
+interface FakeFetch {
+  readonly fetch: Fetch
+  readonly sent: Sent[]
+}
+
+const fakeFetch = (...responses: ReadonlyArray<() => Response>): FakeFetch => {
   const sent: Sent[] = []
+
   return {
     sent,
     fetch: (url, init) => {
       sent.push({ url, init })
       const next = responses[Math.min(sent.length, responses.length) - 1]
+
       return next === undefined ? Promise.reject(new Error("network down")) : Promise.resolve(next())
     }
   }
@@ -33,7 +40,8 @@ const text =
   (body: string, status = 200) =>
   () =>
     new Response(body, { status })
-const json = (body: unknown, status = 200) => text(JSON.stringify(body), status)
+
+const json = (body: Schema.Json, status = 200) => text(JSON.stringify(body), status)
 const headerOf = (sent: Sent | undefined, name: string): string | null => new Headers(sent?.init?.headers).get(name)
 
 const repositoryOf = (options: SourceRepositoryOptions) =>
@@ -69,6 +77,7 @@ describe("sourceRepositoryLayer", () => {
         { name: "v1_147.md", type: "file" },
         { name: "images", type: "dir" }
       ]
+
       const { fetch, sent } = fakeFetch(json(entries))
       const repository = yield* repositoryOf({ fetch })
 
@@ -117,6 +126,7 @@ describe("geminiTranslatorLayer", () => {
   const reply = json({
     candidates: [{ content: { parts: [{ text: JSON.stringify({ translations: [{ id: 1, text: "訳" }] }) }] }, finishReason: "STOP" }]
   })
+
   const translate = (fetch: Fetch) =>
     passTime(Translator.use((translator) => translator.translate("gemini-3.5-flash-lite", [{ id: 1, text: "Text" }], {}))).pipe(
       Effect.provide(geminiTranslatorLayer({ apiKey: "key", fetch }))
@@ -167,15 +177,21 @@ describe("geminiTranslatorLayer", () => {
     Effect.gen(function* () {
       const rejected = fakeFetch(text("too large", 400))
 
-      expect(yield* Effect.flip(translate(rejected.fetch))).toMatchObject({ _tag: "ModelRequestFailed", status: 400 })
+      const refused = yield* Effect.flip(translate(rejected.fetch))
+      const unanswered = yield* Effect.flip(translate(fakeFetch().fetch))
+
+      expect(refused).toBeInstanceOf(ModelRequestFailed)
+      expect(refused).toMatchObject({ status: 400 })
       expect(rejected.sent).toHaveLength(1)
-      expect(yield* Effect.flip(translate(fakeFetch().fetch))).toMatchObject({ _tag: "ModelRequestFailed", status: undefined })
+      expect(unanswered).toBeInstanceOf(ModelRequestFailed)
+      expect(unanswered).toMatchObject({ status: undefined })
     })
   )
 })
 
 describe("sourceSiteLayer", () => {
   const siteOf = (fetch: Fetch) => SourceSite.use((site) => Effect.succeed(site)).pipe(Effect.provide(sourceSiteLayer(fetch)))
+
   const redirectTo =
     (location: string, status = 301) =>
     () =>
@@ -244,6 +260,7 @@ describe("turnstileLayer", () => {
 
 describe("workflowDispatcherLayer", () => {
   const options = { repo: "kkun84/ja-dev-docs", workflow: "translate.yml", ref: "main" }
+
   const dispatch = (fetch: Fetch, token?: string) =>
     WorkflowDispatcher.use((dispatcher) => dispatcher.dispatch).pipe(Effect.provide(workflowDispatcherLayer({ ...options, fetch, token })))
 
@@ -281,6 +298,7 @@ describe("workflowDispatcherLayer", () => {
     Effect.gen(function* () {
       const levels: string[] = []
       const capture = Logger.layer([Logger.make(({ logLevel }) => levels.push(logLevel))])
+
       for (const status of [401, 403, 500]) {
         yield* dispatch(fakeFetch(text("", status)).fetch, "token").pipe(Effect.provide(capture))
       }
@@ -304,6 +322,7 @@ describe("probeDispatchToken", () => {
     Effect.gen(function* () {
       const expiring = () =>
         new Response("{}", { status: 200, headers: { "github-authentication-token-expiration": "2026-11-23 17:12:42 UTC" } })
+
       const { fetch, sent } = fakeFetch(expiring)
       const probe = yield* probeDispatchToken({ ...options, fetch, token: "token" })
 
@@ -347,9 +366,11 @@ describe("d1RestClient", () => {
   it.effect("データベースが無いとき、APIが失敗を返したとき、形の違う応答のときは、QueueUnavailable", () =>
     Effect.gen(function* () {
       const missing = yield* d1RestClient(options(fakeFetch(json({ success: true, errors: [], result: [] })).fetch))
+
       const refused = yield* d1RestClient(
         options(fakeFetch(DATABASES, json({ success: false, errors: [{ code: 7500, message: "no such table: q" }] })).fetch)
       )
+
       const garbled = yield* d1RestClient(options(fakeFetch(DATABASES, text("<html>")).fetch))
       const offline = yield* d1RestClient(options(fakeFetch().fetch))
 

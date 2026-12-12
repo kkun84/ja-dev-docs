@@ -6,11 +6,11 @@ import { RequestApi, StatusReplySchema, Turnstile, type StatusReply } from "./is
 const POLL_INTERVAL = "15 seconds"
 const FAILED_SEND: StatusReply = { error: "送信に失敗しました" }
 
-const decodeReply = Schema.decodeUnknownEffect(StatusReplySchema)
+const decodeReply = Schema.decodeUnknownEffect(Schema.fromJsonString(StatusReplySchema))
 
 // 答えの本文を読む。読めないか、決めた形でなければ`fallback`。
 const readReply = (response: Response, fallback: StatusReply) =>
-  Effect.tryPromise(() => response.json() as Promise<unknown>).pipe(
+  Effect.tryPromise(() => response.text()).pipe(
     Effect.flatMap((body) => decodeReply(body)),
     Effect.orElseSucceed(() => fallback)
   )
@@ -39,24 +39,37 @@ export const browserRequestApi = Layer.succeed(RequestApi, {
 const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
 
 interface TurnstileApi {
-  readonly render: (node: HTMLElement, options: { readonly sitekey: string; readonly callback: (token: string) => void }) => unknown
+  // 返り値は部品のID。使わない。
+  readonly render: (
+    node: HTMLElement,
+    options: { readonly sitekey: string; readonly callback: (token: string) => void }
+  ) => string | undefined
   readonly reset: () => void
+}
+
+declare global {
+  // Turnstileのスクリプトが置く。読み込む前は無い。
+  var turnstile: unknown
 }
 
 const isTurnstile = (value: unknown): value is TurnstileApi =>
   typeof value === "object" && value !== null && "render" in value && typeof value.render === "function" && "reset" in value
 
 const currentTurnstile = (): TurnstileApi | undefined => {
-  const value: unknown = Reflect.get(globalThis, "turnstile")
+  const value = globalThis.turnstile
+
   return isTurnstile(value) ? value : undefined
 }
 
 const loadTurnstile = Effect.callback<TurnstileApi>((resume) => {
   const loaded = currentTurnstile()
+
   if (loaded !== undefined) {
     resume(Effect.succeed(loaded))
+
     return
   }
+
   const script = document.createElement("script")
   script.src = TURNSTILE_SCRIPT
   script.async = true
@@ -71,6 +84,7 @@ export const browserTurnstile = Layer.effect(
   Turnstile,
   Effect.gen(function* () {
     const turnstile = yield* loadTurnstile
+
     return {
       tokens: (node, siteKey) =>
         Stream.callback<string>((queue) =>

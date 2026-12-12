@@ -8,6 +8,16 @@ VS CodeとGitHubの公式ドキュメントを日本語で読めるようにす�
 - 版が合っているかは`pnpm check-env`で確かめます。
 - Gitのフックは[hk](https://hk.jdx.dev/)で、設定は`hk.pkl`にあります。hkはNixの開発環境から入り、`hk install`でフックを入れます。`hk.pkl`の`amends`のURLの版は、nixpkgsのhkの版と揃えます。食い違うと`pnpm check-env`が失敗します。
 
+## Learning more about Effect
+
+This repository uses the Effect Typescript library.
+
+Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
+**completely**, and follow the links in the file when required.
+
+If you need to learn more about particular Effect apis and concepts that the
+guide doesn't cover, search through the source code in `node_modules/effect/src`.
+
 ## 完了の条件
 
 変更を終える前に`pnpm check`を実行し、成功することを確かめます。lint、型検査、テストとカバレッジ、サイトのビルド、Workerのバンドルの大きさの検査を順に動かします。

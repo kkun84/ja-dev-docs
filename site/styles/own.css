@@ -2,7 +2,7 @@
  * このサイト独自の面。画面を囲む枠、帯の道具、窓、トップと一覧の画面。
  *
  * 枠は、画面に固定した2枚で描く。
- * - .backdrop: 見た目の地。画面の全体に敷く。
+ * - .backdrop: 地。画面の全体に敷く。
  * - .frame: 地と同じ絵を、もう1枚重ねる。訳したページの画面では、穴の形を切り抜いたマスクを掛け、
  *   スクロールして枠の下に入った本文を隠す。どちらも画面と同じ大きさで同じ絵なので、継ぎ目は出ない。
  * 文書のスクロールはブラウザのままにする(戻る、ページ内検索、キーボードの操作がそのまま効く)。
@@ -15,7 +15,7 @@
 .frame {
   position: fixed;
   inset: 0;
-  background: var(--deco), var(--bg);
+  background: var(--bg);
   pointer-events: none;
 }
 
@@ -144,7 +144,7 @@
 }
 
 /*
- * サイトの印。オレンジは見た目によらず変えない。強調色に合わせると、既定の見た目(紫)とファビコンで色が分かれるため。
+ * サイトの印。オレンジ(#F26A10)は、ファビコンと同じ色に固定する。
  * 「あ」は枠より大きく描いてあり、はみ出た所をこの角丸で切る。角の丸みはファビコン(public/favicon.svg)と同じ割合。
  */
 .seal {
@@ -173,15 +173,7 @@
   height: var(--plate);
 }
 
-:root[data-skin="mat"] .seal {
-  rotate: -4deg;
-}
-
-:root[data-skin="bold"] .seal {
-  border: 2.5px solid var(--ink);
-}
-
-/* 帯の文字は、どれも不透明な板の上に置く。地の模様の上では、文字と地の色の差が場所ごとに変わるため。 */
+/* 帯の文字は、どれも不透明な板の上に置く。帯の下を流れる中身の上でも、文字と地の色の差を保つため。 */
 .brand-name {
   display: inline-flex;
   align-items: center;
@@ -310,15 +302,6 @@
   flex: none;
 }
 
-.swatch {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-  border-radius: 0.3125rem;
-  background: var(--swatch);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
-}
-
 /* 2つの絵のどちらかを選ぶ切り替え。つまみが、選んでいる側の絵の下へ滑る。 */
 .switch {
   position: relative;
@@ -369,7 +352,7 @@
   height: 0.9375rem;
 }
 
-/* 狭い画面では、帯に置く道具を減らし、見た目と配色と動きは設定の窓へ移す。 */
+/* 狭い画面では、帯に置く道具を減らし、配色と動きは設定の窓へ移す。 */
 .narrow-only {
   display: none;
 }
@@ -414,23 +397,6 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  /* 最近の翻訳は、横にめくる。 */
-  .cards {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: 66%;
-    overflow-x: auto;
-    margin: 0 -1.25rem;
-    padding: 0.25rem 1.25rem 0.875rem;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 1.25rem;
-    scrollbar-width: none;
-  }
-
-  .cards > li {
-    scroll-snap-align: start;
   }
 
   .shortcut code {
@@ -604,112 +570,23 @@
   filter: brightness(1.08);
 }
 
-/* 見た目の窓。色見本を並べ、最後にランダム。 */
-.skins h2 {
+/* 狭い画面の設定の窓。見出しの横に、保存する場所を小さく添える。 */
+.settings h2 {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
 
-.skins h2 small {
+.settings h2 small {
   color: var(--soft);
   font-family: var(--ui);
   font-size: 0.6875rem;
   font-weight: 500;
 }
 
-.skin-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.625rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.skin {
-  display: grid;
-  justify-items: center;
-  gap: 0.3125rem;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 0.6875rem;
-  font-weight: 650;
-}
-
-.skin-preview {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: 0.625rem;
-  background: var(--swatch);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
-  transition: scale calc(var(--k) * 0.45s) var(--bounce);
-}
-
-/* 色見本の中の白い板は、その見た目で訳したページが浮く様子。 */
-.skin-preview::after {
-  content: "";
-  position: absolute;
-  inset: 30% 16% 14% 12%;
-  border-radius: 0.25rem;
-  background: light-dark(#fff, #0d1117);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
-}
-
-.skin:hover .skin-preview {
-  scale: 1.05;
-}
-
-.skin:active .skin-preview {
-  scale: 0.95;
-}
-
-/* 色見本は、その見た目の値を持つ。選んだ印の色は、今の見た目のものをボタンで受け取っておく。 */
-.skin {
-  --pick-gap: var(--panel);
-  --pick-ring: var(--accent);
-}
-
-.skin[aria-pressed="true"] .skin-preview {
-  box-shadow:
-    0 0 0 2px var(--pick-gap),
-    0 0 0 4px var(--pick-ring);
-}
-
-.skin-random .skin-preview {
-  display: grid;
-  place-items: center;
-  background: conic-gradient(
-    from 30deg,
-    oklch(0.8 0.16 350),
-    oklch(0.85 0.16 90),
-    oklch(0.82 0.15 150),
-    oklch(0.78 0.14 235),
-    oklch(0.75 0.17 300),
-    oklch(0.8 0.16 350)
-  );
-  color: #fff;
-}
-
-.skin-random .skin-preview::after {
-  display: none;
-}
-
-.skin-random .icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
-}
-
 .settings-rows {
   display: grid;
   gap: 0.625rem;
-  margin-top: 1rem;
-  padding-top: 0.875rem;
-  border-top: 1px solid var(--rule);
 }
 
 .settings-row {
@@ -740,16 +617,8 @@
   transition: box-shadow 0.2s;
 }
 
-:root[data-skin="bold"] .lookup-form {
-  box-shadow: 0 0 0 2.5px var(--ink);
-}
-
 .lookup-form:focus-within {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-:root[data-skin="vermilion"] .lookup-form:focus-within {
-  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.7);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .lookup-field {
@@ -798,15 +667,6 @@
   transition:
     scale calc(var(--k) * 0.45s) var(--bounce),
     filter 0.15s;
-}
-
-:root[data-skin="vermilion"] .lookup-go {
-  background: oklch(0.53 0.2 29);
-  color: #fff;
-}
-
-:root[data-skin="bold"] .lookup-go {
-  border: 2.5px solid var(--ink);
 }
 
 .lookup-go:hover {
@@ -973,55 +833,31 @@
   font-weight: 650;
 }
 
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 1.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: min(var(--r), 999px);
-  background: var(--fill);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-/* 最初の表示だけ、上から順に浮かび上がる。 */
-.rise {
-  animation: rise calc(var(--k) * 0.7s) var(--out) both;
-  animation-delay: calc(var(--k) * var(--i, 0) * 55ms);
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 0.75rem;
-  }
-}
-
-/* トップの頭。入力欄を主役に、何のサイトかを短く書く。 */
+/*
+ * トップの頭。左に寄せ、何のサイトかを大きく書き、入力欄と、このサイトの仕組み(原文のURLの前に名前を付ける)を見せる。
+ * 見出しは本文の約3倍の大きさにして、階層を大きさで付ける。
+ */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  padding-top: clamp(1.5rem, 10vh, 6.5rem);
-  text-align: center;
+  justify-items: start;
+  max-width: 46rem;
+  padding-top: clamp(1.5rem, 8vh, 5rem);
 }
 
 .hero h1 {
-  margin: 1.125rem 0 0.75rem;
-  font-size: clamp(1.625rem, 4vw, 2.625rem);
-  font-weight: 750;
-  letter-spacing: -0.015em;
-}
-
-:root[data-skin="mat"] .hero h1 {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  margin: 0 0 1rem;
+  font-family: var(--head);
+  font-size: clamp(2rem, 5.2vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 .hero-lead {
-  max-width: 38em;
+  max-width: 36em;
   margin: 0;
   color: var(--soft);
   line-height: 1.85;
@@ -1029,32 +865,97 @@
 }
 
 .hero .island-search {
-  width: min(42.5rem, 100%);
+  width: 100%;
   margin-top: 1.75rem;
 }
 
-.hero-example {
-  max-width: 100%;
-  margin: 0.875rem 0 0;
+/* 原文のURLと、その前に名前を付けた日本語訳のURL。付けた名前だけを強調色で描く。 */
+.hero-how {
+  display: grid;
+  gap: 0.375rem;
+  width: 100%;
+  margin: 1.5rem 0 0;
+  padding: 0.875rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--fill);
+  font-size: 0.8125rem;
+}
+
+.hero-how figcaption {
+  margin-bottom: 0.25rem;
   color: var(--soft);
+}
+
+.hero-how p {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.hero-how-label {
+  color: var(--soft);
+}
+
+@media (max-width: 45rem) {
+  .hero-how p {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.hero-how code {
+  font-family: var(--mono);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
-.hero-example a {
+.hero-how a {
   color: inherit;
-  font-family: var(--mono);
 }
 
-/* 訳したページの札。原文のページの縮小図を、訳したページと同じく浮かせる。 */
-.cards {
+.hero-how mark {
+  padding: 0 0.125rem;
+  border-radius: 0.125rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 最近の翻訳。いちばん新しい1件を縮小図で大きく出し、残りは右に線で区切った行で並べる。 */
+.recent {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1.5rem 1.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 2.5rem;
+  align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
+.recent > li:first-child {
+  grid-row: 1 / span var(--rest, 1);
+}
+
+.recent > li:nth-child(2) {
+  border-top: 1px solid var(--rule);
+}
+
+.recent .card-title {
+  font-size: 1.0625rem;
+}
+
+@media (max-width: 45rem) {
+  .recent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recent > li:first-child {
+    grid-row: auto;
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* 訳したページの札。原文のページの縮小図を、訳したページと同じく浮かせる。 */
 
 .card {
   display: grid;
@@ -1076,23 +977,12 @@
     box-shadow calc(var(--k) * 0.45s) var(--out);
 }
 
-:root[data-skin="bold"] .thumb {
-  box-shadow:
-    0 0 0 2.5px var(--ink),
-    4px 4px 0 var(--ink);
-}
-
+/* 押せる札は、持ち上げずに、縁の色で示す。 */
 .card:hover .thumb {
-  translate: 0 -3px;
   box-shadow:
     var(--ring),
     var(--lift-small),
     0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent);
-}
-
-.card:active .thumb {
-  translate: 0 0;
-  transition-duration: calc(var(--k) * 0.1s);
 }
 
 /* 縮小図の中身。原文のサイトの頭と、左の目次、題名、本文の行を、線で描く。 */
@@ -1286,7 +1176,7 @@
 }
 
 .filter:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .filter input {
@@ -1417,20 +1307,19 @@
 }
 
 /* すばやく開く方法。 */
+/* 3つの道は、箱に入れずに、上の線で区切って並べる。 */
 .shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1rem;
+  gap: 1.5rem 2rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .shortcut {
-  padding: 1.125rem 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: min(calc(var(--r) + 0.25rem), 1rem);
-  background: var(--fill);
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
   font-size: 0.8125rem;
 }
 
@@ -1691,7 +1580,7 @@
   animation: emerge calc(var(--k) * 0.36s) var(--out) both;
 }
 
-/* 見た目と配色の切り替えは、押した所から円く広がる。帯も同じ円に乗せるため、帯だけを別に移す名前を外す。 */
+/* 配色の切り替えは、押した所から円く広がる。帯も同じ円に乗せるため、帯だけを別に移す名前を外す。 */
 :root:active-view-transition-type(reveal) .bar {
   view-transition-name: none;
 }
@@ -1758,7 +1647,6 @@
 
 /*
  * 強制カラー(Windowsのハイコントラストなど)。影と背景の色は消えるので、形は線で、状態は系の色で示す。
- * 見た目の色見本は、色そのものが中身なので、色を残す。
  */
 @media (forced-colors: active) {
   .rim,
@@ -1811,13 +1699,6 @@
     forced-color-adjust: none;
   }
 
-  .skin[aria-pressed="true"] .skin-preview {
-    outline: 3px solid Highlight;
-    outline-offset: 2px;
-  }
-
-  .skin-preview,
-  .swatch,
   .site-icon {
     forced-color-adjust: none;
   }

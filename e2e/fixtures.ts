@@ -114,12 +114,8 @@ export const axeViolations = async (page: Page) => {
   ]
 }
 
-/** 見た目と配色を、ページを開く前に端末の設定として書いておく。 */
-export const useSkin = (page: Page, skin: string, theme: "light" | "dark") =>
-  page.addInitScript(
-    ([s, t]) => {
-      localStorage.setItem("skin", s)
-      localStorage.setItem("theme", t)
-    },
-    [skin, theme] as const
-  )
+/** 配色を、ページを開く前に端末の設定として書いておく。 */
+export const useTheme = (page: Page, theme: "light" | "dark") =>
+  page.addInitScript((t) => {
+    localStorage.setItem("theme", t)
+  }, theme)

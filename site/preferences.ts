@@ -1,6 +1,6 @@
-// 帯の設定(見た目、配色、動き)と、一覧の絞り込み。どれもページの中だけで済むので、島にせず、DOMを直接触る。
+// 帯の設定(配色、動き)と、一覧の絞り込み。どれもページの中だけで済むので、島にせず、DOMを直接触る。
 // 設定は保存領域に書き、次のページではsite/head.tsが描く前に<html>へ当てる。
-import { isSkin, PREFERENCE_KEYS, SKINS, type SkinId } from "./skins.ts"
+import { PREFERENCE_KEYS } from "./preference-keys.ts"
 
 const root = document.documentElement
 
@@ -17,26 +17,12 @@ const darkScheme = globalThis.matchMedia("(prefers-color-scheme: dark)")
 
 const moving = (): boolean => root.dataset["motion"] === "on" || (root.dataset["motion"] !== "off" && !reducedMotion.matches)
 const dark = (): boolean => (root.dataset["theme"] === undefined ? darkScheme.matches : root.dataset["theme"] === "dark")
-const currentSkin = (): SkinId => {
-  const skin = root.dataset["skin"]
-  return isSkin(skin) ? skin : SKINS[0].id
-}
 
-/** 帯の切り替えと色見本を、今の設定に合わせる。 */
+/** 帯の切り替えを、今の設定に合わせる。 */
 const sync = (): void => {
   for (const control of document.querySelectorAll<HTMLElement>("[data-pref]")) {
     const on = control.dataset["pref"] === "motion" ? moving() : dark()
     control.setAttribute("aria-checked", String(on))
-  }
-  const skin = currentSkin()
-  for (const choice of document.querySelectorAll<HTMLElement>("[data-skin-choice]")) {
-    if (choice.dataset["skinChoice"] !== "random") {
-      choice.setAttribute("aria-pressed", String(choice.dataset["skinChoice"] === skin))
-    }
-  }
-  const label = SKINS.find((entry) => entry.id === skin)?.label ?? ""
-  for (const name of document.querySelectorAll(".skin-name")) {
-    name.textContent = label
   }
 }
 
@@ -56,19 +42,6 @@ const reveal = (from: Element, update: () => void): void => {
       sync()
     },
     types: ["reveal"]
-  })
-}
-
-const pickSkin = (choice: string, from: Element): void => {
-  const others = SKINS.map((skin) => skin.id).filter((id) => id !== currentSkin())
-  // ランダムは、今と違う見た目から選ぶ。
-  const skin = choice === "random" ? others[Math.floor(Math.random() * others.length)] : choice
-  if (!isSkin(skin)) {
-    return
-  }
-  reveal(from, () => {
-    root.dataset["skin"] = skin
-    save(PREFERENCE_KEYS.skin, skin)
   })
 }
 
@@ -129,7 +102,7 @@ const report = (target: string, filtering: boolean, shown: number): void => {
 }
 
 /**
- * 窓を開いたら、フォーカスを窓の中へ移す。選んでいる見た目があればそれに、無ければ最初の押せる物に。
+ * 窓を開いたら、フォーカスを窓の中の最初の押せる物へ移す。
  * 探す窓は、入力欄のautofocusで移る。閉じると、ブラウザが開いたボタンへフォーカスを戻す。
  */
 const focusInto = (event: Event): void => {
@@ -140,7 +113,7 @@ const focusInto = (event: Event): void => {
   if (pop.contains(document.activeElement)) {
     return
   }
-  const first = pop.querySelector<HTMLElement>('[autofocus], [aria-pressed="true"], a[href], button, input, select')
+  const first = pop.querySelector<HTMLElement>("[autofocus], a[href], button, input, select")
   first?.focus()
 }
 
@@ -152,11 +125,6 @@ export const startPreferences = (): void => {
     const control = target?.closest<HTMLElement>("[data-pref]")
     if (control !== null && control !== undefined) {
       toggle(control)
-      return
-    }
-    const choice = target?.closest<HTMLElement>("[data-skin-choice]")
-    if (choice !== null && choice !== undefined) {
-      pickSkin(choice.dataset["skinChoice"] ?? "", choice)
     }
   })
   document.addEventListener("input", (event) => {

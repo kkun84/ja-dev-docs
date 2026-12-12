@@ -2,12 +2,11 @@
 // 枠の上にあるものが、このサイトのもの。訳したページは、枠に開いた穴の中に浮かせる(site/article.ts)。
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { SKINS } from "./skins.ts"
 
 export const SITE_NAME = "ドキュメントを和訳します！"
 
 /** 帯から開く窓(popover)のID。帯のボタンと、キーボードの近道(site/client.ts)が開く。 */
-const POPOVERS = { search: "search", about: "about", skins: "skins", settings: "settings" } as const
+const POPOVERS = { search: "search", about: "about", settings: "settings" } as const
 
 /**
  * 島(ブラウザで動かす部品)を置く場所。ビルドのときに、島をサーバーで描画した結果を差し込む。
@@ -40,14 +39,6 @@ const ICONS = {
   moon: ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"],
   still: ["M5 12h14"],
   wave: ["M3 12c2.2-4.5 4.4-4.5 6.6 0s4.4 4.5 6.6 0 2.9-3 4.8-1.6"],
-  dice: [
-    "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z",
-    "M8.5 8.5h.01",
-    "M15.5 8.5h.01",
-    "M12 12h.01",
-    "M8.5 15.5h.01",
-    "M15.5 15.5h.01"
-  ],
   sliders: ["M4 7h10", "M18 7h2", "M4 17h2", "M10 17h10", "M16 5v4", "M8 15v4"]
 } as const
 
@@ -120,57 +111,20 @@ const Switch = <M>(h: Html.H<M>, pref: "motion" | "theme", label: string, off: I
 const MotionSwitch = <M>(h: Html.H<M>) => Switch(h, "motion", "動き", "still", "wave")
 const ThemeSwitch = <M>(h: Html.H<M>) => Switch(h, "theme", "ダークモード", "sun", "moon")
 
-/** 見た目の色見本を並べる。最後にランダム。押すと、site/client.tsが見た目を変える。 */
-const SkinGrid = <M>(h: Html.H<M>) =>
-  h.ul.class("skin-grid").children(
-    SKINS.map((skin) =>
-      h.li.children(
-        h.button
-          .class("skin")
-          .attr("type", "button")
-          .attr("data-skin-choice", skin.id)
-          .attr("aria-pressed", "false")
-          .children(h.span.class("skin-preview").attr("data-preview", skin.id), skin.label)
-      )
-    ),
-    h.li.children(
-      h.button
-        .class("skin skin-random")
-        .attr("type", "button")
-        .attr("data-skin-choice", "random")
-        .children(h.span.class("skin-preview").children(icon(h, "dice")), "ランダム")
-    )
-  )
-
-const skinsHeading = <M>(h: Html.H<M>) => h.h2.children("見た目", h.small.children("この端末に保存します"))
-
-/** 見た目を選ぶボタン。今の見た目の色見本と名前を出す。名前はsite/client.tsが書く。 */
-const SkinButton = <M>(h: Html.H<M>) =>
-  h.button
-    .class("tool wide-only")
-    .attr("type", "button")
-    .attr("popovertarget", POPOVERS.skins)
-    .children(
-      h.span.class("swatch").attr("aria-hidden", "true"),
-      h.span.class("visually-hidden").children("見た目: "),
-      h.span.class("skin-name").children(SKINS[0]?.label ?? "")
-    )
-
-/** 帯の右の道具。どの画面でも同じものを同じ順に置く。狭い画面では、見た目と配色と動きを設定の窓へ移す。 */
+/** 帯の右の道具。どの画面でも同じものを同じ順に置く。狭い画面では、配色と動きを設定の窓へ移す。 */
 const Tools = <M>(h: Html.H<M>, searchInPage: boolean) =>
   h.nav
     .class("bar-tools")
     .attr("aria-label", "サイト")
     .children(
       SearchButton(h, searchInPage),
-      SkinButton(h),
       h.span.class("wide-only").children(MotionSwitch(h)),
       h.span.class("wide-only").children(ThemeSwitch(h)),
       h.button
         .class("tool narrow-only")
         .attr("type", "button")
         .attr("popovertarget", POPOVERS.settings)
-        .attr("aria-label", "見た目と配色と動き")
+        .attr("aria-label", "配色と動き")
         .children(icon(h, "sliders"))
     )
 
@@ -178,7 +132,7 @@ const Tools = <M>(h: Html.H<M>, searchInPage: boolean) =>
 const Pop = <M, C extends View.Children<M, never>>(h: Html.H<M>, id: string, label: string, className: string, children: C) =>
   h.div.class(`pop ${className}`).attr("id", id).attr("popover", "").attr("role", "dialog").attr("aria-label", label).children(children)
 
-/** どの画面にもある窓。見た目と、狭い画面の設定。探す窓は、トップには無い(入力欄が画面にある)。 */
+/** どの画面にもある窓。狭い画面の設定。探す窓は、トップには無い(入力欄が画面にある)。 */
 const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
   search
     ? Pop(h, POPOVERS.search, "原文のURLから開く、または訳したページを探す", "pop-search", [
@@ -188,10 +142,8 @@ const CommonPops = <M>(h: Html.H<M>, search: boolean) => [
           .children(h.kbd.children("/"), "キーか、", h.kbd.children("Ctrl+K"), "(macOSでは", h.kbd.children("Command+K"), ")でも開けます。")
       ])
     : null,
-  Pop(h, POPOVERS.skins, "見た目", "skins", [skinsHeading(h), SkinGrid(h)]),
-  Pop(h, POPOVERS.settings, "見た目と配色と動き", "skins", [
-    skinsHeading(h),
-    SkinGrid(h),
+  Pop(h, POPOVERS.settings, "配色と動き", "settings", [
+    h.h2.children("配色と動き", h.small.children("この端末に保存します")),
     h.div
       .class("settings-rows")
       .children(

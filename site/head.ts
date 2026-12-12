@@ -1,9 +1,9 @@
 // 描く前に動かすスクリプト。scripts/document.tsが、ビルドしたものを<head>に直接埋め込む。
-// 1.保存した設定(見た目、配色、動き)を<html>に書く。描いてから変えると、一瞬だけ別の見た目が見えてしまうため。
+// 1.保存した設定(配色、動き)を<html>に書く。描いてから変えると、一瞬だけ別の見た目が見えてしまうため。
 // 2.ページをまたぐ移り変わり(CSSの@view-transition)を整える。トップや一覧の札を押して訳したページを開くときは、
 //    札の縮小図が穴の形に広がる。戻るときは、その逆。動きを止めているときは、移り変わりを飛ばす。
 // 3.一覧の画面へ戻ったとき、描く前に、離れたときのスクロールの位置へ戻す。
-import { isSkin, PREFERENCE_KEYS } from "./skins.ts"
+import { PREFERENCE_KEYS } from "./preference-keys.ts"
 
 const root = document.documentElement
 
@@ -15,10 +15,6 @@ const read = (key: string, storage: () => Storage = () => globalThis.localStorag
   }
 }
 
-const skin = read(PREFERENCE_KEYS.skin)
-if (isSkin(skin)) {
-  root.dataset["skin"] = skin
-}
 const theme = read(PREFERENCE_KEYS.theme)
 if (theme === "light" || theme === "dark") {
   root.dataset["theme"] = theme

@@ -98,7 +98,6 @@ test.describe("どの画面でも同じ帯", () => {
         - navigation "サイト":
           - /children: equal
           - button "訳したページを探す"
-          - button /見た目:/
           - switch "動き"
           - switch "ダークモード"
       `)

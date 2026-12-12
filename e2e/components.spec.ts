@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { SECURITY_HEADERS } from "../src/core/security-headers.ts"
 import { alertsToCallouts } from "../src/core/site.ts"
-import { axeViolations, expect, test, useSkin } from "./fixtures.ts"
+import { axeViolations, expect, test, useTheme } from "./fixtures.ts"
 import { SAMPLE_PATHS, samplePage } from "./sample.ts"
 
 // 見本のページを、Workerの場所で出す。サイトのJSとCSSは、ビルドしたサイトからWorkerが返す。
@@ -215,7 +215,7 @@ test.describe("コードブロックの色", () => {
   for (const flavor of ["vscode", "github", "mermaid"] as const) {
     for (const [index, theme] of (["light", "dark"] as const).entries()) {
       test(`${flavor}の${theme === "light" ? "明るい" : "暗い"}配色では、その配色の背景と文字の色で出す`, async ({ page }) => {
-        await useSkin(page, "aurora", theme)
+        await useTheme(page, theme)
         await open(page, flavor, '```json\n{ "a": 1 }\n```\n')
 
         const pre = page.locator(".markdown-body pre.shiki")
@@ -403,7 +403,7 @@ test.describe("GitHubのアラートの囲み", () => {
   for (const flavor of ["vscode", "github", "mermaid"] as const) {
     for (const theme of ["light", "dark"] as const) {
       test(`${flavor}の${theme === "light" ? "明るい" : "暗い"}配色で、種類ごとの見出しと左の線を出し、違反が無い`, async ({ page }) => {
-        await useSkin(page, "aurora", theme)
+        await useTheme(page, theme)
         await open(page, flavor, ALERTS)
 
         const callouts = page.locator(".markdown-body .callout")

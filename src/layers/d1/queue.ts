@@ -21,9 +21,16 @@ const Count = Schema.Struct({ n: Schema.Finite })
 const PageName = Schema.Struct({ page: Schema.String })
 const Usage = Schema.Struct({ count: Schema.Finite })
 
-const ADD = `INSERT INTO requests (page, count, state, first_requested_at, updated_at) VALUES (?1, 1, 'queued', ?2, ?2)
+// 新しいページは、その日(?3)に受け付けた数が上限(?4)に達していたら加えない。数えることと加えることを1つの文にするのは、
+// D1が1つの文を原子的に実行するため。文を分けると、数えてから加えるまでの間に別のaddが入り、上限を超えて受け付ける。
+// 受け付けたときだけ、RETURNINGが1行を返す。SQLiteのupsertでは、INSERTのSELECTにWHEREが要る。
+const ADD = `INSERT INTO requests (page, count, state, first_requested_at, updated_at)
+  SELECT ?1, 1, 'queued', ?2, ?2
+  WHERE EXISTS (SELECT 1 FROM requests WHERE page = ?1)
+    OR (SELECT COUNT(*) FROM requests WHERE first_requested_at >= ?3) < ?4
   ON CONFLICT(page) DO UPDATE SET count = count + 1, updated_at = ?2,
-    state = CASE WHEN state = 'failed' THEN 'queued' ELSE state END, error = NULL`
+    state = CASE WHEN state = 'failed' THEN 'queued' ELSE state END, error = NULL
+  RETURNING page`
 
 // リクエストの多い順、同数なら古い順に並べたときに、この行より前にある順番待ちの数。
 const AHEAD = `SELECT COUNT(*) AS n FROM requests WHERE state = 'queued'
@@ -69,16 +76,9 @@ const make = (client: D1Client): RequestQueue["Service"] => {
 
   const add = Effect.fn("RequestQueue.add")(function* (page: string) {
     const now = yield* Clock.currentTimeMillis
-    const known = (yield* count("SELECT COUNT(*) AS n FROM requests WHERE page = ?1", [page])) > 0
+    const added = yield* rows(PageName, ADD, [page, isoTime(now), utcDate(now), DAILY_NEW_PAGES])
 
-    // 新しいページは、その日に受け付けた数が上限に達していたら受け付けない。
-    if (!known && (yield* count("SELECT COUNT(*) AS n FROM requests WHERE first_requested_at >= ?1", [utcDate(now)])) >= DAILY_NEW_PAGES) {
-      return false
-    }
-
-    yield* run(ADD, [page, isoTime(now)])
-
-    return true
+    return added.length > 0
   })
 
   const status = Effect.fn("RequestQueue.status")(function* (page: string) {

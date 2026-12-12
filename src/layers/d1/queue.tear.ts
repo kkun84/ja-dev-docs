@@ -1,6 +1,6 @@
 // 順番待ちの列に、同じ時に届いたリクエストを重ねて加える、tearのモデルテスト。
-// Workerはリクエストごとに並行して動き、addはD1への問い合わせを1文ずつ待つので、問い合わせの合間に別のaddが入る。
-import { choice, expect, host, knownBug, test } from "@anomaly/tear/mbt"
+// Workerはリクエストごとに並行して動くので、あるaddのD1への問い合わせの合間に、別のaddの問い合わせが入る。
+import { choice, expect, host, test } from "@anomaly/tear/mbt"
 import { Effect, Layer, ManagedRuntime, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { DAILY_NEW_PAGES, utcDate } from "../../core/queue.ts"
@@ -103,9 +103,7 @@ export default test<Add, State, { queue: typeof queue }>({
       expect(counts[page] ?? 0, "count-matches-accepted").toEqual(w.state.accepted[page] ?? 0)
     }
 
-    // 上限の手前で新しいページのリクエストが重なると、どれも上限の手前だと読んで加える。
-    if (today > DAILY_NEW_PAGES) {
-      knownBug("daily-limit-overshoot")
-    }
+    // 上限の手前で新しいページのリクエストが重なっても、その日に受け付ける新しいページは上限を超えない。
+    expect(today <= DAILY_NEW_PAGES, "daily-limit-holds").toEqual(true)
   }
 })

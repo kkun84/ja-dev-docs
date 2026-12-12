@@ -2,10 +2,9 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { rawUrl } from "../../core/source.ts"
 import { SourceUnavailable } from "../../services/errors.ts"
 import { SourceRepository } from "../../services/ports.ts"
-import { withTimeout, type Fetch } from "./fetch.ts"
+import { readOptionalText, withTimeout, type Fetch } from "./fetch.ts"
 
 const TIMEOUT_MILLIS = 60_000
-const NOT_FOUND = 404
 
 const Commit = Schema.Struct({ sha: Schema.String })
 const decodeCommit = Schema.decodeUnknownOption(Commit)
@@ -53,19 +52,8 @@ export const sourceRepositoryLayer = (options: SourceRepositoryOptions): Layer.L
       catch: (error) => new SourceUnavailable({ url, detail: String(error) })
     })
 
-  const read = (repo: string, revision: string, file: string) => {
-    const url = rawUrl(repo, revision, file)
-
-    return get(url, {}, (response) => response.text()).pipe(
-      Effect.flatMap(({ status, body }) => {
-        if (status === NOT_FOUND) {
-          return Effect.succeed(Option.none<string>())
-        }
-
-        return Option.isSome(body) ? Effect.succeed(body) : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
-      })
-    )
-  }
+  const read = (repo: string, revision: string, file: string) =>
+    readOptionalText(options.fetch, rawUrl(repo, revision, file), withTimeout({}, TIMEOUT_MILLIS))
 
   const list = (repo: string, revision: string, directory: string) => {
     const url = `https://api.github.com/repos/${repo}/contents/${directory}?ref=${encodeURIComponent(revision)}`

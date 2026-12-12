@@ -22,10 +22,11 @@ import {
   type LiquidNeeds
 } from "../core/liquid.ts"
 import { splitFrontMatter } from "../core/page.ts"
-import { githubContentPath, pageId, type PageRef, type Source } from "../core/source.ts"
+import { articleMarkdown, decodeArticle } from "../core/blog.ts"
+import { githubContentPath, pageId, type ArticleSource, type PageRef, type RepositorySource } from "../core/source.ts"
 import { hasLiquid, rawVariables, variableFile, variableFilePath, variablePaths, variableResolver } from "../core/variables.ts"
-import { SourceNotFound, type SourceUnavailable } from "./errors.ts"
-import { SourceRepository, SourceSite } from "./ports.ts"
+import { SourceNotFound, SourceUnavailable } from "./errors.ts"
+import { SourceArticles, SourceRepository, SourceSite } from "./ports.ts"
 import { readFirst } from "./source-file.ts"
 
 /** 取得した原文。 */
@@ -40,7 +41,7 @@ interface FetchedSource {
 }
 
 /** ページの原文を、原文のリポジトリの最新のコミットから取得する。 */
-export const fetchSource = Effect.fn("fetchSource")(function* (ref: PageRef) {
+export const fetchSource = Effect.fn("fetchSource")(function* (ref: PageRef<RepositorySource>) {
   const { source } = ref
   const commit = yield* (yield* SourceRepository).latestCommit(source.repo, source.branch)
   const revision = Option.getOrElse(commit, () => source.branch)
@@ -55,12 +56,41 @@ export const fetchSource = Effect.fn("fetchSource")(function* (ref: PageRef) {
   return fetched
 })
 
+/** 取得した記事。 */
+interface FetchedArticle {
+  /** 題名と導入文をフロントマターにした原文。 */
+  readonly text: string
+  /** 原文のサイトでの、記事の最後の更新日時。 */
+  readonly modifiedAt: string
+}
+
+/** 記事の原文を、原文のサイトが記事ごとに出すJSONから取得する。 */
+export const fetchArticle = Effect.fn("fetchArticle")(function* (ref: PageRef<ArticleSource>) {
+  const { source } = ref
+  const url = source.articleUrl(ref.path)
+  const json = yield* (yield* SourceArticles).read(url)
+
+  if (Option.isNone(json)) {
+    return yield* new SourceNotFound({ page: pageId(source.host, ref.path) })
+  }
+
+  const article = yield* decodeArticle(json.value).pipe(Effect.mapError((issue) => new SourceUnavailable({ url, detail: String(issue) })))
+  const fetched: FetchedArticle = { text: articleMarkdown(article), modifiedAt: article.meta.modifiedAt }
+
+  return fetched
+})
+
 // 原文のサイトの、REST APIの版の設定。`{{ allVersions[currentVersion].latestApiVersion }}`などが使う。
 const REST_CONFIG = "src/rest/lib/config.json"
 
 // Liquidの展開に足りない値のうち、リンク先の題名を除くものを、原文のリポジトリから取得して足す。
 // 原文のリポジトリへの問い合わせが一度に集中しないよう、1つずつ取得する。
-const fetchDataNeeds = Effect.fn("fetchDataNeeds")(function* (source: Source, revision: string, data: LiquidData, needs: LiquidNeeds) {
+const fetchDataNeeds = Effect.fn("fetchDataNeeds")(function* (
+  source: RepositorySource,
+  revision: string,
+  data: LiquidData,
+  needs: LiquidNeeds
+) {
   const repository = yield* SourceRepository
   const read = (file: string) => repository.read(source.repo, revision, file).pipe(Effect.map(Option.getOrUndefined))
   const features = new Map(data.features)
@@ -86,13 +116,13 @@ const fetchDataNeeds = Effect.fn("fetchDataNeeds")(function* (source: Source, re
 })
 
 // 題名を引くリンク先を、原文のリポジトリのファイルとして読む。
-const readLinked = (source: Source, revision: string, path: string) => readFirst(source.repo, revision, source.candidates(path))
+const readLinked = (source: RepositorySource, revision: string, path: string) => readFirst(source.repo, revision, source.candidates(path))
 
 /**
  * リンク先のページの題名。版の付いたパス(`/enterprise-cloud@latest/…`)は版を除いて引く。
  * 原文のリポジトリに無ければ、移動したページなので、原文のサイトの転送先(`redirect_from`から作られる)で引き直す。
  */
-const linkedTitle = Effect.fn("linkedTitle")(function* (source: Source, revision: string, href: string) {
+const linkedTitle = Effect.fn("linkedTitle")(function* (source: RepositorySource, revision: string, href: string) {
   const path = githubContentPath(href)
   const page = yield* readLinked(source, revision, path)
 
@@ -144,7 +174,7 @@ const expandAll = <R>(texts: ReadonlyArray<string>, fetchNeeds: Fetcher<R>): Eff
 
 // 題名も取得する。
 const githubFetcher =
-  (source: Source, revision: string): Fetcher<SourceRepository | SourceSite> =>
+  (source: RepositorySource, revision: string): Fetcher<SourceRepository | SourceSite> =>
   (data, needs) =>
     Effect.gen(function* () {
       const next = yield* fetchDataNeeds(source, revision, data, needs)
@@ -158,7 +188,7 @@ const githubFetcher =
     })
 
 // 分類のページ(`children`のあるページ)の、下のページの題名と導入文。読者の版(fpt)に無いページは除く。
-const childPages = Effect.fn("childPages")(function* (ref: PageRef, revision: string, children: ReadonlyArray<string>) {
+const childPages = Effect.fn("childPages")(function* (ref: PageRef<RepositorySource>, revision: string, children: ReadonlyArray<string>) {
   const repository = yield* SourceRepository
   const pages: ChildPage[] = []
 
@@ -196,7 +226,11 @@ interface ExpandedPage {
  * 本文のほか、フロントマターの題名、導入文、`permissions`、`product`も展開する。
  * 分類のページには、下のページの題名と導入文の一覧(`childPages`)をフロントマターに足し、本文と一緒に訳す。
  */
-export const expandGithubLiquid = Effect.fn("expandGithubLiquid")(function* (text: string, ref: PageRef, revision: string) {
+export const expandGithubLiquid = Effect.fn("expandGithubLiquid")(function* (
+  text: string,
+  ref: PageRef<RepositorySource>,
+  revision: string
+) {
   const { front, body } = splitFrontMatter(text)
   const parsed = front === undefined ? undefined : readFrontMatter(front)
   const fields = parsed === undefined ? new Map<string, string>() : new Map(liquidFields(parsed))
@@ -216,7 +250,7 @@ export const expandGithubLiquid = Effect.fn("expandGithubLiquid")(function* (tex
 })
 
 // 変数の値のLiquidを、読者の版(fpt)で展開する。展開できないタグが残れば`undefined`。
-const expandVariable = Effect.fn("expandVariable")(function* (value: string, source: Source, revision: string) {
+const expandVariable = Effect.fn("expandVariable")(function* (value: string, source: RepositorySource, revision: string) {
   const result = yield* expandAll([value], (data, needs) => fetchDataNeeds(source, revision, data, needs))
 
   return result.unresolved.length === 0 ? result.texts[0] : undefined
@@ -230,7 +264,7 @@ const MAX_VARIABLE_ROUNDS = 5
  *
  * GitHub Docsの変数の値にLiquid(`{% ifversion %}`や`{% octicon %}`)があれば、読者の版(fpt)で展開する。
  */
-export const loadVariables = Effect.fn("loadVariables")(function* (text: string, source: Source, revision: string) {
+export const loadVariables = Effect.fn("loadVariables")(function* (text: string, source: RepositorySource, revision: string) {
   const repository = yield* SourceRepository
   const files = new Map<string, string | undefined>()
   const expanded = new Map<string, string | undefined>()

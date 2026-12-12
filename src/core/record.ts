@@ -22,11 +22,13 @@ export type StepLog = typeof StepLogSchema.Type
 const TranslationRecordSchema = Schema.Struct({
   /** 原文のURL。 */
   url: Schema.String,
-  /** 原文のリポジトリ(`owner/name`)と、その中のファイル。 */
-  repo: Schema.String,
-  file: Schema.String,
+  /** 原文のリポジトリ(`owner/name`)と、その中のファイル。原文を記事のJSONから読むサイト(GitHub Blog)には無い。 */
+  repo: Schema.optional(Schema.String),
+  file: Schema.optional(Schema.String),
   /** 訳した時点の、原文のブランチのコミット。取得できなかったときは無い。 */
   commit: Schema.optional(Schema.String),
+  /** 原文を記事のJSONから読むサイトの、訳した時点の記事の最後の更新日時。コミットの代わりに、どの版の原文から訳したかを残す。 */
+  modifiedAt: Schema.optional(Schema.String),
   translatedAt: Schema.String,
   /** いちばん多くの断片を訳したモデル。ファイル名と帰属表示に使う。 */
   model: Schema.String,
@@ -54,6 +56,7 @@ export const encodeRecord = (record: TranslationRecord): string => {
     repo,
     file,
     commit,
+    modifiedAt,
     translatedAt,
     model,
     chain,
@@ -70,6 +73,7 @@ export const encodeRecord = (record: TranslationRecord): string => {
     repo,
     file,
     commit,
+    modifiedAt,
     translatedAt,
     model,
     chain,

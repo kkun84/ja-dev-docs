@@ -24,7 +24,8 @@ const ownPage = <M, C extends View.Children<M, never>>(h: Html.H<M>, page: Param
 const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: string; readonly thumb: string }> = new Map([
   ["code.visualstudio.com", { mark: "VS", color: "#0078d4", thumb: "vscode" }],
   ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }],
-  ["mermaid.js.org", { mark: "MM", color: "#d6245f", thumb: "mermaid" }]
+  ["mermaid.js.org", { mark: "MM", color: "#d6245f", thumb: "mermaid" }],
+  ["blog.github.com", { mark: "GB", color: "#6639ba", thumb: "plain" }]
 ])
 
 const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66", thumb: "plain" }

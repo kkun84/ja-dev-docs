@@ -35,6 +35,15 @@ export class SourceSite extends Context.Service<
   }
 >()("ja-dev-docs/SourceSite") {}
 
+/** 原文のサイトが記事ごとに出すJSON(GitHub Blog)。 */
+export class SourceArticles extends Context.Service<
+  SourceArticles,
+  {
+    /** 記事のJSONの本文。記事が無ければ`None`。 */
+    readonly read: (url: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
+  }
+>()("ja-dev-docs/SourceArticles") {}
+
 /** 翻訳モデル。断片と、目印の対応表を渡して、断片ごとの訳を受け取る。 */
 export class Translator extends Context.Service<
   Translator,

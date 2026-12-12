@@ -4,6 +4,7 @@
 import GithubSlugger from "github-slugger"
 import type { Nodes } from "mdast"
 import { toString } from "mdast-util-to-string"
+import { NAME_SEPARATOR } from "./blog.ts"
 import { displayInline } from "./inline.ts"
 import { parseMarkdown } from "./markdown.ts"
 import { MODEL_ORDER } from "./model.ts"
@@ -14,7 +15,8 @@ import { capture } from "./text.ts"
 const HOST_LABELS: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "VS Code"],
   ["docs.github.com", "GitHub Docs"],
-  ["mermaid.js.org", "Mermaid"]
+  ["mermaid.js.org", "Mermaid"],
+  ["blog.github.com", "GitHub Blog"]
 ])
 
 /** 読者に見せる、原文のサイトの名前。 */
@@ -24,7 +26,12 @@ export const hostLabel = (host: string): string => HOST_LABELS.get(host) ?? host
 export const hostOf = (id: string): string => id.split("/")[0] ?? ""
 
 // 節の深さ。VS Codeはdocs/agentsのように2階層、GitHub Docsはen/copilotのように2階層、Mermaidはsyntaxのように1階層。
-const SECTION_DEPTHS: ReadonlyMap<string, number> = new Map([["mermaid.js.org", 1]])
+// GitHub Blogは、ai-and-mlのような記事の分類と、changelogの1階層。
+const SECTION_DEPTHS: ReadonlyMap<string, number> = new Map([
+  ["mermaid.js.org", 1],
+  ["blog.github.com", 1]
+])
+
 const SECTION_DEPTH = 2
 
 /** ページが属する節。原文のサイトの、左のナビゲーションの区切りに合わせる。 */
@@ -37,7 +44,8 @@ export const sectionOf = (id: string): string =>
 const HOST_HOMES: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "https://code.visualstudio.com/docs"],
   ["docs.github.com", "https://docs.github.com/en"],
-  ["mermaid.js.org", "https://mermaid.js.org/intro/"]
+  ["mermaid.js.org", "https://mermaid.js.org/intro/"],
+  ["blog.github.com", "https://blog.github.com/"]
 ])
 
 /** 対象の原文のサイト。読者に見せる名前と、文書の入口のURL。 */
@@ -261,6 +269,22 @@ export interface DisplayPage {
   readonly product?: string | undefined
   /** GitHub Docsの分類のページの、下のページの一覧。原文の目次(`table-of-contents`)と同じ並び。 */
   readonly children?: ReadonlyArray<ChildEntry> | undefined
+  /** GitHub Blogの記事の、題名の周りに出す情報。 */
+  readonly blog?: BlogMeta | undefined
+}
+
+/** GitHub Blogの記事の、題名の周りに原文のサイトが出す情報。名前は原文のまま。 */
+export interface BlogMeta {
+  /** 変更履歴(`changelog`)の記事か。 */
+  readonly changelog: boolean
+  /** 公開した日。原文のサイトと同じ英語の書き方。例: `December 11, 2026`。 */
+  readonly published: string | undefined
+  readonly authors: ReadonlyArray<string>
+  readonly category: string | undefined
+  readonly subcategory: string | undefined
+  /** 変更履歴の種類。例: `Release`。 */
+  readonly changeType: string | undefined
+  readonly labels: ReadonlyArray<string>
 }
 
 /** 分類のページの、下のページ1つ。 */
@@ -318,6 +342,37 @@ const githubFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage>
   }
 }
 
+// 原文のサイトは、公開日時を米国太平洋時間の日付で出す(UTCの12日0時台の変更履歴を11日と出し、URLの日付も11日になる)。
+const BLOG_DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "long", day: "numeric" })
+
+const blogDate = (iso: string | undefined): string | undefined => {
+  const time = iso === undefined ? Number.NaN : Date.parse(iso)
+
+  return Number.isNaN(time) ? iso : BLOG_DATE.format(time)
+}
+
+const nameList = (value: string | undefined): ReadonlyArray<string> =>
+  value === undefined ? [] : value.split(NAME_SEPARATOR).filter((name) => name !== "")
+
+// GitHub Blogだけにあるフロントマターの値(記事をMarkdownにするときに足したもの)。記事でなければ空。
+const blogFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage> => {
+  const collection = fields.get("collection")
+
+  return collection === undefined
+    ? {}
+    : {
+        blog: {
+          changelog: collection === "changelog",
+          published: blogDate(fields.get("published")),
+          authors: nameList(fields.get("author")),
+          category: fields.get("category"),
+          subcategory: fields.get("subcategory"),
+          changeType: fields.get("changeType"),
+          labels: nameList(fields.get("labels"))
+        }
+      }
+}
+
 const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => {
   const date = fields.get("Date")
 
@@ -345,7 +400,8 @@ export const displayPage = (text: string, originalHeadings: ReadonlyArray<string
     shortTitle: fields.get("shortTitle"),
     markdown: alertsToCallouts(displayInline(markdown)),
     headings: h1 === null ? originalHeadings : originalHeadings.slice(1),
-    ...githubFields(fields)
+    ...githubFields(fields),
+    ...blogFields(fields)
   }
 }
 
@@ -400,42 +456,50 @@ export const headingIds = (originalHeadings: ReadonlyArray<string>, host: string
   return originalHeadings.map((heading) => (heading === "" ? "" : headingId(slugger, heading, host)))
 }
 
-/** 帰属表示に出す、原文のライセンス。 */
-export interface License {
+/** 原文のライセンス。 */
+interface License {
   readonly name: string
   readonly url: string
+}
+
+/** 帰属表示に出す、原文の権利。`license`が`undefined`なら、原文はライセンスを示さずに公開されている。 */
+export interface Rights {
   readonly author: string
+  readonly license: License | undefined
 }
 
-const GITHUB_LICENSE: License = {
-  name: "CC BY 4.0",
-  url: "https://creativecommons.org/licenses/by/4.0/",
-  author: "GitHub, Inc. and contributors"
+const GITHUB_RIGHTS: Rights = {
+  author: "GitHub, Inc. and contributors",
+  license: { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" }
 }
 
-const VSCODE_LICENSE: License = {
-  name: "CC BY 3.0 US",
-  url: "https://creativecommons.org/licenses/by/3.0/us/",
-  author: "Microsoft Corporation and contributors"
+const VSCODE_RIGHTS: Rights = {
+  author: "Microsoft Corporation and contributors",
+  license: { name: "CC BY 3.0 US", url: "https://creativecommons.org/licenses/by/3.0/us/" }
 }
 
-const MERMAID_LICENSE: License = {
-  name: "MIT License",
-  url: "https://github.com/mermaid-js/mermaid/blob/master/LICENSE",
-  author: "Knut Sveidqvist and contributors"
+const MERMAID_RIGHTS: Rights = {
+  author: "Knut Sveidqvist and contributors",
+  license: { name: "MIT License", url: "https://github.com/mermaid-js/mermaid/blob/master/LICENSE" }
 }
 
-const LICENSES: ReadonlyMap<string, License> = new Map([
-  ["docs.github.com", GITHUB_LICENSE],
-  ["mermaid.js.org", MERMAID_LICENSE]
+// GitHub Blogは、どの記事も「© GitHub, Inc.」とだけ示し、ライセンスを示していない。
+const BLOG_RIGHTS: Rights = { author: "GitHub, Inc.", license: undefined }
+
+const RIGHTS: ReadonlyMap<string, Rights> = new Map([
+  ["docs.github.com", GITHUB_RIGHTS],
+  ["mermaid.js.org", MERMAID_RIGHTS],
+  ["blog.github.com", BLOG_RIGHTS]
 ])
 
-/** 原文のURLから、帰属表示に出すライセンスを決める。 */
-export const licenseOf = (url: string): License => LICENSES.get(URL.parse(url)?.hostname ?? "") ?? VSCODE_LICENSE
+/** 原文のURLから、帰属表示に出す原文の権利を決める。 */
+export const rightsOf = (url: string): Rights => RIGHTS.get(URL.parse(url)?.hostname ?? "") ?? VSCODE_RIGHTS
 
-/** 原文のコミットの時点の、原文のファイルのURL。コミットが分からなければ`undefined`。 */
+/** 原文のコミットの時点の、原文のファイルのURL。コミットか原文のファイルが分からなければ`undefined`。 */
 export const sourceFileUrl = (record: Pick<TranslationRecord, "repo" | "file" | "commit">): string | undefined =>
-  record.commit === undefined ? undefined : `https://github.com/${record.repo}/blob/${record.commit}/${record.file}`
+  record.commit === undefined || record.repo === undefined || record.file === undefined
+    ? undefined
+    : `https://github.com/${record.repo}/blob/${record.commit}/${record.file}`
 
 /** 開き方の説明に載せるブックマークレット。原文のページで押すと、このサイトの日本語訳を開く。 */
 export const bookmarklet = (site: string): string => `javascript:location.href='${site}/'+location.href.replace(/^https?:\\/\\//,'')`

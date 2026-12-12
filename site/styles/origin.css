@@ -25,6 +25,12 @@
   --subtle: light-dark(#f3f6f4, #151a17);
 }
 
+/* GitHub Blogは、GitHub Docsと同じ白と黒の地に、GitHubの灰色の線と文字。 */
+.well-blog {
+  --bg: light-dark(#fff, #0d1117);
+  --fg: light-dark(#1f2328, #f0f6fc);
+}
+
 /* 詳細度を要素1つ分に抑え、見出しのリンクや一覧のリンクのように、クラスで色を決めた部品が勝つようにする。 */
 .well :where(a) {
   color: var(--link);
@@ -762,6 +768,137 @@
   background: rgb(129 139 152 / 0.12);
 }
 
+/* GitHub Blog: 黒い帯のヘッダー、分類のパンくずリスト、題名と導入文、日付と著者、本文と右の目次。 */
+.origin-header-blog {
+  border-bottom: 0;
+  background: #0d1117;
+  color: #f0f6fc;
+}
+
+.origin-header-blog .origin-header-inner {
+  min-height: 4rem;
+}
+
+.origin-header-blog a {
+  color: inherit;
+}
+
+.origin-header-blog .origin-links {
+  display: flex;
+  gap: 1.25rem;
+  margin-left: auto;
+  font-size: 0.9375rem;
+}
+
+.layout-blog .content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  grid-template-areas:
+    "head head"
+    "body toc";
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+.layout-blog article {
+  display: contents;
+}
+
+.layout-blog .article-head {
+  max-width: 52rem;
+  border-bottom: 0;
+  padding-top: 3rem;
+}
+
+.layout-blog .article-toc {
+  border-left: 0;
+}
+
+.layout-blog h1 {
+  margin: 0.75rem 0 0;
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.layout-blog .lead {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 1.25rem;
+}
+
+.blog-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.blog-crumbs li + li::before {
+  content: "/";
+  margin-right: 0.5rem;
+  color: var(--muted);
+}
+
+.blog-crumbs a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.blog-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-top: 1.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.blog-authors {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.blog-change-type {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  color: var(--fg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.blog-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-labels li {
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--subtle);
+  font-size: 0.8125rem;
+}
+
+.layout-blog .markdown-body {
+  font-size: 1.0625rem;
+}
+
+.layout-blog .markdown-body h2 {
+  margin-top: 2.5rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
 /* VS Codeのリリースノートの版の情報。原文のサイトと同じく題名の下に出す。 */
 .release-metadata {
   display: flex;
@@ -1234,6 +1371,14 @@
     border-left: 0;
     padding: 1rem 1.5rem 0;
   }
+
+  .layout-blog .content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "toc"
+      "body";
+  }
 }
 
 @media (max-width: 50rem) {
@@ -1281,6 +1426,10 @@
 
   .layout-github {
     display: block;
+  }
+
+  .layout-blog h1 {
+    font-size: 2rem;
   }
 
   .crumbs-row {

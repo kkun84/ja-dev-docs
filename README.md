@@ -1,6 +1,6 @@
 # ja-dev-docs
 
-VS Code、GitHub、Mermaidの公式ドキュメントのページを、日本語で読めるようにするサイトのプロジェクトです。
+VS Code、GitHub、Mermaidの公式ドキュメントと、GitHub Blogの記事を、日本語で読めるようにするサイトのプロジェクトです。
 
 原文のURLの先頭を書き換えると、そのページの日本語訳を開けます。日本語訳がまだ無いページは、リクエストすると自動で訳されます。
 
@@ -11,6 +11,7 @@ VS Code、GitHub、Mermaidの公式ドキュメントのページを、日本語
 - GitHub Docs: [github/docs](https://github.com/github/docs)
 - VS Code docs: [microsoft/vscode-docs](https://github.com/microsoft/vscode-docs)
 - Mermaid: [mermaid-js/mermaid](https://github.com/mermaid-js/mermaid)
+- GitHub Blog: [blog.github.com](https://blog.github.com/)の、記事ごとのJSON
 
 ## このリポジトリの中身
 

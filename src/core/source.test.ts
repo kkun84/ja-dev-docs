@@ -8,6 +8,7 @@ import {
   parsePageUrl,
   parseSitePath,
   rawUrl,
+  repositorySourceOf,
   sourceOf
 } from "./source.ts"
 
@@ -35,7 +36,7 @@ describe("parsePageUrl", () => {
 
     expect(ref?.source.host).toBe(host)
     expect(ref?.path).toBe(path)
-    expect(ref?.source.candidates(path)[0]).toBe(file)
+    expect(ref?.source.kind === "repository" ? ref.source.candidates(path)[0] : undefined).toBe(file)
   })
 
   it.each([
@@ -50,6 +51,40 @@ describe("parsePageUrl", () => {
     ["Mermaidの表紙のindex.html", "https://mermaid.js.org/index.html"]
   ])("%sは受け付けない", (_name, input) => {
     expect(parsePageUrl(input)).toBeUndefined()
+  })
+})
+
+describe("GitHub Blog", () => {
+  it.each([
+    ["https://blog.github.com/ai-and-ml/github-copilot/sample-post/", "ai-and-ml/github-copilot/sample-post"],
+    ["https://github.blog/changelog/2026-12-11-sample/", "changelog/2026-12-11-sample"],
+    ["github.blog/News-Insights/Sample", "news-insights/sample"]
+  ])("%sを記事のページにする", (input, path) => {
+    const ref = parsePageUrl(input)
+
+    expect(ref?.source.host).toBe("blog.github.com")
+    expect(ref?.path).toBe(path)
+  })
+
+  it.each(["https://blog.github.com/", "https://blog.github.com/api/article/", "github.blog/api"])(
+    "トップページと記事のAPIの%sは受け付けない",
+    (input) => {
+      expect(parsePageUrl(input)).toBeUndefined()
+    }
+  )
+
+  it("記事のURLは/で終え、記事のJSONは/で囲んだパスで引く", () => {
+    const ref = parsePageUrl("github.blog/changelog/2026-12-11-sample")
+
+    expect(ref === undefined ? "" : pageUrl(ref)).toBe("https://blog.github.com/changelog/2026-12-11-sample/")
+    expect(ref?.source.kind === "article" ? ref.source.articleUrl(ref.path) : undefined).toBe(
+      "https://blog.github.com/api/article/?pathname=%2Fchangelog%2F2026-12-11-sample%2F"
+    )
+    expect(lookupOf("https://github.blog/changelog/2026-12-11-sample/")).toStrictEqual({
+      kind: "page",
+      page: "blog.github.com/changelog/2026-12-11-sample"
+    })
+    expect(repositorySourceOf("blog.github.com")).toBeUndefined()
   })
 })
 
@@ -106,8 +141,12 @@ describe("ページの名前とURL", () => {
     expect(rawUrl("microsoft/vscode-docs", "abc", "docs/a.md")).toBe(
       "https://raw.githubusercontent.com/microsoft/vscode-docs/abc/docs/a.md"
     )
-    expect(sourceOf("code.visualstudio.com")?.candidates("docs/a")).toStrictEqual(["docs/a.md", "docs/a/index.md"])
-    expect(sourceOf("mermaid.js.org")?.candidates("intro")).toStrictEqual(["docs/intro.md", "docs/intro/index.md", "docs/intro/README.md"])
+    expect(repositorySourceOf("code.visualstudio.com")?.candidates("docs/a")).toStrictEqual(["docs/a.md", "docs/a/index.md"])
+    expect(repositorySourceOf("mermaid.js.org")?.candidates("intro")).toStrictEqual([
+      "docs/intro.md",
+      "docs/intro/index.md",
+      "docs/intro/README.md"
+    ])
     expect(sourceOf("example.com")).toBeUndefined()
   })
 })

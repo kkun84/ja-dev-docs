@@ -2,10 +2,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Logger, Option, Schema } from "effect"
 import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
-import { BotCheck, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import { BotCheck, SourceArticles, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
 import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
+import { sourceArticlesLayer } from "./source-articles.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
 import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
@@ -118,6 +119,34 @@ describe("sourceRepositoryLayer", () => {
       expect(headerOf(limited.sent[0], "authorization")).toBeNull()
       expect(yield* offline.latestCommit("github/docs", "main")).toStrictEqual(Option.none())
       expect(yield* odd.latestCommit("github/docs", "main")).toStrictEqual(Option.none())
+    })
+  )
+})
+
+const articlesOf = (fetch: Fetch) =>
+  SourceArticles.use((articles) => Effect.succeed(articles)).pipe(Effect.provide(sourceArticlesLayer(fetch)))
+
+describe("sourceArticlesLayer", () => {
+  const URL = "https://blog.github.com/api/article/?pathname=%2Fx%2F"
+
+  it.effect("記事のJSONを返す。記事が無ければNone", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(text('{"meta":{}}'), text("Not Found", 404))
+      const articles = yield* articlesOf(fetch)
+
+      expect(yield* articles.read(URL)).toStrictEqual(Option.some('{"meta":{}}'))
+      expect(yield* articles.read(URL)).toStrictEqual(Option.none())
+      expect(headerOf(sent[0], "accept")).toBe("application/json")
+    })
+  )
+
+  it.effect("404以外の失敗と、応答が無いことは、SourceUnavailableにする", () =>
+    Effect.gen(function* () {
+      const failing = yield* articlesOf(fakeFetch(text("oops", 503)).fetch)
+      const offline = yield* articlesOf(fakeFetch().fetch)
+
+      expect(yield* Effect.flip(failing.read(URL))).toStrictEqual(new SourceUnavailable({ url: URL, detail: "HTTP 503" }))
+      expect(yield* Effect.flip(offline.read(URL))).toBeInstanceOf(SourceUnavailable)
     })
   )
 })

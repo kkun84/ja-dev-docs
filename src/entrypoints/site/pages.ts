@@ -11,15 +11,16 @@ import {
   groupPages,
   hostLabel,
   hostOf,
-  licenseOf,
   recentOf,
+  rightsOf,
   SOURCE_SITES,
   sourceFileUrl,
   type CatalogEntry,
+  type BlogMeta,
   type CatalogHost,
-  type License,
   type Page,
-  type Release
+  type Release,
+  type Rights
 } from "../../core/site.ts"
 import { loadTranslations } from "../../services/site.ts"
 import { TranslationStore } from "../../services/ports.ts"
@@ -46,6 +47,7 @@ interface VariantData {
   readonly shortTitle: string | undefined
   readonly defaultPlatform: string | undefined
   readonly defaultTool: string | undefined
+  readonly blog: BlogMeta | undefined
   readonly record: TranslationRecord
 }
 
@@ -107,6 +109,7 @@ const readSite = Effect.gen(function* () {
           shortTitle: display.shortTitle,
           defaultPlatform: display.defaultPlatform,
           defaultTool: display.defaultTool,
+          blog: display.blog,
           record
         },
         rendered,
@@ -163,30 +166,48 @@ const navOf = (site: Site, page: string): NavTree =>
 /** ナビゲーションの中の、ページまでの項目の並び。 */
 const trailOf = (nav: NavTree, page: string): ReadonlyArray<NavItem> => pathTo(nav.items, page)
 
+/** 訳した原文の版。原文のリポジトリのサイトはコミット、記事のサイトは記事の更新日。 */
+interface SourceVersion {
+  readonly label: "原文のコミット" | "原文の更新日"
+  /** 分からなければ`undefined`。 */
+  readonly text: string | undefined
+  readonly url: string | undefined
+}
+
 /** 帰属表示に出す内容。 */
 interface Attribution {
   readonly url: string
-  readonly license: License
+  readonly rights: Rights
   readonly model: string
   /** 訳した日。 */
   readonly date: string
-  readonly commit: { readonly short: string; readonly url: string } | undefined
+  readonly version: SourceVersion
 }
 
 const SHORT_COMMIT_LENGTH = 7
 const DATE_LENGTH = 10
 
-const attributionOf = ({ record }: VariantData): Attribution => {
+const versionOf = (record: TranslationRecord): SourceVersion => {
+  if (record.modifiedAt !== undefined) {
+    return { label: "原文の更新日", text: record.modifiedAt.slice(0, DATE_LENGTH), url: undefined }
+  }
+
   const url = sourceFileUrl(record)
 
   return {
-    url: record.url,
-    license: licenseOf(record.url),
-    model: modelLabel(record.model),
-    date: record.translatedAt.slice(0, DATE_LENGTH),
-    commit: record.commit === undefined || url === undefined ? undefined : { short: record.commit.slice(0, SHORT_COMMIT_LENGTH), url }
+    label: "原文のコミット",
+    text: url === undefined ? undefined : record.commit?.slice(0, SHORT_COMMIT_LENGTH),
+    url
   }
 }
+
+const attributionOf = ({ record }: VariantData): Attribution => ({
+  url: record.url,
+  rights: rightsOf(record.url),
+  model: modelLabel(record.model),
+  date: record.translatedAt.slice(0, DATE_LENGTH),
+  version: versionOf(record)
+})
 
 interface Usage {
   readonly site: string
@@ -220,6 +241,8 @@ export interface Article {
   readonly release: Release | undefined
   /** VS Codeの文書の、本文の最後に出す日付。 */
   readonly approved: string | undefined
+  /** GitHub Blogの記事の、題名の周りに出す情報。 */
+  readonly blog: BlogMeta | undefined
   /** 原文のURL。 */
   readonly url: string
   readonly nav: NavTree
@@ -250,6 +273,7 @@ export const articleOf = (site: Site, page: SitePage): Article => {
     defaults: { platform: data.defaultPlatform, tool: data.defaultTool },
     release: data.release,
     approved: data.approved,
+    blog: data.blog,
     url: data.record.url,
     nav,
     trail: trailOf(nav, page.id),

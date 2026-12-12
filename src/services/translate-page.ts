@@ -13,8 +13,7 @@ import {
 import { pageUrl, type PageRef } from "../core/source.ts"
 import { PageNotPublishable } from "./errors.ts"
 import { TranslationStore } from "./ports.ts"
-import { loadSiteData } from "./site-data.ts"
-import { expandGithubLiquid, fetchSource, loadVariables } from "./source.ts"
+import { readOriginal } from "./read-original.ts"
 import { translateSegments } from "./translate-segments.ts"
 
 /** 1ページを訳した結果の要約。ログに出す。 */
@@ -34,12 +33,8 @@ interface PageSummary {
  */
 export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef, chain: ReadonlyArray<string>) {
   const { source } = ref
-  const fetched = yield* fetchSource(ref)
-  const prepared = source.prepare(fetched.text)
-  const expanded = source.host === "docs.github.com" ? yield* expandGithubLiquid(prepared, ref, fetched.revision) : undefined
-  const text = expanded?.text ?? prepared
-  const variables = yield* loadVariables(text, source, fetched.revision)
-  const siteData = yield* loadSiteData(text, source, fetched.revision)
+  const original = yield* readOriginal(ref)
+  const { text, variables, siteData } = original
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)
 
   const plan = planPage(text, { seed: `${source.host}/${ref.path}/${translatedAt}`, variables, keybinding: siteData.keybinding })
@@ -58,9 +53,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
 
   const record: TranslationRecord = {
     url: pageUrl(ref),
-    repo: source.repo,
-    file: fetched.file,
-    commit: fetched.commit,
+    ...original.version,
     translatedAt,
     model,
     chain,
@@ -69,7 +62,7 @@ export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef,
     untranslated,
     headings: plan.body.headings,
     // GitHub Docsは展開で残したタグ、VS Codeは原文に残るタグ。
-    unresolvedLiquid: unresolvedLiquid(text, variables, expanded?.unresolved),
+    unresolvedLiquid: unresolvedLiquid(text, variables, original.unresolved),
     steps
   }
 

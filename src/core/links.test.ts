@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { rewriteLink, type LinkOrigin } from "./links.ts"
 import { parsePageUrl } from "./source.ts"
 
-const at = (url: string, file: string): LinkOrigin => {
+const at = (url: string, file?: string): LinkOrigin => {
   const page = parsePageUrl(url)
 
   if (page === undefined) {
@@ -16,12 +16,14 @@ const vscode = at("https://code.visualstudio.com/docs/agents/overview", "docs/ag
 const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/v1_147.md")
 const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
 const mermaid = at("https://mermaid.js.org/syntax/flowchart.html", "docs/syntax/flowchart.md")
+const blog = at("https://blog.github.com/ai-and-ml/github-copilot/x/")
 
 const translated = new Set([
   "mermaid.js.org/syntax/gantt",
   "code.visualstudio.com/docs/agents/quickstart",
   "code.visualstudio.com/updates/v1_146",
-  "docs.github.com/en/copilot/y"
+  "docs.github.com/en/copilot/y",
+  "blog.github.com/changelog/2026-12-11-y"
 ])
 
 const page = (href: string, origin = vscode): string => rewriteLink(href, origin, translated, false)
@@ -117,5 +119,14 @@ describe("rewriteLink", () => {
       "https://github.com/mermaid-js/mermaid/blob/master/packages/mermaid/src/docs/syntax/flowchart.md"
     )
     expect(media("/header.png", mermaid)).toBe("https://mermaid.js.org/header.png")
+  })
+
+  it("GitHub Blogのリンクは、訳があればこのサイトへ、無ければ原文の記事の/で終わるURLへ", () => {
+    expect(page("/changelog/2026-12-11-y/", blog)).toBe("/blog.github.com/changelog/2026-12-11-y")
+    expect(page("https://github.blog/changelog/2026-12-11-y/", blog)).toBe("/blog.github.com/changelog/2026-12-11-y")
+    expect(page("/news-insights/z/#k", blog)).toBe("https://blog.github.com/news-insights/z/#k")
+    expect(page("../other/", blog)).toBe("https://blog.github.com/ai-and-ml/github-copilot/other/")
+    expect(page("/", blog)).toBe("https://blog.github.com/")
+    expect(media("/images/a.png", blog)).toBe("https://blog.github.com/images/a.png")
   })
 })

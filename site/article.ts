@@ -1,5 +1,6 @@
 // 訳したページの画面。このサイトの枠に開いた穴の奥に、原文のサイトと同じ作りで本文を出す。
 // VS CodeとMermaidは左のナビゲーション、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左のナビゲーション、題名と導入文、本文と目次。
+// GitHub Blogは分類、題名と導入文、日付と著者、本文と目次。
 // 原文への道、訳したモデルの切り替え、帰属表示のような、このサイトのものは枠(上の帯と台座)に置き、穴の中には置かない。
 import { Schema } from "effect"
 import { HtmlHead } from "effect/ui/html"
@@ -10,12 +11,21 @@ import type { Article } from "../src/entrypoints/site/pages.ts"
 import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
-import { GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
+import { BLOG_HOME, BlogHeader, GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
 
 type Variant = Article["variants"][number]
 
-const commitLink = <M>(h: Html.H<M>, { attribution }: Variant) =>
-  attribution.commit === undefined ? "不明" : h.a.attr("href", attribution.commit.url).children(attribution.commit.short)
+type BlogMeta = NonNullable<Article["blog"]>
+
+// 訳した原文のコミットか更新日。分からなければ「不明」。
+const versionView = <M>(h: Html.H<M>, { attribution: { version } }: Variant) =>
+  version.text === undefined ? "不明" : version.url === undefined ? version.text : h.a.attr("href", version.url).children(version.text)
+
+// 原著者とライセンス。ライセンスの無い原文(GitHub Blog)は、著作権者だけを出す。
+const rightsText = <M>(h: Html.H<M>, { attribution: { rights } }: Variant) =>
+  rights.license === undefined
+    ? [`原文の著作権は${rights.author}にあります。`]
+    : ["原著者は", rights.author, "、ライセンスは", h.a.attr("href", rights.license.url).children(rights.license.name), "です。"]
 
 // 帰属表示。訳したページの最後に、このサイトの注記として訳ごとに出す。見せるのは表示中の訳のものだけで、切り替えは島(ModelSwitch)が行う。
 const Attributions = <M>(h: Html.H<M>, article: Article) =>
@@ -36,18 +46,23 @@ const Attributions = <M>(h: Html.H<M>, article: Article) =>
               h.p.children(
                 "このページは、",
                 h.a.attr("href", attribution.url).children(attribution.url),
-                " を日本語に機械翻訳したものです。原著者は",
-                attribution.license.author,
-                "、ライセンスは",
-                h.a.attr("href", attribution.license.url).children(attribution.license.name),
-                "です。"
+                " を日本語に機械翻訳したものです。",
+                ...rightsText(h, variant)
               ),
-              h.p.children(`翻訳: ${attribution.model}、${attribution.date}。原文のコミット: `, commitLink(h, variant), "。")
+              h.p.children(`翻訳: ${attribution.model}、${attribution.date}。${attribution.version.label}: `, versionView(h, variant), "。")
             )
         }),
         h.p.children(`「${SITE_NAME}」は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
       )
     )
+
+const rightsFacts = <M>(h: Html.H<M>, { attribution: { rights } }: Variant) =>
+  rights.license === undefined
+    ? [h.div.children(h.dt.children("原文の著作権者"), h.dd.children(rights.author))]
+    : [
+        h.div.children(h.dt.children("原著者"), h.dd.children(rights.author)),
+        h.div.children(h.dt.children("ライセンス"), h.dd.children(h.a.attr("href", rights.license.url).children(rights.license.name)))
+      ]
 
 // 上の帯の「非公式の機械翻訳」を押すと開く説明。原文への道と、訳したモデルの切り替えもここに置く。
 const About = <M>(h: Html.H<M>, article: Article) => [
@@ -69,12 +84,8 @@ const About = <M>(h: Html.H<M>, article: Article) => [
       .children(
         h.div.children(h.dt.children("翻訳したモデル"), h.dd.children(variant.attribution.model)),
         h.div.children(h.dt.children("翻訳した日"), h.dd.children(variant.attribution.date)),
-        h.div.children(h.dt.children("原文のコミット"), h.dd.children(commitLink(h, variant))),
-        h.div.children(h.dt.children("原著者"), h.dd.children(variant.attribution.license.author)),
-        h.div.children(
-          h.dt.children("ライセンス"),
-          h.dd.children(h.a.attr("href", variant.attribution.license.url).children(variant.attribution.license.name))
-        )
+        h.div.children(h.dt.children(variant.attribution.version.label), h.dd.children(versionView(h, variant))),
+        ...rightsFacts(h, variant)
       )
   )
 ]
@@ -100,6 +111,15 @@ const Variants = <M>(h: Html.H<M>, article: Article) =>
 /** 本文の周りに出す短い文。既定の訳の本文と同じ部品で描く。 */
 const snippetView = <M>(h: Html.H<M>, article: Article, rendered: RenderedMarkdown, prefix: string) =>
   hastView(h, rendered.tree.children, { stashIds: false, flavor: article.flavor, prefix, icons: rendered.icons })
+
+// 題名の下の導入文。
+const Lead = <M>(h: Html.H<M>, article: Article) =>
+  article.snippets.lead === undefined
+    ? null
+    : h.div
+        .class("lead")
+        .attr("data-testid", "lead")
+        .children(snippetView(h, article, article.snippets.lead, "lead"))
 
 const Toc = <M>(h: Html.H<M>, article: Article, label: string, className: string) => {
   const toc = article.variants[0]?.rendered.toc ?? []
@@ -323,17 +343,9 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
         )
     ]),
     Content(h, [
-      h.div.class("article-head").children(
-        h.h1.children(article.title),
-        article.snippets.lead === undefined
-          ? null
-          : h.div
-              .class("lead")
-              .attr("data-testid", "lead")
-              .children(snippetView(h, article, article.snippets.lead, "lead")),
-        PermissionsCallout(h, article),
-        Pickers(h, article)
-      ),
+      h.div
+        .class("article-head")
+        .children(h.h1.children(article.title), Lead(h, article), PermissionsCallout(h, article), Pickers(h, article)),
       h.div.class("article-grid").children(
         h.div
           .class("article-toc")
@@ -345,10 +357,68 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
   )
 }
 
+// GitHub Blogの記事の上のパンくずリスト。分類は記事のURLの1つ目と2つ目の階層で、原文のサイトの分類のページへつなぐ。
+const BlogCrumbs = <M>(h: Html.H<M>, article: Article, blog: BlogMeta) => {
+  const [first = "", second = ""] = new URL(article.url).pathname.split("/").filter((part) => part !== "")
+
+  const crumbs = blog.changelog
+    ? [{ title: "Changelog", href: `${BLOG_HOME}changelog/` }]
+    : [
+        ...(blog.category === undefined ? [] : [{ title: blog.category, href: `${BLOG_HOME}${first}/` }]),
+        ...(blog.subcategory === undefined ? [] : [{ title: blog.subcategory, href: `${BLOG_HOME}${first}/${second}/` }])
+      ]
+
+  return crumbs.length === 0
+    ? null
+    : h.nav
+        .class("blog-crumbs")
+        .attr("aria-label", "パンくずリスト")
+        .attr("data-pagefind-ignore", "all")
+        .children(h.ol.children(crumbs.map((crumb) => h.li.children(h.a.attr("href", crumb.href).children(crumb.title)))))
+}
+
+// 公開した日と著者。変更履歴の記事は、種類(`Release`など)とラベルも出す。
+const BlogByline = <M>(h: Html.H<M>, blog: BlogMeta) =>
+  h.div
+    .class("blog-byline")
+    .attr("data-pagefind-ignore", "all")
+    .children(
+      blog.changeType === undefined ? null : h.span.class("blog-change-type").children(blog.changeType),
+      blog.published === undefined ? null : h.span.class("blog-date").children(blog.published),
+      blog.authors.length === 0 ? null : h.span.class("blog-authors").children(blog.authors.join(", ")),
+      blog.labels.length === 0 ? null : h.ul.class("blog-labels").children(blog.labels.map((label) => h.li.children(label)))
+    )
+
+// GitHub Blogの記事。分類、題名、導入文、日付と著者を上に並べ、本文の横に目次を置く。
+const blogView = <M>(h: Html.H<M>, article: Article) =>
+  h.div.class("layout layout-blog").children(
+    Content(h, [
+      h.div
+        .class("article-head")
+        .children(
+          article.blog === undefined ? null : BlogCrumbs(h, article, article.blog),
+          h.h1.children(article.title),
+          Lead(h, article),
+          article.blog === undefined ? null : BlogByline(h, article.blog)
+        ),
+      h.div.class("article-grid").children(
+        h.div.class("article-body").children(Variants(h, article)),
+        h.aside
+          .class("article-toc")
+          .attr("data-pagefind-ignore", "all")
+          .children(Toc(h, article, "この記事の内容", "toc"))
+      )
+    ])
+  )
+
 // 原文のサイトのヘッダーと、穴の中の作り。
 const originOf = <M>(h: Html.H<M>, article: Article) => {
   if (article.flavor === "github") {
     return [GithubHeader(h), githubView(h, article)]
+  }
+
+  if (article.flavor === "blog") {
+    return [BlogHeader(h), blogView(h, article)]
   }
 
   return [article.flavor === "mermaid" ? MermaidHeader(h) : VscodeHeader(h), sidebarView(h, article)]

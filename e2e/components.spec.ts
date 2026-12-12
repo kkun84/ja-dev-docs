@@ -496,3 +496,38 @@ test.describe("GitHub Docsのカテゴリのページ", () => {
     await expect(list.locator("strong")).toHaveText("誰が")
   })
 })
+
+test.describe("GitHub Blogの記事", () => {
+  test("分類、日付、種類とラベルを題名の周りに出し、帰属表示には著作権者と原文の更新日を出す", async ({ page }) => {
+    const html = await samplePage("blog", "## 節\n\n本文\n", {
+      lead: "見本の**導入文**。",
+      blog: {
+        changelog: true,
+        published: "December 11, 2026",
+        authors: [],
+        category: undefined,
+        subcategory: undefined,
+        changeType: "Release",
+        labels: ["Copilot"]
+      }
+    })
+
+    await serve(page, "blog", html)
+    await page.goto(SAMPLE_PATHS.blog)
+
+    await expect(page.getByRole("navigation", { name: "GitHub Blogのサイト" }).getByRole("link", { name: "Changelog" })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "パンくずリスト" }).getByRole("link", { name: "Changelog" })).toHaveAttribute(
+      "href",
+      "https://blog.github.com/changelog/"
+    )
+    await expect(page.getByTestId("lead").locator("strong")).toHaveText("導入文")
+    await expect(page.locator(".blog-byline")).toContainText("December 11, 2026")
+    await expect(page.locator(".blog-change-type")).toHaveText("Release")
+    await expect(page.locator(".blog-labels li")).toHaveText(["Copilot"])
+    const attribution = page.locator(".attribution").first()
+    await expect(attribution).toContainText("原文の著作権はGitHub, Inc.にあります。")
+    await expect(attribution).toContainText("原文の更新日: 2026-12-01。")
+    await expect(attribution).not.toContainText("ライセンス")
+    expect(await axeViolations(page)).toStrictEqual([])
+  })
+})

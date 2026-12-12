@@ -409,3 +409,61 @@ describe("translatePage: Mermaidのページ", () => {
     })
   )
 })
+
+describe("translatePage: GitHub Blogの記事", () => {
+  const ARTICLE_URL = "https://blog.github.com/api/article/?pathname=%2Fchangelog%2F2026-12-11-sample%2F"
+
+  // 原文のサイトが返す記事のJSONと同じ形の、テスト用の記事。文章はこのテストのために書いたもの。
+  const articles = {
+    [ARTICLE_URL]: JSON.stringify({
+      meta: {
+        collection: "changelog",
+        title: "Sample release",
+        intro: "A sample is out.",
+        publishedAt: "2026-12-12T00:36:06.000Z",
+        modifiedAt: "2026-12-12T01:00:00.000Z",
+        authors: [],
+        changeTypes: [{ slug: "new-releases", name: "Release" }],
+        labels: [{ slug: "copilot", name: "Copilot" }]
+      },
+      body: "# Sample release\n\nA sample is out.\n\n> [!CTA]\n> Try it.\n"
+    })
+  }
+
+  it.effect("記事のJSONを訳し、記録には原文の更新日時を残す", () =>
+    Effect.gen(function* () {
+      const { exit, record } = yield* run("https://github.blog/changelog/2026-12-11-sample/", { articles })
+      const written = record.written.get("blog.github.com/changelog/2026-12-11-sample/gemini-3.5-flash-lite")
+
+      expect(Exit.isSuccess(exit)).toBe(true)
+      expect(written?.markdown).toBe(
+        '---\ntitle: "訳Sample release"\nintro: "訳A sample is out."\ncollection: "changelog"\npublished: "2026-12-12T00:36:06.000Z"\n' +
+          'changeType: "Release"\nlabels: "Copilot"\n---\n> 訳Try it.\n'
+      )
+
+      const decoded = yield* decodeRecord(written?.record ?? "")
+
+      expect(decoded).toMatchObject({ url: "https://blog.github.com/changelog/2026-12-11-sample/", modifiedAt: "2026-12-12T01:00:00.000Z" })
+      expect(decoded.repo).toBeUndefined()
+      expect(decoded.file).toBeUndefined()
+      expect(decoded.commit).toBeUndefined()
+    })
+  )
+
+  it.effect("記事が無ければSourceNotFoundで失敗する", () =>
+    Effect.gen(function* () {
+      const { exit, record } = yield* run("https://blog.github.com/changelog/missing/", { articles })
+
+      expect(failureOf(exit)).toStrictEqual(new SourceNotFound({ page: "blog.github.com/changelog/missing" }))
+      expect(record.calls).toStrictEqual([])
+    })
+  )
+
+  it.effect("形の違うJSONはSourceUnavailableで失敗する", () =>
+    Effect.gen(function* () {
+      const { exit } = yield* run("https://blog.github.com/changelog/2026-12-11-sample/", { articles: { [ARTICLE_URL]: "{}" } })
+
+      expect(failureOf(exit)).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+})

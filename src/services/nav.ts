@@ -1,14 +1,14 @@
 import { Effect, Option, Schema } from "effect"
 import { githubNavEntry, navItem, NavTreeSchema, VscodeTocSchema, vscodeNav, type NavItem, type NavTree } from "../core/nav.ts"
-import { sourceOf, type Source } from "../core/source.ts"
+import { repositorySourceOf, type RepositorySource } from "../core/source.ts"
 import { replaceVariables } from "../core/variables.ts"
 import { SourceNotFound, SourceUnavailable } from "./errors.ts"
 import { loadVariables } from "./source.ts"
 import { SourceRepository, TranslationStore } from "./ports.ts"
 import { readFirst } from "./source-file.ts"
 
-const VSCODE = sourceOf("code.visualstudio.com")
-const GITHUB = sourceOf("docs.github.com")
+const VSCODE = repositorySourceOf("code.visualstudio.com")
+const GITHUB = repositorySourceOf("docs.github.com")
 
 const VSCODE_TOC = "docs/toc.json"
 
@@ -17,7 +17,7 @@ const VSCODE_NAV = "code.visualstudio.com"
 const githubNavName = (product: string): string => `docs.github.com/en/${product}`
 
 /** VS Codeのドキュメントのナビゲーションを、原文のリポジトリの`docs/toc.json`から作る。 */
-const fetchVscodeNav = Effect.fn("fetchVscodeNav")(function* (source: Source) {
+const fetchVscodeNav = Effect.fn("fetchVscodeNav")(function* (source: RepositorySource) {
   const text = yield* (yield* SourceRepository).read(source.repo, source.branch, VSCODE_TOC)
 
   if (Option.isNone(text)) {
@@ -43,7 +43,7 @@ interface GithubPage {
 // pathはenを除いたサイトのパス(get-started/learning-about-github)。下のページを順に読む。
 // 原文のリポジトリへの問い合わせが一度に集中しないよう、1つずつ読む。
 const readGithubPage = (
-  source: Source,
+  source: RepositorySource,
   path: string,
   depth: number
 ): Effect.Effect<Option.Option<GithubPage>, SourceUnavailable, SourceRepository> =>
@@ -80,7 +80,7 @@ const toNavItem = (page: GithubPage, resolve: (path: string) => string): NavItem
   )
 
 /** GitHub Docsの製品(`get-started`など)のナビゲーションを、原文の`index.md`の`children`をたどって作る。 */
-const fetchGithubNav = Effect.fn("fetchGithubNav")(function* (source: Source, product: string) {
+const fetchGithubNav = Effect.fn("fetchGithubNav")(function* (source: RepositorySource, product: string) {
   const found = yield* readGithubPage(source, product, 1)
 
   if (Option.isNone(found)) {

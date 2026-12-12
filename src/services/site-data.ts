@@ -2,16 +2,16 @@ import { Effect, Option } from "effect"
 import { featureFile, featureTable, type FeatureStatus } from "../core/feature.ts"
 import { keybindingFile, keybindingTable, type KeybindingOs } from "../core/keybinding.ts"
 import type { Keybinding } from "../core/segment.ts"
-import type { Source } from "../core/source.ts"
+import type { RepositorySource } from "../core/source.ts"
 import { loadGlossary } from "./glossary.ts"
 import { SourceRepository } from "./ports.ts"
 
-const read = Effect.fn("readSiteData")(function* (source: Source, revision: string, file: string) {
+const read = Effect.fn("readSiteData")(function* (source: RepositorySource, revision: string, file: string) {
   return Option.getOrUndefined(yield* (yield* SourceRepository).read(source.repo, revision, file))
 })
 
 // VS Codeの`kb(コマンド)`を、OSごとの既定のキー割り当てに変える関数を作る。
-const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: Source, revision: string) {
+const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: RepositorySource, revision: string) {
   const fileOf = (os: KeybindingOs) => read(source, revision, keybindingFile(os))
 
   const table: (command: string) => Keybinding | undefined = keybindingTable(
@@ -24,7 +24,7 @@ const loadKeybindings = Effect.fn("loadKeybindings")(function* (source: Source, 
 })
 
 // VS Codeの`feature(名前)`を、機能の状態に変える関数を作る。原文に`feature()`が無ければ、ファイルを読まない。
-const loadFeatures = Effect.fn("loadFeatures")(function* (text: string, source: Source, revision: string) {
+const loadFeatures = Effect.fn("loadFeatures")(function* (text: string, source: RepositorySource, revision: string) {
   const json = text.includes("`feature(") ? yield* read(source, revision, featureFile) : undefined
   const table: (id: string) => FeatureStatus | undefined = featureTable(json)
 
@@ -41,8 +41,15 @@ interface SiteData {
   readonly feature: ((id: string) => FeatureStatus | undefined) | undefined
 }
 
+/** 記事を訳すのに使うデータ。記事のサイトには、原文のリポジトリが無いので、用語集だけを読む。 */
+export const loadArticleSiteData = Effect.fn("loadArticleSiteData")(function* (host: string) {
+  const data: SiteData = { glossary: yield* loadGlossary(host), keybinding: undefined, feature: undefined }
+
+  return data
+})
+
 /** 用語集と、VS Codeのページならキー割り当てと機能の状態を読む。原文のリポジトリのファイルは、原文と同じ版から読む。 */
-export const loadSiteData = Effect.fn("loadSiteData")(function* (text: string, source: Source, revision: string) {
+export const loadSiteData = Effect.fn("loadSiteData")(function* (text: string, source: RepositorySource, revision: string) {
   const glossary = yield* loadGlossary(source.host)
   const isVscode = source.host === "code.visualstudio.com"
 

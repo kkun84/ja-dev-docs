@@ -3,7 +3,9 @@
  *
  * 同じページを別の名前で列に入れられないよう、URLの表記の揺れはここで1つにまとめる。
  */
-import { prepareBlog } from "./blog.ts"
+import { Effect, type Schema } from "effect"
+import { articleDocument, prepareBlog } from "./blog.ts"
+import { CLAUDE_HOST, isJapaneseApiDocument, PLATFORM_HOST, prepareClaudeDocs } from "./claude.ts"
 import { prepareMermaid } from "./mermaid.ts"
 
 /** 原文のサイト1つ分の決まりのうち、原文の置き場所によらないもの。 */
@@ -24,15 +26,37 @@ export interface RepositorySource extends SourceRules {
   readonly candidates: (path: string) => ReadonlyArray<string>
 }
 
-/** 原文を、原文のサイトが記事ごとに出すJSON(題名などの情報とMarkdownの本文)として読むサイト。 */
-export interface ArticleSource extends SourceRules {
-  readonly kind: "article"
-  /** 正規化したパスから、記事のJSONのURLを作る。 */
-  readonly articleUrl: (path: string) => string
+/** 原文のサイトがページごとに出すファイルを、訳す原文にしたもの。 */
+interface Document {
+  /** 訳す原文のMarkdown。 */
+  readonly text: string
+  /** 原文のサイトでの、ページの最後の更新日時。原文のサイトが示さなければ`undefined`。 */
+  readonly modifiedAt: string | undefined
+}
+
+/** 公式の日本語版があるかを、日本語版のファイルの先頭で確かめる方法。 */
+interface JapaneseCheck {
+  /** 正規化したパスから、確かめるファイルのURLを作る。 */
+  readonly url: (path: string) => string
+  /** ファイルの先頭から、日本語版かどうかを決める。 */
+  readonly isJapanese: (start: string) => boolean
+}
+
+/** 原文を、原文のサイトがページごとに出すファイルとして読むサイト。GitHub BlogはJSON、ClaudeのドキュメントはMarkdown。 */
+export interface DocumentSource extends SourceRules {
+  readonly kind: "document"
+  /** ページのURLが`/`で終わるか。 */
+  readonly trailingSlash: boolean
+  /** 正規化したパスから、原文のファイルのURLを作る。 */
+  readonly documentUrl: (path: string) => string
+  /** 取得したファイルを、訳す原文にする。読めない形なら失敗する。 */
+  readonly decode: (body: string) => Effect.Effect<Document, Schema.SchemaError>
+  /** 公式の日本語版があるページは、訳さずに日本語版へ案内する。その案内先と確かめ方。 */
+  readonly japanese?: { readonly page: (path: string) => string; readonly check: JapaneseCheck } | undefined
 }
 
 /** 原文のサイト1つ分の決まり。 */
-type Source = RepositorySource | ArticleSource
+type Source = RepositorySource | DocumentSource
 
 /** 原文のページ1つ。 */
 export interface PageRef<S extends Source = Source> {
@@ -103,9 +127,10 @@ const mermaid: RepositorySource = {
 /** GitHub Blogのホスト名。`github.blog`は、同じパスのまま、ここへ転送される。 */
 export const BLOG_HOST = "blog.github.com"
 
-const blog: ArticleSource = {
-  kind: "article",
+const blog: DocumentSource = {
+  kind: "document",
   host: BLOG_HOST,
+  trailingSlash: true,
   // 原文のサイトは、大文字のパスを小文字のパスへ転送する。
   // トップページと、記事を返すAPI(`api/…`)は記事ではないので受け付けない。分類の一覧のページは、記事のJSONが無いので取得の時に分かる。
   canonical: (path) => {
@@ -114,8 +139,65 @@ const blog: ArticleSource = {
     return page === "" || page === "api" || page.startsWith("api/") ? undefined : page
   },
   // 記事のページが`<link rel="alternate" type="application/json">`で示す、題名などの情報と本文のMarkdownを返すAPI。
-  articleUrl: (path) => `https://${BLOG_HOST}/api/article/?pathname=${encodeURIComponent(`/${path}/`)}`,
+  documentUrl: (path) => `https://${BLOG_HOST}/api/article/?pathname=${encodeURIComponent(`/${path}/`)}`,
+  decode: articleDocument,
   prepare: prepareBlog
+}
+
+// Claudeのドキュメントの、ページのMarkdown。原文のサイトは、ページのURLに`.md`を付けたURLで、ページごとのMarkdownを出す。
+// ディレクトリのページは、`index`を付けても付けなくても同じページになる。
+const withoutMarkdown = (path: string): string => path.replace(/\.md$/, "").replace(/(?:^|\/)index$/, "")
+
+// Claudeのドキュメントのページのパスか。どのサイトも、ドキュメントは`docs/…`にある。
+const isDocsPath = (path: string): boolean => path === "docs" || path.startsWith("docs/")
+
+const markdownDocument = (body: string) => Effect.succeed<Document>({ text: body, modifiedAt: undefined })
+
+const claude: DocumentSource = {
+  kind: "document",
+  host: CLAUDE_HOST,
+  trailingSlash: false,
+  // Claudeアプリのドキュメント(`docs/…`)だけを受け付ける。claude.comのほかのページ(記事、変更履歴など)は、Markdownを出さない。
+  canonical: (path) => {
+    const page = withoutMarkdown(path)
+
+    return isDocsPath(page) ? page : undefined
+  },
+  // トップページ(`docs`)だけは、`docs.md`が無く、`docs/index.md`にある。
+  documentUrl: (path) => `https://${CLAUDE_HOST}/${path === "docs" ? "docs/index" : path}.md`,
+  decode: markdownDocument,
+  prepare: prepareClaudeDocs
+}
+
+// Claude APIのドキュメントの言語。`docs/ja/…`や`docs/pt-BR/…`の形。
+const PLATFORM_LANGUAGE = /^docs\/[a-z]{2}(?:-[A-Z]{2})?(?=\/|$)/
+
+// Claude APIのドキュメントのパスの言語をenにする。言語の無いパスにはenを足す。
+const platformEnglish = (page: string): string =>
+  PLATFORM_LANGUAGE.test(page) ? page.replace(PLATFORM_LANGUAGE, "docs/en") : page.replace(/^docs/, "docs/en")
+
+// トップページ(`docs/en`)は、原文のサイトが転送する`docs/en/home`にする。
+const platformHome = (page: string): string => (page === "docs/en" ? "docs/en/home" : page)
+
+const platform: DocumentSource = {
+  kind: "document",
+  host: PLATFORM_HOST,
+  trailingSlash: false,
+  // ドキュメント(`docs/…`)だけを受け付け、言語はenに揃える。トップページ(`docs`、`docs/en`)は、原文のサイトが転送する`docs/en/home`にする。
+  canonical: (path) => {
+    const page = withoutMarkdown(path)
+
+    return isDocsPath(page) ? platformHome(platformEnglish(page)) : undefined
+  },
+  documentUrl: (path) => `https://${PLATFORM_HOST}/${path}.md`,
+  decode: markdownDocument,
+  prepare: prepareClaudeDocs,
+  // 日本語版は、英語版と同じパスのenをjaにしたURL。日本語版の無いページも、同じURLで英語の原文を返すので、
+  // ファイルの先頭で、日本語版かどうかを確かめる。
+  japanese: {
+    page: (path) => `https://${PLATFORM_HOST}/${path.replace(/^docs\/en/, "docs/ja")}`,
+    check: { url: (path) => `https://${PLATFORM_HOST}/${path.replace(/^docs\/en/, "docs/ja")}.md`, isJapanese: isJapaneseApiDocument }
+  }
 }
 
 // 別のホスト名で同じ原文を指すサイト。ホスト名を、対象のサイトのものに読み替える。
@@ -131,7 +213,9 @@ export const MERMAID_SOURCE: RepositorySource = mermaid
 export const githubContentPath = (href: string): string =>
   stripLanguage(href.replaceAll(/^\/+|\/+$/g, "")).replace(/^(?:free-pro-team|enterprise-cloud|enterprise-server)@[^/]+(?:\/|$)/, "")
 
-const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github, mermaid, blog].map((source) => [source.host, source]))
+const SOURCES: ReadonlyMap<string, Source> = new Map(
+  [vscode, github, mermaid, blog, claude, platform].map((source) => [source.host, source])
+)
 
 /** ホスト名から原文のサイトを引く。別名のホスト名(`github.blog`)も受け付ける。対象外のホストは`undefined`。 */
 export const sourceOf = (host: string): Source | undefined => SOURCES.get(ALIASES.get(host) ?? host)
@@ -148,8 +232,7 @@ export const pageId = (host: string, path: string): string => (path === "" ? hos
 
 /** ページの原文のURL。 */
 export const pageUrl = (ref: PageRef): string =>
-  // 記事のサイト(GitHub Blog)のURLは、原文のサイトと同じく`/`で終える。
-  `https://${ref.source.host}/${ref.path}${ref.source.kind === "article" ? "/" : ""}`
+  `https://${ref.source.host}/${ref.path}${ref.source.kind === "document" && ref.source.trailingSlash ? "/" : ""}`
 
 /** 原文のリポジトリのファイルを、そのまま取得できるURL。`revision`はブランチ名かコミット。 */
 export const rawUrl = (repo: string, revision: string, file: string): string =>
@@ -183,23 +266,72 @@ const decodePath = (pathname: string): string | undefined => {
   }
 }
 
+// 原文のURLを、ホスト名と、先頭と末尾の`/`を除いたパスに分ける。解釈できないURLと、使えない文字を含むパスは`undefined`。
+const parseUrl = (input: string): { readonly host: string; readonly path: string } | undefined => {
+  const url = toUrl(input)
+  const path = url === undefined ? undefined : decodePath(url.pathname)
+
+  return url === undefined || path === undefined || !isSafePath(path) ? undefined : { host: url.hostname, path }
+}
+
 /**
  * 原文のURL(`https://`の有無、URLエンコードを問わない)を解釈し、ページの名前に正規化する。
  * 対象外のサイト、使えない文字を含むパス、受け付けない版は`undefined`。
  */
 export const parsePageUrl = (input: string): PageRef | undefined => {
-  const url = toUrl(input)
-  const source = url === undefined ? undefined : sourceOf(url.hostname)
-  const raw = url === undefined ? undefined : decodePath(url.pathname)
+  const parsed = parseUrl(input)
+  const source = parsed === undefined ? undefined : sourceOf(parsed.host)
+  const path = parsed === undefined ? undefined : source?.canonical(parsed.path)
 
-  if (source === undefined || raw === undefined || !isSafePath(raw)) {
-    return undefined
-  }
-
-  const path = source.canonical(raw)
-
-  return path === undefined ? undefined : { source, path }
+  return source === undefined || path === undefined ? undefined : { source, path }
 }
+
+/** Claude Codeのドキュメントのホスト名。 */
+const CLAUDE_CODE_HOST = "code.claude.com"
+
+/** Claudeのヘルプセンターのホスト名。 */
+const SUPPORT_HOST = "support.claude.com"
+
+// ページのパスの先頭の言語(`en`、`pt-BR`など)。
+const LANGUAGE = /^[a-z]{2}(?:-[A-Z]{2})?(?=\/|$)\/?/
+
+const japanesePath = (rest: string): string => (rest === "" ? "ja" : `ja/${rest}`)
+
+// 訳さずに、公式の日本語版へ案内するだけのサイト。どちらも、ほぼすべてのページに公式の日本語版がある。
+// パスから日本語版のURLを作る。日本語版の無いページと、ドキュメントではないパスは`undefined`。
+const GUIDES: ReadonlyMap<string, (path: string) => string | undefined> = new Map([
+  [
+    CLAUDE_CODE_HOST,
+    (path: string) => {
+      const page = path.replace(/\.md$/, "")
+      const rest = page.replace(/^docs\/?/, "").replace(LANGUAGE, "")
+
+      // 変更履歴だけは日本語版が無い(日本語版のURLは、GitHubの英語の変更履歴へ転送される)。
+      return isDocsPath(page) && rest !== "changelog" ? `https://${CLAUDE_CODE_HOST}/docs/${japanesePath(rest)}` : undefined
+    }
+  ],
+  [
+    SUPPORT_HOST,
+    (path: string) => (LANGUAGE.test(path) ? `https://${SUPPORT_HOST}/${japanesePath(path.replace(LANGUAGE, ""))}` : undefined)
+  ]
+])
+
+/** 原文のURLが、公式の日本語版へ案内するだけのサイトのページなら、日本語版のURL。それ以外は`undefined`。 */
+export const officialPageOf = (input: string): string | undefined => {
+  const parsed = parseUrl(input)
+
+  return parsed === undefined ? undefined : GUIDES.get(parsed.host)?.(parsed.path)
+}
+
+/** 原文のページの、公式の日本語版の案内先と、日本語版があるかの確かめ方。公式の日本語版が無いサイトは`undefined`。 */
+export const japaneseOf = (ref: PageRef) =>
+  ref.source.kind === "document" && ref.source.japanese !== undefined
+    ? {
+        page: ref.source.japanese.page(ref.path),
+        check: ref.source.japanese.check.url(ref.path),
+        isJapanese: ref.source.japanese.check.isJapanese
+      }
+    : undefined
 
 /** 読者が入力欄に入れた文字の解釈。 */
 export type Lookup =
@@ -234,16 +366,33 @@ export const lookupOf = (input: string): Lookup => {
     return { kind: "page", page: pageId(ref.source.host, ref.path) }
   }
 
+  // 公式の日本語版へ案内するサイトのページは、このサイトの同じ場所を開く。そこから日本語版へ移る。
+  if (officialPageOf(trimmed) !== undefined) {
+    return { kind: "page", page: pageId(url.hostname, decodePath(url.pathname) ?? "") }
+  }
+
   return { kind: sourceOf(url.hostname) === undefined ? "unsupported-site" : "unsupported-page", host: url.hostname }
 }
+
+// このサイトのURLのパスを、原文のURLにする。
+const siteUrlOf = (pathname: string): string => pathname.slice(1).replace(/^(https?):\/(?!\/)/, "$1://")
 
 /**
  * このサイトのURLのパスから、原文のページを解釈する。
  *
  * `/https:/code.visualstudio.com/...`のように、ブラウザやCDNが`//`を1つにまとめた形も受け付ける。
  */
-export const parseSitePath = (pathname: string): PageRef | undefined =>
-  parsePageUrl(pathname.slice(1).replace(/^(https?):\/(?!\/)/, "$1://"))
+export const parseSitePath = (pathname: string): PageRef | undefined => parsePageUrl(siteUrlOf(pathname))
+
+/** このサイトのURLのパスが、公式の日本語版へ案内するだけのサイトのページを指すなら、日本語版のURL。 */
+export const officialPageOfSitePath = (pathname: string): string | undefined => officialPageOf(siteUrlOf(pathname))
+
+// 訳す原文の長さの上限(文字数)。これより長いページは、1ページで1日の翻訳の回数の枠の大半を使い、原文の解析にも時間がかかるので訳さない。
+// Claude APIのリファレンスの、下のページをまとめた一覧のページ(数百KBから数MB)が当たる。
+const MAX_SOURCE_LENGTH = 400_000
+
+/** 原文が長すぎて訳さないページか。 */
+export const isTooLong = (text: string): boolean => text.length > MAX_SOURCE_LENGTH
 
 /**
  * 原文のサイトが新しいページを知らせる、公式のフィード(RSS 2.0かAtom)。新しいページを翻訳の列に入れるのに使う。

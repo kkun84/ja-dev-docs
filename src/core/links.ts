@@ -7,12 +7,13 @@
  * どちらでも、#の後ろは保つ。VS Codeの原文がパスや#だけで書いた見出しへのリンクは、原文のサイトと同じく#の後ろに`_`を付ける。
  * このサイトへ向けるときは、表示する手順を選ぶ`platform`と`tool`だけをクエリに残す。
  */
+import { CLAUDE_HOST, PLATFORM_HOST } from "./claude.ts"
 import { BLOG_HOST, MERMAID_SOURCE, pageId, parsePageUrl, rawUrl, type PageRef } from "./source.ts"
 import { capture } from "./text.ts"
 
 /** リンクを書き換えるページの、原文での場所。 */
 export interface LinkOrigin {
-  /** 原文のページ。GitHub Docsの相対リンクを解決する起点になる。 */
+  /** 原文のページ。GitHub Docs、GitHub Blog、Claudeのドキュメントの相対リンクを解決する起点になる。 */
   readonly page: PageRef
   /** 原文のリポジトリの中のファイル。VS Codeの相対リンクを解決する起点になる。原文がリポジトリに無いサイト(GitHub Blog)は`undefined`。 */
   readonly file: string | undefined
@@ -184,6 +185,19 @@ const resolveBlog = (parts: Parts, target: Target): string => {
   return target.translated.has(id) ? toSite(id, parts) : `https://${BLOG_HOST}/${page}/${parts.query}${parts.hash}`
 }
 
+// Claudeのドキュメントの原文は、ほかのページを完全なURLで指すが、/始まりと相対パスも、同じサイトのパスとして読む。
+// 相対パスは、原文のページのURL(末尾に/が無い)を起点に解決する。ページの名前は、原文のURLと同じ規則でまとめる(.mdとindexを除き、言語をenにする)。
+// 画像などのファイル(.md以外の拡張子のあるパス)と、ドキュメントとして受け付けないパスは、解決したパスのまま原文のサイトへ。
+const resolveClaudeDocs =
+  (host: string) =>
+  (parts: Parts, target: Target): string => {
+    const sitePath = normalizePath(parts.path.startsWith("/") ? parts.path : `${directoryOf(target.origin.page.path)}/${parts.path}`)
+    const isFile = !sitePath.endsWith(".md") && /\.\w{2,5}$/.test(sitePath)
+    const page = target.media || isFile ? undefined : target.origin.page.source.canonical(sitePath)
+
+    return page === undefined ? `https://${host}/${sitePath}${parts.query}${parts.hash}` : toPage(host, page, parts, target.translated)
+  }
+
 // 絶対URLは、原文のサイトの訳があるページを指すときだけ書き換える。原文のURLとして読むときと同じ規則で正規化する。
 const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
@@ -196,7 +210,9 @@ const RESOLVERS: ReadonlyMap<string, (parts: Parts, target: Target) => string> =
   [VSCODE, resolveVscode],
   [GITHUB, resolveGithub],
   [MERMAID, resolveMermaid],
-  [BLOG_HOST, resolveBlog]
+  [BLOG_HOST, resolveBlog],
+  [CLAUDE_HOST, resolveClaudeDocs(CLAUDE_HOST)],
+  [PLATFORM_HOST, resolveClaudeDocs(PLATFORM_HOST)]
 ])
 
 const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)
@@ -220,9 +236,10 @@ const resolveHref = (rawHref: string, target: Target): string => {
     return resolveAbsolute(href, parts, target.translated)
   }
 
-  const resolve = RESOLVERS.get(target.origin.page.source.host) ?? resolveGithub
+  const resolve = RESOLVERS.get(target.origin.page.source.host)
 
-  return resolve(parts, target)
+  // 原文のサイトは、どれもRESOLVERSにある。無いサイトのリンクは、解決の規則が無いので書かれたまま。
+  return resolve === undefined ? href : resolve(parts, target)
 }
 
 /**

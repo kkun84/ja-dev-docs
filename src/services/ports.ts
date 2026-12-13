@@ -35,14 +35,16 @@ export class SourceSite extends Context.Service<
   }
 >()("ja-dev-docs/SourceSite") {}
 
-/** 原文のサイトが記事ごとに出すJSON(GitHub Blog)。 */
-export class SourceArticles extends Context.Service<
-  SourceArticles,
+/** 原文のサイトがページごとに出すファイル(GitHub BlogのJSON、ClaudeのドキュメントのMarkdown)。 */
+export class SourceDocuments extends Context.Service<
+  SourceDocuments,
   {
-    /** 記事のJSONの本文。記事が無ければ`None`。 */
+    /** ファイルの中身。ファイルが無ければ`None`。 */
     readonly read: (url: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
+    /** ファイルの先頭だけ。ファイルが無いか、別のURLへ転送されるなら`None`。公式の日本語版があるかを、大きなファイルを全部は読まずに確かめる。 */
+    readonly readStart: (url: string) => Effect.Effect<Option.Option<string>, SourceUnavailable>
   }
->()("ja-dev-docs/SourceArticles") {}
+>()("ja-dev-docs/SourceDocuments") {}
 
 /** 原文のサイトが新しいページを知らせるフィード(RSS 2.0かAtom)。 */
 export class SourceFeeds extends Context.Service<

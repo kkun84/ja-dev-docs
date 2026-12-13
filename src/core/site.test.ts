@@ -82,6 +82,8 @@ describe("一覧", () => {
       ["docs.github.com", 0],
       ["mermaid.js.org", 0],
       ["blog.github.com", 0],
+      ["claude.com", 0],
+      ["platform.claude.com", 0],
       ["example.com", 1]
     ])
   })
@@ -297,6 +299,8 @@ describe("帰属表示", () => {
     expect(rightsOf("https://code.visualstudio.com/docs/x").license?.name).toBe("CC BY 3.0 US")
     expect(rightsOf("https://mermaid.js.org/syntax/flowchart.html").license?.name).toBe("MIT License")
     expect(rightsOf("https://blog.github.com/changelog/x/")).toStrictEqual({ author: "GitHub, Inc.", license: undefined })
+    expect(rightsOf("https://claude.com/docs/plugins")).toStrictEqual({ author: "Anthropic PBC", license: undefined })
+    expect(rightsOf("https://platform.claude.com/docs/en/api/messages")).toStrictEqual({ author: "Anthropic PBC", license: undefined })
   })
 
   it("原文のコミットの時点のファイルのURLを作る", () => {

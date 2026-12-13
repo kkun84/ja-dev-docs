@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import {
   githubContentPath,
+  isTooLong,
+  japaneseOf,
   lookupOf,
+  officialPageOf,
+  officialPageOfSitePath,
   pageId,
   pageUrl,
   parsePageUrl,
@@ -76,7 +80,7 @@ describe("GitHub Blog", () => {
     const ref = parsePageUrl("github.blog/changelog/2026-12-11-sample")
 
     expect(ref === undefined ? "" : pageUrl(ref)).toBe("https://blog.github.com/changelog/2026-12-11-sample/")
-    expect(ref?.source.kind === "article" ? ref.source.articleUrl(ref.path) : undefined).toBe(
+    expect(ref?.source.kind === "document" ? ref.source.documentUrl(ref.path) : undefined).toBe(
       "https://blog.github.com/api/article/?pathname=%2Fchangelog%2F2026-12-11-sample%2F"
     )
     expect(lookupOf("https://github.blog/changelog/2026-12-11-sample/")).toStrictEqual({
@@ -84,6 +88,95 @@ describe("GitHub Blog", () => {
       page: "blog.github.com/changelog/2026-12-11-sample"
     })
     expect(repositorySourceOf("blog.github.com")).toBeUndefined()
+  })
+})
+
+describe("Claudeのドキュメント", () => {
+  it.each([
+    ["https://claude.com/docs/plugins/build", "claude.com/docs/plugins/build", "https://claude.com/docs/plugins/build.md"],
+    ["claude.com/docs/plugins/build.md", "claude.com/docs/plugins/build", "https://claude.com/docs/plugins/build.md"],
+    [
+      "https://claude.com/docs/connectors/building/index.md",
+      "claude.com/docs/connectors/building",
+      "https://claude.com/docs/connectors/building.md"
+    ],
+    ["https://claude.com/docs", "claude.com/docs", "https://claude.com/docs/index.md"],
+    [
+      "https://platform.claude.com/docs/en/api/messages/create",
+      "platform.claude.com/docs/en/api/messages/create",
+      "https://platform.claude.com/docs/en/api/messages/create.md"
+    ],
+    [
+      "platform.claude.com/docs/ja/api/overview.md",
+      "platform.claude.com/docs/en/api/overview",
+      "https://platform.claude.com/docs/en/api/overview.md"
+    ],
+    [
+      "platform.claude.com/docs/zh-TW/build-with-claude",
+      "platform.claude.com/docs/en/build-with-claude",
+      "https://platform.claude.com/docs/en/build-with-claude.md"
+    ],
+    ["platform.claude.com/docs", "platform.claude.com/docs/en/home", "https://platform.claude.com/docs/en/home.md"],
+    ["platform.claude.com/docs/ja", "platform.claude.com/docs/en/home", "https://platform.claude.com/docs/en/home.md"]
+  ])("%sは%sのページで、原文は%s", (input, page, document) => {
+    const ref = parsePageUrl(input)
+
+    expect(ref === undefined ? undefined : pageId(ref.source.host, ref.path)).toBe(page)
+    expect(ref?.source.kind === "document" ? ref.source.documentUrl(ref.path) : undefined).toBe(document)
+    expect(ref === undefined ? undefined : pageUrl(ref)).toBe(`https://${page}`)
+  })
+
+  it.each(["https://claude.com/pricing", "https://claude.com/blog/x", "https://platform.claude.com/settings/keys"])(
+    "ドキュメントではない%sは受け付けない",
+    (input) => {
+      expect(parsePageUrl(input)).toBeUndefined()
+    }
+  )
+
+  it("Claude APIのドキュメントだけ、公式の日本語版を確かめる", () => {
+    const api = parsePageUrl("https://platform.claude.com/docs/en/api/overview")
+    const app = parsePageUrl("https://claude.com/docs/plugins/build")
+    const japanese = api === undefined ? undefined : japaneseOf(api)
+
+    expect(japanese?.page).toBe("https://platform.claude.com/docs/ja/api/overview")
+    expect(japanese?.check).toBe("https://platform.claude.com/docs/ja/api/overview.md")
+    expect(app === undefined ? "" : japaneseOf(app)).toBeUndefined()
+  })
+})
+
+describe("公式の日本語版へ案内するだけのサイト", () => {
+  it.each([
+    ["https://code.claude.com/docs/en/hooks", "https://code.claude.com/docs/ja/hooks"],
+    ["code.claude.com/docs/hooks.md", "https://code.claude.com/docs/ja/hooks"],
+    ["https://code.claude.com/docs/en", "https://code.claude.com/docs/ja"],
+    ["https://code.claude.com/docs", "https://code.claude.com/docs/ja"],
+    ["https://support.claude.com/en/articles/123-sample", "https://support.claude.com/ja/articles/123-sample"],
+    ["https://support.claude.com/en", "https://support.claude.com/ja"]
+  ])("%sは%sへ案内する", (input, official) => {
+    expect(officialPageOf(input)).toBe(official)
+    expect(lookupOf(input)).toMatchObject({ kind: "page" })
+  })
+
+  it.each(["https://code.claude.com/docs/en/changelog", "https://code.claude.com/", "https://support.claude.com/"])(
+    "日本語版の無い%sは案内しない",
+    (input) => {
+      expect(officialPageOf(input)).toBeUndefined()
+    }
+  )
+
+  it("このサイトの同じ場所を開くと、日本語版へ案内する", () => {
+    const lookup = lookupOf("https://code.claude.com/docs/en/hooks")
+
+    expect(lookup).toStrictEqual({ kind: "page", page: "code.claude.com/docs/en/hooks" })
+    expect(officialPageOfSitePath("/code.claude.com/docs/en/hooks")).toBe("https://code.claude.com/docs/ja/hooks")
+    expect(officialPageOfSitePath("/https:/support.claude.com/en/articles/1")).toBe("https://support.claude.com/ja/articles/1")
+  })
+})
+
+describe("isTooLong", () => {
+  it("40万文字を超える原文を、長すぎるとみなす", () => {
+    expect(isTooLong("a".repeat(400_000))).toBe(false)
+    expect(isTooLong("a".repeat(400_001))).toBe(true)
   })
 })
 

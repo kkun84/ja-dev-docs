@@ -22,11 +22,10 @@ import {
   type LiquidNeeds
 } from "../core/liquid.ts"
 import { splitFrontMatter } from "../core/page.ts"
-import { articleMarkdown, decodeArticle } from "../core/blog.ts"
-import { githubContentPath, pageId, type ArticleSource, type PageRef, type RepositorySource } from "../core/source.ts"
+import { githubContentPath, pageId, type DocumentSource, type PageRef, type RepositorySource } from "../core/source.ts"
 import { hasLiquid, rawVariables, variableFile, variableFilePath, variablePaths, variableResolver } from "../core/variables.ts"
 import { SourceNotFound, SourceUnavailable } from "./errors.ts"
-import { SourceArticles, SourceRepository, SourceSite } from "./ports.ts"
+import { SourceDocuments, SourceRepository, SourceSite } from "./ports.ts"
 import { readFirst } from "./source-file.ts"
 
 /** 取得した原文。 */
@@ -56,28 +55,17 @@ export const fetchSource = Effect.fn("fetchSource")(function* (ref: PageRef<Repo
   return fetched
 })
 
-/** 取得した記事。 */
-interface FetchedArticle {
-  /** 題名と導入文をフロントマターにした原文。 */
-  readonly text: string
-  /** 原文のサイトでの、記事の最後の更新日時。 */
-  readonly modifiedAt: string
-}
-
-/** 記事の原文を、原文のサイトが記事ごとに出すJSONから取得する。 */
-export const fetchArticle = Effect.fn("fetchArticle")(function* (ref: PageRef<ArticleSource>) {
+/** ページの原文を、原文のサイトがページごとに出すファイルから取得する。 */
+export const fetchDocument = Effect.fn("fetchDocument")(function* (ref: PageRef<DocumentSource>) {
   const { source } = ref
-  const url = source.articleUrl(ref.path)
-  const json = yield* (yield* SourceArticles).read(url)
+  const url = source.documentUrl(ref.path)
+  const body = yield* (yield* SourceDocuments).read(url)
 
-  if (Option.isNone(json)) {
+  if (Option.isNone(body)) {
     return yield* new SourceNotFound({ page: pageId(source.host, ref.path) })
   }
 
-  const article = yield* decodeArticle(json.value).pipe(Effect.mapError((issue) => new SourceUnavailable({ url, detail: String(issue) })))
-  const fetched: FetchedArticle = { text: articleMarkdown(article), modifiedAt: article.meta.modifiedAt }
-
-  return fetched
+  return yield* source.decode(body.value).pipe(Effect.mapError((issue) => new SourceUnavailable({ url, detail: String(issue) })))
 })
 
 // 原文のサイトの、REST APIの版の設定。`{{ allVersions[currentVersion].latestApiVersion }}`などが使う。

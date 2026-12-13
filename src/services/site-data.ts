@@ -41,8 +41,8 @@ interface SiteData {
   readonly feature: ((id: string) => FeatureStatus | undefined) | undefined
 }
 
-/** 記事を訳すのに使うデータ。記事のサイトには、原文のリポジトリが無いので、用語集だけを読む。 */
-export const loadArticleSiteData = Effect.fn("loadArticleSiteData")(function* (host: string) {
+/** 原文のサイトがページごとに出すファイルを訳すのに使うデータ。原文のリポジトリが無いので、用語集だけを読む。 */
+export const loadDocumentSiteData = Effect.fn("loadDocumentSiteData")(function* (host: string) {
   const data: SiteData = { glossary: yield* loadGlossary(host), keybinding: undefined, feature: undefined }
 
   return data

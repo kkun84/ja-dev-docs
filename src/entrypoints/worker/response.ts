@@ -3,6 +3,7 @@ import { REJECTIONS, UNEXPECTED_MESSAGE, type Rejection, type StatusReply } from
 
 const OK = 200
 const MOVED_PERMANENTLY = 301
+const FOUND = 302
 const NOT_FOUND = 404
 const INTERNAL_SERVER_ERROR = 500
 
@@ -30,6 +31,10 @@ export const notFound = (html?: string): Response =>
   })
 
 export const redirect = (location: string): Response => new Response(null, { status: MOVED_PERMANENTLY, headers: { location } })
+
+/** 公式の日本語版へ移す。日本語版は後から出たり無くなったりするので、ブラウザに覚えさせない。 */
+export const officialRedirect = (location: string): Response =>
+  new Response(null, { status: FOUND, headers: { location, "cache-control": "no-store" } })
 
 /** 翻訳をリクエストする画面。 */
 export const requestPage = (html: string): Response =>

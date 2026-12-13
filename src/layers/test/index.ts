@@ -17,7 +17,7 @@ import {
   Publisher,
   RateLimiter,
   RequestQueue,
-  SourceArticles,
+  SourceDocuments,
   SourceFeeds,
   SourceRepository,
   SourceSite,
@@ -44,8 +44,8 @@ export const fakeTranslation = (segments: ReadonlyArray<Segment>): ModelOutput =
 export interface TestOptions {
   /** 原文のリポジトリのファイル。キーは`owner/name:path`。どの版でも同じ中身を返す。 */
   readonly files?: Readonly<Record<string, string>>
-  /** 原文のサイトが記事ごとに出すJSON。キーはJSONのURL。 */
-  readonly articles?: Readonly<Record<string, string>>
+  /** 原文のサイトがページごとに出すファイル。キーはファイルのURL。 */
+  readonly documents?: Readonly<Record<string, string>>
   /** 原文のサイトのフィード。キーはフィードのURL。無いフィードは、読もうとすると障害で失敗する。 */
   readonly feeds?: Readonly<Record<string, string>>
   /** 原文のブランチの最新のコミット。`null`なら取得できない。 */
@@ -99,7 +99,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
 
 type TestServices =
   | SourceRepository
-  | SourceArticles
+  | SourceDocuments
   | SourceFeeds
   | SourceSite
   | Translator
@@ -220,7 +220,10 @@ export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> 
 
       return Layer.mergeAll(
         sourceLayer(options, record),
-        Layer.succeed(SourceArticles, { read: (url) => Effect.succeed(Option.fromUndefinedOr(options.articles?.[url])) }),
+        Layer.succeed(SourceDocuments, {
+          read: (url) => Effect.succeed(Option.fromUndefinedOr(options.documents?.[url])),
+          readStart: (url) => Effect.succeed(Option.fromUndefinedOr(options.documents?.[url]))
+        }),
         Layer.succeed(SourceFeeds, {
           read: (url) => {
             const feed = options.feeds?.[url]

@@ -18,6 +18,8 @@ const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
 const MERMAID = "mermaid.js.org"
 const BLOG = "blog.github.com"
+const CLAUDE = "claude.com"
+const PLATFORM = "platform.claude.com"
 
 // 原文のサイトが同じパスのままblog.github.comへ転送する、GitHub Blogの別のホスト名。
 const BLOG_ALIAS = "github.blog"
@@ -101,6 +103,39 @@ const BLOG_PAGES: ReadonlyArray<BlogPage> = [
   { written: "news-insights/Company-News/z", path: "news-insights/company-news/z" }
 ]
 
+// Claudeのドキュメントのページ。リンクに書くパスと、ページとしてのサイトでのパス。
+// Claude APIのドキュメント(platform.claude.com)は、言語の無いパスと言語がjaのパスも英語のページを指し、トップページはdocs/en/home。
+interface ClaudePage {
+  readonly host: string
+  readonly written: string
+  readonly path: string
+}
+
+const CLAUDE_PAGES: ReadonlyArray<ClaudePage> = [
+  { host: CLAUDE, written: "docs/plugins", path: "docs/plugins" },
+  { host: CLAUDE, written: "docs/connectors/overview.md", path: "docs/connectors/overview" },
+  { host: CLAUDE, written: "docs/index.md", path: "docs" },
+  { host: PLATFORM, written: "docs/en/build-with-claude/overview", path: "docs/en/build-with-claude/overview" },
+  { host: PLATFORM, written: "docs/ja/api/messages.md", path: "docs/en/api/messages" },
+  { host: PLATFORM, written: "docs/about-claude/models", path: "docs/en/about-claude/models" },
+  { host: PLATFORM, written: "docs", path: "docs/en/home" }
+]
+
+// Claudeのドキュメントから指す、ページではないもの。パスはサイトの/からのもので、同じサイトのそのURLから読む。
+// 拡張子のあるファイルと、ドキュメントの外のパス(トップページを含む)。mediaOnlyは拡張子の無い画像で、img要素などから参照されるときだけ現れる。
+interface ClaudeAsset {
+  readonly path: string
+  readonly mediaOnly: boolean
+}
+
+const CLAUDE_ASSETS: ReadonlyArray<ClaudeAsset> = [
+  { path: "images/docs/install.png", mediaOnly: false },
+  { path: "docs/images/diagram", mediaOnly: true },
+  { path: "docs/files/sample.zip", mediaOnly: false },
+  { path: "pricing", mediaOnly: false },
+  { path: "", mediaOnly: false }
+]
+
 // GitHub Blogの記事から指す、記事ではないもの。パスはサイトの/からのもの。
 // 拡張子のあるファイルと、トップページ(空のパス)と、記事を返すAPI(api/)は、原文のサイトのそのURLから読む。
 // slashableは、書かれた末尾の/を保つもの(ファイルではないもの)。mediaOnlyは拡張子の無い画像で、img要素などから参照されるときだけ現れる。
@@ -164,12 +199,13 @@ const VSCODE_ASSETS: ReadonlyArray<VscodeAsset> = [
 // GitHub Docsの画像は、サイトの/assets/から配信される。
 const GITHUB_ASSETS: ReadonlyArray<string> = ["/assets/images/help/copilot/chat.png", "/assets/cb-1234/images/help/x.gif"]
 
-// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページか、Mermaidのページか、GitHub Blogの記事。
+// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページか、Mermaidのページか、GitHub Blogの記事か、Claudeのドキュメントのページ。
 type Origin =
   | { readonly site: "vscode"; readonly page: VscodePage }
   | { readonly site: "github"; readonly page: string }
   | { readonly site: "mermaid"; readonly page: MermaidPage }
   | { readonly site: "blog"; readonly page: BlogPage }
+  | { readonly site: "claude"; readonly page: ClaudePage }
 
 const sourceFor = (host: string) => {
   const source = sourceOf(host)
@@ -192,6 +228,10 @@ const linkOrigin = (origin: Origin): LinkOrigin => {
 
   if (origin.site === "blog") {
     return { page: { source: sourceFor(BLOG), path: origin.page.path }, file: undefined }
+  }
+
+  if (origin.site === "claude") {
+    return { page: { source: sourceFor(origin.page.host), path: origin.page.path }, file: undefined }
   }
 
   return { page: { source: sourceFor(GITHUB), path: githubPath(origin.page) }, file: `content/${origin.page}.md` }
@@ -237,7 +277,8 @@ const ALL_IDS: ReadonlyArray<string> = [
   ...VSCODE_PAGES.map((page) => siteId(VSCODE, page.path)),
   ...GITHUB_PAGES.map((page) => siteId(GITHUB, githubPath(page))),
   ...MERMAID_PAGES.flatMap((page) => (page.path === "" ? [] : [siteId(MERMAID, page.path)])),
-  ...BLOG_PAGES.map((page) => siteId(BLOG, page.path))
+  ...BLOG_PAGES.map((page) => siteId(BLOG, page.path)),
+  ...CLAUDE_PAGES.map((page) => siteId(page.host, page.path))
 ]
 
 // モデル。訳があればこのサイトの/<host>/<path>に#の後ろを付け、無ければ原文のURLにする。
@@ -344,6 +385,8 @@ const OUTSIDE: ReadonlyArray<string> = [
   "https://[bad",
   "mailto:someone@example.com",
   "Mailto:someone@example.com",
+  "https://claude.com/pricing",
+  "https://code.claude.com/docs/en/overview",
   "vscode:extension/ms-python.python",
   "command:workbench.action.files.save",
   "#top",
@@ -351,18 +394,20 @@ const OUTSIDE: ReadonlyArray<string> = [
   ""
 ]
 
-// 訳文を描画するページ。docs/index.mdを除くVS Codeのページと、GitHub Docsの2ページと、トップページを除くMermaidのページ。
+// 訳文を描画するページ。docs/index.mdを除くVS Codeのページと、GitHub Docsの2ページと、トップページを除くMermaidのページと、
+// GitHub Blogの記事と、Claudeのドキュメントのページ。
 const ORIGINS: ReadonlyArray<Origin> = [
   ...VSCODE_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.file === "docs/index.md" ? [] : [{ site: "vscode", page }])),
   { site: "github", page: "copilot/x" },
   { site: "github", page: "copilot/concepts/agents" },
   ...MERMAID_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.path === "" ? [] : [{ site: "mermaid", page }])),
-  ...BLOG_PAGES.map((page): Origin => ({ site: "blog", page }))
+  ...BLOG_PAGES.map((page): Origin => ({ site: "blog", page })),
+  ...CLAUDE_PAGES.map((page): Origin => ({ site: "claude", page }))
 ]
 
 // 生成する履歴は、shrinkできるよう、表の番号と書き方の選択だけの値にする。resolveが、それを表から引いて、
 // リンクのhrefと、モデルが使うリンク先の種類に組み立てる。
-const KINDS = ["vscodePage", "githubPage", "mermaidPage", "blogPage", "asset", "outside"] as const
+const KINDS = ["vscodePage", "githubPage", "mermaidPage", "blogPage", "claudePage", "asset", "outside"] as const
 const FORMS = ["url", "shortest", "dot", "detour", "root", "rootWithoutMd"] as const
 const HASHES = ["", "#usage", "#step-2_b", "#_hot-exit"] as const
 const SCHEMES = ["https://", "http://", "HTTPS://", "//"] as const
@@ -540,6 +585,43 @@ const mermaidAssetLink = (origin: Origin & { readonly site: "mermaid" }, spec: L
   }
 }
 
+// Claudeのドキュメントのページへのリンク。同じサイトの原文からは、/始まりのサイトのパスか、ページのURLからの相対パスでも書き、
+// .mdを付けることも省くこともある。ほかのサイトの原文からは絶対URLで書く。
+// 埋め込む要素(img要素など)でページを指すと、ページではなくファイルとして、書かれたパスのまま原文のサイトから読む。
+const claudePageLink = (origin: Origin, spec: LinkSpec): Link => {
+  const page = pick(CLAUDE_PAGES, spec.item)
+
+  if (origin.site !== "claude" || origin.page.host !== page.host || spec.form === "url") {
+    return pageLink(absoluteUrl(spec, page.host, page.written), page.host, page.path, spec, true)
+  }
+
+  const written = spec.form === "rootWithoutMd" ? page.written.replace(/\.md$/, "") : page.written
+  const path = isRelative(spec.form) ? relativeHref(origin.page.path, written, spec.form) : `/${written}`
+  const href = `${path}${spec.slash ? "/" : ""}${queryOf(spec)}${spec.hash}`
+
+  if (spec.media) {
+    return {
+      href,
+      media: true,
+      target: { kind: "asset", served: `https://${page.host}/${written}`, query: queryOf(spec), hash: spec.hash }
+    }
+  }
+
+  return pageLink(href, page.host, page.path, spec, false)
+}
+
+// Claudeのドキュメントの、ページではないものへのリンク。/始まりのサイトのパスか、ページのURLからの相対パスで書く。
+const claudeAssetLink = (origin: Origin & { readonly site: "claude" }, spec: LinkSpec): Link => {
+  const asset = pick(CLAUDE_ASSETS, spec.item)
+  const written = asset.path !== "" && isRelative(spec.form) ? relativeHref(origin.page.path, asset.path, spec.form) : `/${asset.path}`
+
+  return {
+    href: `${written}${queryOf(spec)}${spec.hash}`,
+    media: spec.media || asset.mediaOnly,
+    target: { kind: "asset", served: `https://${origin.page.host}/${asset.path}`, query: queryOf(spec), hash: spec.hash }
+  }
+}
+
 // 画像などへのリンク。VS Codeの原文では相対パスか/始まり、GitHub Docsの原文では/assets/始まり。
 const assetLink = (origin: Origin, spec: LinkSpec): Link => {
   const suffix = `${queryOf(spec)}${spec.hash}`
@@ -550,6 +632,10 @@ const assetLink = (origin: Origin, spec: LinkSpec): Link => {
 
   if (origin.site === "blog") {
     return blogAssetLink(origin, spec)
+  }
+
+  if (origin.site === "claude") {
+    return claudeAssetLink(origin, spec)
   }
 
   if (origin.site !== "vscode") {
@@ -587,6 +673,10 @@ const resolveLink = (origin: Origin, spec: LinkSpec): Link => {
 
   if (spec.kind === "blogPage") {
     return blogPageLink(origin, spec)
+  }
+
+  if (spec.kind === "claudePage") {
+    return claudePageLink(origin, spec)
   }
 
   if (spec.kind === "asset") {
@@ -701,6 +791,20 @@ const blogAsset = (path: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
   ...spec
 })
 
+const claudePage = (host: string, written: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "claudePage",
+  item: indexOf(CLAUDE_PAGES, (page) => page.host === host && page.written === written),
+  ...spec
+})
+
+const claudeAsset = (path: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "asset",
+  item: indexOf(CLAUDE_ASSETS, (asset) => asset.path === path),
+  ...spec
+})
+
 const outsideSpec = (item: number): LinkSpec => ({ ...DEFAULT_SPEC, kind: "outside", item })
 
 const originAt = (file: string): number =>
@@ -708,6 +812,7 @@ const originAt = (file: string): number =>
     Match.value(origin).pipe(
       Match.when({ site: "github" }, (github) => `github:${github.page}` === file),
       Match.when({ site: "blog" }, (blog) => `blog:${blog.page.path}` === file),
+      Match.when({ site: "claude" }, (claude) => `claude:${claude.page.host}/${claude.page.path}` === file),
       Match.orElse((other) => other.page.file === file)
     )
   )
@@ -725,8 +830,10 @@ oracleProperty({
       "for GitHub Docs, the en/ language is added when missing and free-pro-team@latest/ is removed, " +
       "and Enterprise versions are not translated, so links to them are links to pages without a translation; " +
       "for Mermaid, .html, .md and a trailing index are removed, and the top page of mermaid.js.org is not translated; " +
-      "for GitHub Blog, github.blog is read as blog.github.com, the path is made lowercase, and the top page and api/ paths are not translated. " +
-      "A link to a code.visualstudio.com, docs.github.com, mermaid.js.org or GitHub Blog page that has a translation, whether written as a path or as an absolute http(s) URL " +
+      "for GitHub Blog, github.blog is read as blog.github.com, the path is made lowercase, and the top page and api/ paths are not translated; " +
+      "for Claude's docs (claude.com and platform.claude.com), only paths under docs/ are pages, .md and a trailing index are removed, " +
+      "and on platform.claude.com the language after docs/ is read as en (added when missing) and the top page (docs or docs/en) is docs/en/home. " +
+      "A link to a code.visualstudio.com, docs.github.com, mermaid.js.org, GitHub Blog, claude.com or platform.claude.com page that has a translation, whether written as a path or as an absolute http(s) URL " +
       "(any letter case in the scheme and host, with or without a trailing / or a query), becomes /<host>/<page path> followed by " +
       "the platform= and tool= parameters of the link's query in their written order (as ?a&b, nothing when there are none; other parameters are dropped) " +
       "and the link's fragment. " +
@@ -736,7 +843,9 @@ oracleProperty({
       "on a Mermaid page a link to a page is a relative path to a .md file under docs/, and the URL on mermaid.js.org is " +
       "<page path>.html, or <directory>/ for an index.md (the top page for docs/index.md); " +
       "on a GitHub Blog article a link to an article is a path from the root of the site or relative to the article URL, which ends with /, " +
-      "and the URL on blog.github.com is https://blog.github.com/<page path>/. " +
+      "and the URL on blog.github.com is https://blog.github.com/<page path>/; " +
+      "on a claude.com or platform.claude.com page a link to a page of the same site is a path from the root of the site or relative to the page URL, " +
+      "which does not end with /, with or without .md. " +
       "A link written as an absolute http(s) URL to a page without a translation or to another site stays as written, and a protocol-relative // link gets https:. " +
       "A link that is only a fragment, an empty link, and a link with another scheme (mailto:, vscode:, command:) stay as written, " +
       "except that on a VS Code page a link that is only a fragment gets _ after # as code.visualstudio.com heading IDs have it " +
@@ -751,7 +860,10 @@ oracleProperty({
       "github.com/mermaid-js/mermaid/blob/master/<repository path>, and a path starting with / resolves to the same path on mermaid.js.org, " +
       "all followed by the link's query and fragment. " +
       "On a GitHub Blog article, a path with a file extension, the top page, an api/ path, or an article that an image or video element embeds " +
-      "resolves to the same path on blog.github.com as written (with its trailing / when written), followed by the link's query and fragment.",
+      "resolves to the same path on blog.github.com as written (with its trailing / when written), followed by the link's query and fragment. " +
+      "On a claude.com or platform.claude.com page, a path with a file extension other than .md, a path that is not a docs page (the top page included), " +
+      "or a page that an image or video element embeds resolves to the resolved path on the same site, without a trailing /, " +
+      "followed by the link's query and fragment.",
     authority:
       "The law 「リンクの向き先」 approved by the user on 2026-12-10 (訳があるページへのリンクだけがこのサイトに向き、訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。), " +
       "with the changes approved by the user on 2026-12-10: keep ?platform= and ?tool= when pointing to this site, " +
@@ -760,12 +872,16 @@ oracleProperty({
       "the GitHub Blog rules (articles to this site when translated and otherwise to the lowercase article URL ending with /, " +
       "files, the top page and api/ at blog.github.com, absolute github.blog and blog.github.com URLs to this site only when translated) " +
       "approved by the user on 2026-12-13; " +
+      "the Claude docs rules (claude.com and platform.claude.com pages to this site when translated and otherwise to the page URL without .md, " +
+      "the platform.claude.com language as en and its top page as docs/en/home, paths on a Claude docs page resolved on the same site, " +
+      "files and paths outside the docs at the source site) approved by the user on 2026-12-13; " +
       "docs/design.md (ページ内のリンク, URL) and src/core/links.ts rewriteLink",
     limits:
-      "Pages are drawn from small tables of VS Code, GitHub Docs, Mermaid and GitHub Blog pages, and the translating page is one of them; " +
+      "Pages are drawn from small tables of VS Code, GitHub Docs, Mermaid, GitHub Blog and Claude docs pages, and the translating page is one of them; " +
       "its PageRef is built with source.ts sourceOf, as production callers get it from parsePageUrl. " +
       "Not generated: paths that climb above the repository root, images at the root of the repository, " +
       "GitHub Docs links written from the root with the language (/en/...), Enterprise pages in the translated set (the site does not accept them), " +
+      "Claude docs links in other languages than en and ja, " +
       "and query values outside a small table of four queries. " +
       "Whether the site really has the page is given by the translated set, not by a build."
   },
@@ -946,6 +1062,18 @@ oracleProperty({
         }
       },
       {
+        name: "Mermaid index pages without a translation are directories on the source site",
+        history: {
+          origin: originAt("docs/syntax/gantt.md"),
+          translated: translatedOnly("mermaid.js.org/syntax/flowchart"),
+          links: [
+            mermaidPage("docs/intro/index.md", { form: "shortest", hash: "#usage" }),
+            mermaidPage("docs/index.md", { form: "detour" }),
+            mermaidPage("docs/syntax/flowchart.md", { form: "dot" })
+          ]
+        }
+      },
+      {
         name: "absolute Mermaid URLs from other source sites",
         history: {
           origin: originAt("docs/agents/overview.md"),
@@ -998,6 +1126,51 @@ oracleProperty({
             blogPage("changelog/2026-12-11-y", { scheme: "HTTPS://", upperHost: true }),
             blogPage("news-insights/Company-News/z", { slash: true }),
             blogPage("ai-and-ml/github-copilot/w", { alias: true, scheme: "//", slash: true })
+          ]
+        }
+      },
+      {
+        name: "Claude docs links to pages of the same site",
+        history: {
+          origin: originAt("claude:claude.com/docs/connectors/overview"),
+          translated: translatedOnly("claude.com/docs/plugins", "claude.com/docs"),
+          links: [
+            claudePage(CLAUDE, "docs/plugins", { form: "root", hash: "#usage" }),
+            claudePage(CLAUDE, "docs/plugins", { form: "shortest", query: true, queryItem: 2 }),
+            claudePage(CLAUDE, "docs/index.md", { form: "dot" }),
+            claudePage(CLAUDE, "docs/connectors/overview.md", { form: "rootWithoutMd", hash: "#usage" }),
+            claudePage(CLAUDE, "docs/connectors/overview.md", { form: "detour", query: true }),
+            claudePage(PLATFORM, "docs/ja/api/messages.md", { form: "root" })
+          ]
+        }
+      },
+      {
+        name: "Claude API links read the language as en",
+        history: {
+          origin: originAt("claude:platform.claude.com/docs/en/build-with-claude/overview"),
+          translated: translatedOnly("platform.claude.com/docs/en/api/messages", "platform.claude.com/docs/en/home"),
+          links: [
+            claudePage(PLATFORM, "docs/ja/api/messages.md", { form: "shortest", hash: "#usage" }),
+            claudePage(PLATFORM, "docs/ja/api/messages.md", { query: true, queryItem: 3 }),
+            claudePage(PLATFORM, "docs", { form: "root", slash: true }),
+            claudePage(PLATFORM, "docs/about-claude/models", { form: "dot", query: true, hash: "#usage" }),
+            claudePage(PLATFORM, "docs/en/build-with-claude/overview", { form: "url", scheme: "HTTPS://", upperHost: true })
+          ]
+        }
+      },
+      {
+        name: "Claude docs files and paths outside the docs stay at the source site",
+        history: {
+          origin: originAt("claude:platform.claude.com/docs/en/api/messages"),
+          translated: translatedOnly("platform.claude.com/docs/en/api/messages", "platform.claude.com/docs/en/home"),
+          links: [
+            claudeAsset("images/docs/install.png", { form: "shortest", media: true }),
+            claudeAsset("docs/images/diagram", { form: "root", hash: "#usage" }),
+            claudeAsset("docs/files/sample.zip", { form: "detour", query: true }),
+            claudeAsset("pricing", { form: "root" }),
+            claudeAsset("", { form: "root", query: true, hash: "#usage" }),
+            claudePage(PLATFORM, "docs/ja/api/messages.md", { form: "shortest", media: true }),
+            outsideSpec(OUTSIDE.indexOf("https://code.claude.com/docs/en/overview"))
           ]
         }
       },
@@ -1121,6 +1294,26 @@ oracleProperty({
                 ...observation,
                 value: observation.value.map((href) => String(href).replace(/(https:\/\/blog\.github\.com\/[^?#]+)\//, "$1"))
               }
+            : observation
+        )
+    },
+    {
+      name: "leaving Claude docs links relative",
+      law: "link targets",
+      history: { fixed: "Claude docs links to pages of the same site" },
+      corrupt: (trace, plan) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" ? { ...observation, value: plan.links.map((link) => link.href) } : observation
+        )
+    },
+    {
+      name: "Claude API pages in the written language",
+      law: "link targets",
+      history: { fixed: "Claude API links read the language as en" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" && Array.isArray(observation.value)
+            ? { ...observation, value: observation.value.map((href) => String(href).replace("/docs/en/", "/docs/ja/")) }
             : observation
         )
     },

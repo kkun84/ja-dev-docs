@@ -10,7 +10,7 @@ import {
   unpublishable,
   type TranslationRecord
 } from "../core/record.ts"
-import { pageUrl, type PageRef } from "../core/source.ts"
+import { isTooLong, pageUrl, type PageRef } from "../core/source.ts"
 import { PageNotPublishable } from "./errors.ts"
 import { TranslationStore } from "./ports.ts"
 import { readOriginal } from "./read-original.ts"
@@ -29,13 +29,18 @@ interface PageSummary {
  * 1ページを訳し、訳文と記録を書く。
  *
  * 原文を取得し、骨組みを保ったまま文の断片だけをモデルで訳し、検査して組み立てる。
- * 訳せなかった断片が多いページは書かずに、`PageNotPublishable`で失敗する。
+ * 原文が長すぎるページと、訳せなかった断片が多いページは書かずに、`PageNotPublishable`で失敗する。
  */
 export const translatePage = Effect.fn("translatePage")(function* (ref: PageRef, chain: ReadonlyArray<string>) {
   const { source } = ref
   const original = yield* readOriginal(ref)
   const { text, variables, siteData } = original
   const translatedAt = isoTime(yield* Clock.currentTimeMillis)
+
+  // 長すぎるページは、解析も翻訳もしない。訳し直しても長さは変わらないので、列に戻さない。
+  if (isTooLong(text)) {
+    return yield* new PageNotPublishable({ reason: "the source is too long", retry: false })
+  }
 
   const plan = planPage(text, { seed: `${source.host}/${ref.path}/${translatedAt}`, variables, keybinding: siteData.keybinding })
   const { done, usedModel, steps } = yield* translateSegments(plan, chain)

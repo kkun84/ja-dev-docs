@@ -596,6 +596,90 @@
   align-self: start;
 }
 
+/* ClaudeとClaude APIのドキュメント: 左のナビゲーション、本文、右の「このページの内容」。題名の下に導入文。橙を差し色にする。 */
+.well-claude {
+  --bg: light-dark(#faf9f5, #1f1e1d);
+  --fg: light-dark(#141413, #f0eee6);
+  --muted: light-dark(#5e5d59, #b0aea5);
+  --border: light-dark(#e8e6dc, #3d3d3a);
+  --subtle: light-dark(#f0eee6, #262624);
+  --link: light-dark(#b0502f, #e08a6a);
+  --claude-accent: light-dark(#b0502f, #d97757);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans JP", "Hiragino Sans", sans-serif;
+}
+
+.origin-header-claude .origin-header-inner {
+  gap: 2rem;
+}
+
+.origin-header-claude .origin-mark {
+  color: var(--claude-accent);
+}
+
+.origin-header-claude .origin-brand-sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.layout-claude {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 46rem) 14rem;
+  gap: 2.5rem;
+  justify-content: center;
+  padding: 2rem 1.5rem 4rem;
+}
+
+.layout-claude .side-nav-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.layout-claude .nav-current {
+  color: var(--claude-accent);
+  font-weight: 500;
+}
+
+.layout-claude h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.layout-claude .lead {
+  margin: 0.75rem 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.layout-claude .markdown-body {
+  font-size: 1rem;
+}
+
+.layout-claude .markdown-body h2 {
+  margin-top: 2.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.layout-claude .markdown-body :not(pre) > code {
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  font-size: 0.875em;
+}
+
+.layout-claude .callout {
+  --callout: var(--claude-accent);
+}
+
+.layout-claude .page-toc {
+  position: sticky;
+  top: calc(var(--bar) + 1.5rem);
+  align-self: start;
+}
+
 /* 図は、描けるまでは書き方を出し、描いたら中央に置く。幅が足りなければ横に動かせる。 */
 .mermaid-diagram {
   margin: 1rem 0;
@@ -1406,12 +1490,14 @@
 /* 狭い画面では、目次を本文の上に寄せ、左のナビゲーションをボタンで開く引き出しにする。 */
 @media (max-width: 75rem) {
   .layout-vscode,
-  .layout-mermaid {
+  .layout-mermaid,
+  .layout-claude {
     grid-template-columns: 15rem minmax(0, 1fr);
   }
 
   .layout-vscode .page-toc,
-  .layout-mermaid .page-toc {
+  .layout-mermaid .page-toc,
+  .layout-claude .page-toc {
     display: none;
   }
 
@@ -1445,7 +1531,8 @@
   }
 
   .layout-vscode,
-  .layout-mermaid {
+  .layout-mermaid,
+  .layout-claude {
     display: block;
     padding: 1rem;
   }
@@ -1502,7 +1589,8 @@
   }
 
   .layout-vscode .nav-opener,
-  .layout-mermaid .nav-opener {
+  .layout-mermaid .nav-opener,
+  .layout-claude .nav-opener {
     margin-bottom: 1rem;
   }
 

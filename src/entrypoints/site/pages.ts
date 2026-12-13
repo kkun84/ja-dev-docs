@@ -185,9 +185,12 @@ const navOf = (site: Site, page: string): NavTree =>
 /** ナビゲーションの中の、ページまでの項目の並び。 */
 const trailOf = (nav: NavTree, page: string): ReadonlyArray<NavItem> => pathTo(nav.items, page)
 
-/** 訳した原文の版。原文のリポジトリのサイトはコミット、記事のサイトは記事の更新日。 */
+/**
+ * 訳した原文の版。原文のリポジトリのサイトはコミット、記事のサイトは記事の更新日。
+ * 更新日を出さないサイト(Claudeのドキュメント)は、原文を取得した日(訳した日)。
+ */
 interface SourceVersion {
-  readonly label: "原文のコミット" | "原文の更新日"
+  readonly label: "原文のコミット" | "原文の更新日" | "原文の取得日"
   /** 分からなければ`undefined`。 */
   readonly text: string | undefined
   readonly url: string | undefined
@@ -209,6 +212,10 @@ const DATE_LENGTH = 10
 const versionOf = (record: TranslationRecord): SourceVersion => {
   if (record.modifiedAt !== undefined) {
     return { label: "原文の更新日", text: record.modifiedAt.slice(0, DATE_LENGTH), url: undefined }
+  }
+
+  if (record.repo === undefined) {
+    return { label: "原文の取得日", text: record.translatedAt.slice(0, DATE_LENGTH), url: undefined }
   }
 
   const url = sourceFileUrl(record)
@@ -247,6 +254,8 @@ export interface Article {
   readonly flavor: Flavor
   /** 原文のサイトの名前。 */
   readonly source: string
+  /** 原文のサイトの、文書の入口のURL。 */
+  readonly home: string
   readonly title: string
   /** パンくずリストの最後に出す、短い題名。 */
   readonly shortTitle: string | undefined
@@ -285,6 +294,7 @@ export const articleOf = (site: Site, page: SitePage): Article => {
     id: page.id,
     flavor: flavorOf(hostOf(page.id)),
     source: hostLabel(hostOf(page.id)),
+    home: SOURCE_SITES.find((source) => source.host === hostOf(page.id))?.home ?? data.record.url,
     title: data.title,
     shortTitle: data.shortTitle,
     description: data.description,

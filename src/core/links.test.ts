@@ -17,13 +17,17 @@ const notes = at("https://code.visualstudio.com/updates/v1_147", "release-notes/
 const github = at("https://docs.github.com/en/copilot/x", "content/copilot/x.md")
 const mermaid = at("https://mermaid.js.org/syntax/flowchart.html", "docs/syntax/flowchart.md")
 const blog = at("https://blog.github.com/ai-and-ml/github-copilot/x/")
+const claude = at("https://claude.com/docs/connectors/overview")
+const api = at("https://platform.claude.com/docs/en/build-with-claude/overview")
 
 const translated = new Set([
   "mermaid.js.org/syntax/gantt",
   "code.visualstudio.com/docs/agents/quickstart",
   "code.visualstudio.com/updates/v1_146",
   "docs.github.com/en/copilot/y",
-  "blog.github.com/changelog/2026-12-11-y"
+  "blog.github.com/changelog/2026-12-11-y",
+  "claude.com/docs/plugins",
+  "platform.claude.com/docs/en/api/messages"
 ])
 
 const page = (href: string, origin = vscode): string => rewriteLink(href, origin, translated, false)
@@ -129,5 +133,31 @@ describe("rewriteLink", () => {
     expect(page("/", blog)).toBe("https://blog.github.com/")
     expect(media("/images/a.png", blog)).toBe("https://blog.github.com/images/a.png")
     expect(page("/wp-content/uploads/2026/12/a.png", blog)).toBe("https://blog.github.com/wp-content/uploads/2026/12/a.png")
+  })
+
+  it("Claudeのドキュメントのリンクは、訳があればこのサイトへ、無ければ原文のページのURLへ", () => {
+    expect(page("https://claude.com/docs/plugins#k", claude)).toBe("/claude.com/docs/plugins#k")
+    expect(page("/docs/plugins.md", claude)).toBe("/claude.com/docs/plugins")
+    expect(page("../plugins", claude)).toBe("/claude.com/docs/plugins")
+    expect(page("slack.md#k", claude)).toBe("https://claude.com/docs/connectors/slack#k")
+    expect(page("/docs/index.md", claude)).toBe("https://claude.com/docs")
+    expect(page("https://claude.com/pricing", claude)).toBe("https://claude.com/pricing")
+  })
+
+  it("Claude APIのドキュメントのリンクは、言語をenにまとめ、このサイトへ向けるときはplatformとtool以外のクエリを外す", () => {
+    expect(page("https://platform.claude.com/docs/en/api/messages?sdk_languages=http#body", api)).toBe(
+      "/platform.claude.com/docs/en/api/messages#body"
+    )
+    expect(page("https://platform.claude.com/docs/ja/api/messages.md")).toBe("/platform.claude.com/docs/en/api/messages")
+    expect(page("../api/messages", api)).toBe("/platform.claude.com/docs/en/api/messages")
+    expect(page("/docs/en/about-claude/models", api)).toBe("https://platform.claude.com/docs/en/about-claude/models")
+    expect(page("/docs", api)).toBe("https://platform.claude.com/docs/en/home")
+  })
+
+  it("Claudeのドキュメントの画像とドキュメントの外のパスは、解決したパスのまま原文のサイトへ", () => {
+    expect(media("/images/install.png", claude)).toBe("https://claude.com/images/install.png")
+    expect(page("../files/sample.zip?raw=1", api)).toBe("https://platform.claude.com/docs/en/files/sample.zip?raw=1")
+    expect(page("/pricing", api)).toBe("https://platform.claude.com/pricing")
+    expect(media("/docs/plugins", claude)).toBe("https://claude.com/docs/plugins")
   })
 })

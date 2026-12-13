@@ -4,7 +4,7 @@
 import type { RequestStatus } from "./queue.ts"
 
 /** リクエストを受け付けなかった理由。 */
-export type Rejection = "rate-limited" | "unsupported" | "not-ready" | "bot-check-failed" | "source-not-found" | "daily-limit"
+export type Rejection = "rate-limited" | "unsupported" | "not-ready" | "bot-check-failed" | "source-not-found" | "too-large" | "daily-limit"
 
 /** 理由ごとの、HTTPの状態コードと、読者に見せる文言。 */
 export const REJECTIONS: Readonly<Record<Rejection, { readonly status: number; readonly message: string }>> = {
@@ -13,6 +13,7 @@ export const REJECTIONS: Readonly<Record<Rejection, { readonly status: number; r
   "not-ready": { status: 503, message: "受付の準備ができていません" },
   "bot-check-failed": { status: 403, message: "確認に失敗しました。もう一度お試しください" },
   "source-not-found": { status: 404, message: "原文のページが見つかりません" },
+  "too-large": { status: 413, message: "原文が長すぎるので訳せないページです" },
   "daily-limit": { status: 429, message: "今日の受付の上限に達しました。明日もう一度お試しください" }
 }
 

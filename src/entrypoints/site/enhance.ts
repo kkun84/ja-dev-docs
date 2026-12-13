@@ -6,12 +6,14 @@ import { youtubeWatchUrl } from "../../core/presentation.ts"
 import { classesOf, elements, isElement, textOf } from "./hast.ts"
 
 /** 原文のサイトの種類。 */
-export type Flavor = "vscode" | "github" | "mermaid" | "blog"
+export type Flavor = "vscode" | "github" | "mermaid" | "blog" | "claude"
 
 const FLAVORS: ReadonlyMap<string, Flavor> = new Map([
   ["docs.github.com", "github"],
   ["mermaid.js.org", "mermaid"],
-  ["blog.github.com", "blog"]
+  ["blog.github.com", "blog"],
+  ["claude.com", "claude"],
+  ["platform.claude.com", "claude"]
 ])
 
 /** 原文のサイトのホスト名から、種類を決める。 */
@@ -35,7 +37,8 @@ const HEADING_LINK_LEVELS: Readonly<Record<Flavor, ReadonlySet<string>>> = {
   github: new Set(["h2", "h3", "h4", "h5", "h6"]),
   vscode: new Set(["h2", "h3", "h4"]),
   mermaid: new Set(["h2", "h3", "h4", "h5", "h6"]),
-  blog: new Set(["h2", "h3", "h4", "h5", "h6"])
+  blog: new Set(["h2", "h3", "h4", "h5", "h6"]),
+  claude: new Set(["h2", "h3", "h4", "h5", "h6"])
 }
 
 // 見出しの中身を、見出しへのリンクで包む。中にリンクがある見出しは、リンクが入れ子になるので包まない。

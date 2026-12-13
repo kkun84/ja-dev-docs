@@ -14,7 +14,7 @@ import type { Fetch } from "../../layers/http/fetch.ts"
 import { describeCause } from "../../services/errors.ts"
 import { dispatchIfQueued, requestStatus, requestTranslation, resolvePage } from "../../services/request.ts"
 import { layerFor, scheduledLayerFor } from "./layer.ts"
-import { apiNotFound, json, notFound, redirect, rejection, requestPage, unexpected } from "./response.ts"
+import { apiNotFound, json, notFound, officialRedirect, redirect, rejection, requestPage, unexpected } from "./response.ts"
 
 // リクエストの本文。読者のブラウザから来るので、形を確かめてから使う。
 const RequestBody = Schema.Struct({ page: Schema.optional(Schema.String), token: Schema.optional(Schema.String) })
@@ -73,19 +73,23 @@ const notFoundPage = Effect.fn("notFoundPage")(function* (url: URL, env: Env) {
 // 画面として開かれたか。画像やスクリプトとして読まれた、無いファイルには、画面を返さない。
 const wantsHtml = (request: Request): boolean => (request.headers.get("accept") ?? "").includes("text/html")
 
-const handlePage = (request: Request, url: URL, env: Env) => {
-  const reply = resolvePage(url.pathname)
+const handlePage = Effect.fn("handlePage")(function* (request: Request, url: URL, env: Env) {
+  const reply = yield* resolvePage(url.pathname)
 
   if (reply.kind === "redirect") {
-    return Effect.succeed(redirect(reply.location))
+    return redirect(reply.location)
+  }
+
+  if (reply.kind === "official") {
+    return officialRedirect(reply.location)
   }
 
   if (reply.kind === "untranslated") {
-    return untranslatedPage(url, reply.page, env)
+    return yield* untranslatedPage(url, reply.page, env)
   }
 
-  return wantsHtml(request) ? notFoundPage(url, env) : Effect.succeed(notFound())
-}
+  return wantsHtml(request) ? yield* notFoundPage(url, env) : notFound()
+})
 
 const route = Effect.fn("route")(function* (request: Request, env: Env) {
   const url = new URL(request.url)

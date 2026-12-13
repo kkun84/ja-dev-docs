@@ -414,7 +414,7 @@ describe("translatePage: GitHub Blogの記事", () => {
   const ARTICLE_URL = "https://blog.github.com/api/article/?pathname=%2Fchangelog%2F2026-12-11-sample%2F"
 
   // 原文のサイトが返す記事のJSONと同じ形の、テスト用の記事。文章はこのテストのために書いたもの。
-  const articles = {
+  const documents = {
     [ARTICLE_URL]: JSON.stringify({
       meta: {
         collection: "changelog",
@@ -432,7 +432,7 @@ describe("translatePage: GitHub Blogの記事", () => {
 
   it.effect("記事のJSONを訳し、記録には原文の更新日時を残す", () =>
     Effect.gen(function* () {
-      const { exit, record } = yield* run("https://github.blog/changelog/2026-12-11-sample/", { articles })
+      const { exit, record } = yield* run("https://github.blog/changelog/2026-12-11-sample/", { documents })
       const written = record.written.get("blog.github.com/changelog/2026-12-11-sample/gemini-3.5-flash-lite")
 
       expect(Exit.isSuccess(exit)).toBe(true)
@@ -452,7 +452,7 @@ describe("translatePage: GitHub Blogの記事", () => {
 
   it.effect("記事が無ければSourceNotFoundで失敗する", () =>
     Effect.gen(function* () {
-      const { exit, record } = yield* run("https://blog.github.com/changelog/missing/", { articles })
+      const { exit, record } = yield* run("https://blog.github.com/changelog/missing/", { documents })
 
       expect(failureOf(exit)).toStrictEqual(new SourceNotFound({ page: "blog.github.com/changelog/missing" }))
       expect(record.calls).toStrictEqual([])
@@ -461,9 +461,38 @@ describe("translatePage: GitHub Blogの記事", () => {
 
   it.effect("形の違うJSONはSourceUnavailableで失敗する", () =>
     Effect.gen(function* () {
-      const { exit } = yield* run("https://blog.github.com/changelog/2026-12-11-sample/", { articles: { [ARTICLE_URL]: "{}" } })
+      const { exit } = yield* run("https://blog.github.com/changelog/2026-12-11-sample/", { documents: { [ARTICLE_URL]: "{}" } })
 
       expect(failureOf(exit)).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+})
+
+describe("translatePage: Claudeのドキュメント", () => {
+  // 原文のサイトが出すMarkdownと同じ形の、テスト用のページ。文章はこのテストのために書いたもの。
+  const documents = {
+    "https://claude.com/docs/sample.md":
+      "---\nagent:\n  instructions: Use search.\n---\n\n> ## Documentation Index\n> Fetch the index.\n\n# Sample\n\n" +
+      "See [plugins](https://claude.com/docs/plugins/index.md).\n",
+    "https://claude.com/docs/long.md": `# Long\n\n${"Text. ".repeat(70_000)}\n`
+  }
+
+  it.effect("ページのMarkdownを、サイトに出ない部分を除いて訳す", () =>
+    Effect.gen(function* () {
+      const { exit, record } = yield* run("https://claude.com/docs/sample", { documents })
+      const written = record.written.get("claude.com/docs/sample/gemini-3.5-flash-lite")
+
+      expect(Exit.isSuccess(exit)).toBe(true)
+      expect(written?.markdown).toBe("# 訳Sample\n\n訳See [plugins](https://claude.com/docs/plugins).\n")
+    })
+  )
+
+  it.effect("原文が長すぎるページは、訳さずに、列に戻さない失敗にする", () =>
+    Effect.gen(function* () {
+      const { exit, record } = yield* run("https://claude.com/docs/long", { documents })
+
+      expect(failureOf(exit)).toStrictEqual(new PageNotPublishable({ reason: "the source is too long", retry: false }))
+      expect(record.calls).toStrictEqual([])
     })
   )
 })

@@ -128,5 +128,6 @@ describe("rewriteLink", () => {
     expect(page("../other/", blog)).toBe("https://blog.github.com/ai-and-ml/github-copilot/other/")
     expect(page("/", blog)).toBe("https://blog.github.com/")
     expect(media("/images/a.png", blog)).toBe("https://blog.github.com/images/a.png")
+    expect(page("/wp-content/uploads/2026/12/a.png", blog)).toBe("https://blog.github.com/wp-content/uploads/2026/12/a.png")
   })
 })

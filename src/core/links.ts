@@ -169,10 +169,11 @@ const resolveMermaid = (parts: Parts, target: Target): string => {
 }
 
 // GitHub Blogの原文は、サイトのパスを/始まりで指す。記事のURLは`/`で終わるので、相対パスは記事のURLを起点に解決する。
-// 画像などは原文のサイトから読む。記事として受け付けないパス(トップページなど)は、そのまま原文のサイトへ。
+// 画像などのファイル(拡張子のあるパス)と、記事として受け付けないパス(トップページなど)は、そのまま原文のサイトへ。
 const resolveBlog = (parts: Parts, target: Target): string => {
   const sitePath = normalizePath(parts.path.startsWith("/") ? parts.path : `${target.origin.page.path}/${parts.path}`)
-  const page = target.media ? undefined : target.origin.page.source.canonical(sitePath)
+  const isFile = /\.\w{2,5}$/.test(sitePath)
+  const page = target.media || isFile ? undefined : target.origin.page.source.canonical(sitePath)
 
   if (page === undefined) {
     return `https://${BLOG_HOST}/${sitePath}${parts.path.endsWith("/") && sitePath !== "" ? "/" : ""}${parts.query}${parts.hash}`

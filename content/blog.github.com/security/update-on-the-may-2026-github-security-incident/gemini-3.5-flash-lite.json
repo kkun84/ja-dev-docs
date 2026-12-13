@@ -1,0 +1,37 @@
+{
+  "url": "https://blog.github.com/security/update-on-the-may-2026-github-security-incident/",
+  "modifiedAt": "2026-12-10T22:01:44.000Z",
+  "translatedAt": "2026-12-13T07:53:58.899Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 87,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 87
+  },
+  "untranslated": [],
+  "headings": [
+    "Summary",
+    "What you should do",
+    "What happened",
+    "Detection",
+    "Timeline",
+    "How we responded",
+    "Impact to customers",
+    "What we're changing",
+    "Learnings to share"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 87,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 9.832
+    }
+  ]
+}

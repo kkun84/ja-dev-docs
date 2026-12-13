@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-10-programmatic-tool-calling-in-github-copilot/",
+  "modifiedAt": "2026-12-10T19:34:24.000Z",
+  "translatedAt": "2026-12-13T07:53:14.822Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 15,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 15
+  },
+  "untranslated": [],
+  "headings": [
+    "How it works",
+    "Opt in",
+    "Availability"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 15,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 2.299
+    }
+  ]
+}

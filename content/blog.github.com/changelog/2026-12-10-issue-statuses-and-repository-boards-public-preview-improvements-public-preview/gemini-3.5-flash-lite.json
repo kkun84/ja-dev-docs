@@ -1,0 +1,33 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-10-issue-statuses-and-repository-boards-public-preview-improvements-public-preview/",
+  "modifiedAt": "2026-12-10T19:43:04.000Z",
+  "translatedAt": "2026-12-13T07:53:21.288Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 17,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 17
+  },
+  "untranslated": [],
+  "headings": [
+    "Opt in to syncing issue status with project status",
+    "Hide Status columns on repository boards",
+    "Combined pinned saved views list",
+    "See which statuses close an issue",
+    "Let us know your feedback"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 17,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 33.495
+    }
+  ]
+}

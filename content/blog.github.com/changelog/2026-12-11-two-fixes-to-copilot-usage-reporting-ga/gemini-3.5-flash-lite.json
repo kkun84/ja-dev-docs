@@ -1,0 +1,46 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-11-two-fixes-to-copilot-usage-reporting-ga/",
+  "modifiedAt": "2026-12-12T00:11:13.000Z",
+  "translatedAt": "2026-12-13T07:54:12.849Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 20,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 20
+  },
+  "untranslated": [],
+  "headings": [
+    "What's new",
+    "Why this matters",
+    "Important notes",
+    "Coming in January"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 20,
+      "failed": [
+        {
+          "id": 9,
+          "errors": [
+            "missing"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 3.166
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.111
+    }
+  ]
+}

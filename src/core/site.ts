@@ -16,7 +16,9 @@ const HOST_LABELS: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "VS Code"],
   ["docs.github.com", "GitHub Docs"],
   ["mermaid.js.org", "Mermaid"],
-  ["blog.github.com", "GitHub Blog"]
+  ["blog.github.com", "GitHub Blog"],
+  ["claude.com", "Claude"],
+  ["platform.claude.com", "Claude API"]
 ])
 
 /** 読者に見せる、原文のサイトの名前。 */
@@ -26,10 +28,11 @@ export const hostLabel = (host: string): string => HOST_LABELS.get(host) ?? host
 export const hostOf = (id: string): string => id.split("/")[0] ?? ""
 
 // 節の深さ。VS Codeはdocs/agentsのように2階層、GitHub Docsはen/copilotのように2階層、Mermaidはsyntaxのように1階層。
-// GitHub Blogは、ai-and-mlのような記事の分類と、changelogの1階層。
+// GitHub Blogは、ai-and-mlのような記事の分類と、changelogの1階層。Claudeはdocs/pluginsのように2階層、Claude APIはdocs/en/apiのように3階層。
 const SECTION_DEPTHS: ReadonlyMap<string, number> = new Map([
   ["mermaid.js.org", 1],
-  ["blog.github.com", 1]
+  ["blog.github.com", 1],
+  ["platform.claude.com", 3]
 ])
 
 const SECTION_DEPTH = 2
@@ -45,7 +48,9 @@ const HOST_HOMES: ReadonlyMap<string, string> = new Map([
   ["code.visualstudio.com", "https://code.visualstudio.com/docs"],
   ["docs.github.com", "https://docs.github.com/en"],
   ["mermaid.js.org", "https://mermaid.js.org/intro/"],
-  ["blog.github.com", "https://blog.github.com/"]
+  ["blog.github.com", "https://blog.github.com/"],
+  ["claude.com", "https://claude.com/docs"],
+  ["platform.claude.com", "https://platform.claude.com/docs/en/home"]
 ])
 
 /** 対象の原文のサイト。読者に見せる名前と、文書の入口のURL。 */
@@ -552,10 +557,15 @@ const MERMAID_RIGHTS: Rights = {
 // GitHub Blogは、どの記事も「© GitHub, Inc.」とだけ示し、ライセンスを示していない。
 const BLOG_RIGHTS: Rights = { author: "GitHub, Inc.", license: undefined }
 
+// ClaudeとClaude APIのドキュメントは、どのページも「© Anthropic PBC」とだけ示し、ライセンスを示していない。
+const ANTHROPIC_RIGHTS: Rights = { author: "Anthropic PBC", license: undefined }
+
 const RIGHTS: ReadonlyMap<string, Rights> = new Map([
   ["docs.github.com", GITHUB_RIGHTS],
   ["mermaid.js.org", MERMAID_RIGHTS],
-  ["blog.github.com", BLOG_RIGHTS]
+  ["blog.github.com", BLOG_RIGHTS],
+  ["claude.com", ANTHROPIC_RIGHTS],
+  ["platform.claude.com", ANTHROPIC_RIGHTS]
 ])
 
 /** 原文のURLから、帰属表示に出す原文の権利を決める。 */

@@ -1,11 +1,11 @@
 import { Effect, type Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { articleMarkdown, decodeArticle, prepareBlog } from "./blog.ts"
+import { articleDocument, prepareBlog } from "./blog.ts"
 
 // 原文のサイトが返す記事のJSONと同じ形の、テスト用の記事。文章はこのテストのために書いたもの。
 const article = (meta: Readonly<Record<string, Schema.Json>>, body: string) =>
   Effect.runSync(
-    decodeArticle(
+    articleDocument(
       JSON.stringify({
         meta: {
           collection: "blog",
@@ -22,20 +22,18 @@ const article = (meta: Readonly<Record<string, Schema.Json>>, body: string) =>
     )
   )
 
-describe("articleMarkdown", () => {
+describe("articleDocument", () => {
   it("題名と導入文をフロントマターに移し、本文の先頭の題名の見出しと導入文の段落を除く", () => {
-    const markdown = articleMarkdown(
-      article(
-        {
-          authors: [
-            { handle: "a", name: "Ada" },
-            { handle: "b", name: "Bob" }
-          ],
-          categories: [{ slug: "news-insights", name: "News & insights", subcategory: { slug: "product", name: "Product" } }]
-        },
-        "# Sample title\n\nSample intro.\n\nFirst paragraph.\n"
-      )
-    )
+    const markdown = article(
+      {
+        authors: [
+          { handle: "a", name: "Ada" },
+          { handle: "b", name: "Bob" }
+        ],
+        categories: [{ slug: "news-insights", name: "News & insights", subcategory: { slug: "product", name: "Product" } }]
+      },
+      "# Sample title\n\nSample intro.\n\nFirst paragraph.\n"
+    ).text
 
     expect(markdown).toBe(
       [
@@ -54,29 +52,31 @@ describe("articleMarkdown", () => {
   })
 
   it("変更履歴の記事は、種類とラベルを訳さないキーにする", () => {
-    const markdown = articleMarkdown(
-      article(
-        {
-          collection: "changelog",
-          intro: null,
-          authors: [],
-          changeTypes: [{ slug: "new-releases", name: "Release" }],
-          labels: [
-            { slug: "copilot", name: "Copilot" },
-            { slug: "actions", name: "Actions" }
-          ]
-        },
-        "# Sample title\n\nBody.\n"
-      )
-    )
+    const markdown = article(
+      {
+        collection: "changelog",
+        intro: null,
+        authors: [],
+        changeTypes: [{ slug: "new-releases", name: "Release" }],
+        labels: [
+          { slug: "copilot", name: "Copilot" },
+          { slug: "actions", name: "Actions" }
+        ]
+      },
+      "# Sample title\n\nBody.\n"
+    ).text
 
     expect(markdown).toContain('changeType: "Release"\nlabels: "Copilot, Actions"\n---\nBody.\n')
     expect(markdown).not.toContain("intro:")
     expect(markdown).not.toContain("author:")
   })
 
+  it("記事の最後の更新日時を、原文のどの版から訳したかとして返す", () => {
+    expect(article({}, "# Sample title\n\nBody.\n").modifiedAt).toBe("2026-12-12T01:00:00.000Z")
+  })
+
   it("導入文が本文の最初の段落と違えば、本文に残す", () => {
-    expect(articleMarkdown(article({}, "# Sample title\n\nAnother start.\n"))).toMatch(/---\nAnother start\.\n$/)
+    expect(article({}, "# Sample title\n\nAnother start.\n").text).toMatch(/---\nAnother start\.\n$/)
   })
 })
 

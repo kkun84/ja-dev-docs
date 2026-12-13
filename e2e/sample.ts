@@ -1,6 +1,6 @@
 // 本文の部品を確かめる見本のページ。訳文を作る側との取り決めの形で書いた本文を、本物と同じ手順で描画する。
 // 見本はビルドしたサイトに入れず、テストの中でWorkerの場所に答えて出す。島のJSとCSSは、ビルドしたサイトのものを読む。
-import { Effect } from "effect"
+import { Effect, Match } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { childPagesMarkdown } from "../src/core/presentation.ts"
 import { changelogMonths, rightsOf, type BlogMeta, type ChangelogEntry, type ChildEntry } from "../src/core/site.ts"
@@ -15,7 +15,8 @@ export const SAMPLE_PATHS = {
   github: "/docs.github.com/en/e2e-sample/components/",
   vscode: "/code.visualstudio.com/docs/e2e-sample/components/",
   mermaid: "/mermaid.js.org/e2e-sample/components/",
-  blog: "/blog.github.com/changelog/e2e-sample/"
+  blog: "/blog.github.com/changelog/e2e-sample/",
+  claude: "/claude.com/docs/e2e-sample/components/"
 } as const
 
 /** 見本のGitHub Changelogの一覧の場所。ビルドしたサイトに無い場所にする。 */
@@ -68,6 +69,7 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
         id: SAMPLE_PATHS[flavor].slice(1, -1),
         flavor,
         source: "見本",
+        home: url,
         title: "部品の見本",
         shortTitle: undefined,
         description: undefined,
@@ -89,10 +91,11 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
               rights: rightsOf(url),
               model: "E2E",
               date: "2026-12-01",
-              version:
-                flavor === "blog"
-                  ? { label: "原文の更新日", text: "2026-12-01", url: undefined }
-                  : { label: "原文のコミット", text: undefined, url: undefined }
+              version: Match.value(flavor).pipe(
+                Match.when("blog", () => ({ label: "原文の更新日" as const, text: "2026-12-01", url: undefined })),
+                Match.when("claude", () => ({ label: "原文の取得日" as const, text: "2026-12-01", url: undefined })),
+                Match.orElse(() => ({ label: "原文のコミット" as const, text: undefined, url: undefined }))
+              )
             }
           }
         ]

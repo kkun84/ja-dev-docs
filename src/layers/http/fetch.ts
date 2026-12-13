@@ -7,23 +7,39 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 /** 応答を待つ時間の上限を付ける。 */
 export const withTimeout = (init: RequestInit, millis: number): RequestInit => ({ ...init, signal: AbortSignal.timeout(millis) })
 
-const NOT_FOUND = 404
+/** 原文が無いことを示す応答の状態。 */
+export const NOT_FOUND = 404
 
-/** 本文を文字列で読む。404は`None`にし、ほかの失敗はSourceUnavailableにする。 */
-export const readOptionalText = (fetch: Fetch, url: string, init: RequestInit) =>
+/**
+ * 応答の本文を`read`で読む。`read`が`None`を返した応答は、`absent`が受け入れる状態なら原文が無いとして`None`にし、
+ * ほかはSourceUnavailableにする。
+ */
+export const readOptional = (
+  fetch: Fetch,
+  url: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<Option.Option<string>>,
+  absent: (status: number) => boolean
+) =>
   Effect.tryPromise({
     try: async () => {
       const response = await fetch(url, init)
 
-      return { status: response.status, body: response.ok ? Option.some(await response.text()) : Option.none<string>() }
+      return { status: response.status, body: await read(response) }
     },
     catch: (error) => new SourceUnavailable({ url, detail: String(error) })
   }).pipe(
-    Effect.flatMap(({ status, body }) => {
-      if (status === NOT_FOUND) {
-        return Effect.succeed(Option.none<string>())
-      }
+    Effect.flatMap(({ status, body }) =>
+      Option.isSome(body) || absent(status) ? Effect.succeed(body) : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
+    )
+  )
 
-      return Option.isSome(body) ? Effect.succeed(body) : Effect.fail(new SourceUnavailable({ url, detail: `HTTP ${status}` }))
-    })
+/** 本文を文字列で読む。404は`None`にし、ほかの失敗はSourceUnavailableにする。 */
+export const readOptionalText = (fetch: Fetch, url: string, init: RequestInit) =>
+  readOptional(
+    fetch,
+    url,
+    init,
+    async (response) => (response.ok ? Option.some(await response.text()) : Option.none()),
+    (status) => status === NOT_FOUND
   )

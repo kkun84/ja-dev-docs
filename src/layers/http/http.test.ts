@@ -4,7 +4,7 @@ import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
 import {
   BotCheck,
-  SourceArticles,
+  SourceDocuments,
   SourceFeeds,
   SourceRepository,
   SourceSite,
@@ -14,7 +14,7 @@ import {
 import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
-import { sourceArticlesLayer } from "./source-articles.ts"
+import { sourceDocumentsLayer } from "./source-documents.ts"
 import { sourceFeedsLayer } from "./source-feeds.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
 import { sourceSiteLayer } from "./source-site.ts"
@@ -132,30 +132,68 @@ describe("sourceRepositoryLayer", () => {
   )
 })
 
-const articlesOf = (fetch: Fetch) =>
-  SourceArticles.use((articles) => Effect.succeed(articles)).pipe(Effect.provide(sourceArticlesLayer(fetch)))
+const documentsOf = (fetch: Fetch) =>
+  SourceDocuments.use((documents) => Effect.succeed(documents)).pipe(Effect.provide(sourceDocumentsLayer(fetch)))
 
-describe("sourceArticlesLayer", () => {
+describe("sourceDocumentsLayer", () => {
   const URL = "https://blog.github.com/api/article/?pathname=%2Fx%2F"
+  const MARKDOWN = "https://platform.claude.com/docs/ja/x.md"
 
-  it.effect("記事のJSONを返す。記事が無ければNone", () =>
+  it.effect("ファイルの中身を返す。ファイルが無ければNone", () =>
     Effect.gen(function* () {
       const { fetch, sent } = fakeFetch(text('{"meta":{}}'), text("Not Found", 404))
-      const articles = yield* articlesOf(fetch)
+      const documents = yield* documentsOf(fetch)
 
-      expect(yield* articles.read(URL)).toStrictEqual(Option.some('{"meta":{}}'))
-      expect(yield* articles.read(URL)).toStrictEqual(Option.none())
-      expect(headerOf(sent[0], "accept")).toBe("application/json")
+      expect(yield* documents.read(URL)).toStrictEqual(Option.some('{"meta":{}}'))
+      expect(yield* documents.read(URL)).toStrictEqual(Option.none())
+      expect(headerOf(sent[0], "accept")).toBe("application/json, text/markdown")
     })
   )
 
   it.effect("404以外の失敗と、応答が無いことは、SourceUnavailableにする", () =>
     Effect.gen(function* () {
-      const failing = yield* articlesOf(fakeFetch(text("oops", 503)).fetch)
-      const offline = yield* articlesOf(fakeFetch().fetch)
+      const failing = yield* documentsOf(fakeFetch(text("oops", 503)).fetch)
+      const offline = yield* documentsOf(fakeFetch().fetch)
 
       expect(yield* Effect.flip(failing.read(URL))).toStrictEqual(new SourceUnavailable({ url: URL, detail: "HTTP 503" }))
       expect(yield* Effect.flip(offline.read(URL))).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+
+  it.effect("先頭だけを読むときは、4096バイトまでで読むのをやめ、転送は追わない", () =>
+    Effect.gen(function* () {
+      // 1000バイトずつ100回に分けて届く本文。
+      let pulled = 0
+
+      const chunks = () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull: (controller) => {
+              pulled += 1
+              controller.enqueue(new TextEncoder().encode("a".repeat(1000)))
+
+              if (pulled === 100) {
+                controller.close()
+              }
+            }
+          })
+        )
+
+      const { fetch, sent } = fakeFetch(chunks, text("", 308), text("Not Found", 404))
+      const documents = yield* documentsOf(fetch)
+
+      expect(yield* documents.readStart(MARKDOWN)).toStrictEqual(Option.some("a".repeat(5000)))
+      expect(yield* documents.readStart(MARKDOWN)).toStrictEqual(Option.none())
+      expect(yield* documents.readStart(MARKDOWN)).toStrictEqual(Option.none())
+      expect(sent[0]?.init?.redirect).toBe("manual")
+    })
+  )
+
+  it.effect("先頭だけを読むときも、404と転送以外の失敗は、SourceUnavailableにする", () =>
+    Effect.gen(function* () {
+      const failing = yield* documentsOf(fakeFetch(text("oops", 503)).fetch)
+
+      expect(yield* Effect.flip(failing.readStart(MARKDOWN))).toStrictEqual(new SourceUnavailable({ url: MARKDOWN, detail: "HTTP 503" }))
     })
   )
 })

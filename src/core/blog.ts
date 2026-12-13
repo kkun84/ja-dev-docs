@@ -4,7 +4,7 @@
  * 原文のサイトは、記事ごとに、題名などの情報と本文のMarkdownをJSONで返す。
  * 題名と導入文はフロントマターの訳すキーにし、表示にだけ使う情報は訳さないキーにする。
  */
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 const NamedSchema = Schema.Struct({ slug: Schema.String, name: Schema.String })
 
@@ -29,8 +29,7 @@ const ArticleSchema = Schema.Struct({
 /** 原文のサイトが返す、記事1つのJSON。 */
 type Article = typeof ArticleSchema.Type
 
-/** 記事のJSONを読む。 */
-export const decodeArticle = Schema.decodeUnknownEffect(Schema.fromJsonString(ArticleSchema))
+const decodeArticle = Schema.decodeUnknownEffect(Schema.fromJsonString(ArticleSchema))
 
 /** 複数の名前を、フロントマターの1つの値にするときの区切り。 */
 export const NAME_SEPARATOR = ", "
@@ -57,7 +56,7 @@ const names = (items: ReadonlyArray<{ readonly name: string }> | undefined): str
  * `title`と`intro`は訳すキー。`collection`(記事の種類)、`published`(公開日時)、`author`、`category`、`subcategory`、
  * `changeType`(変更履歴の種類)、`labels`は、原文のサイトと同じく題名の周りに出すための、訳さないキー。
  */
-export const articleMarkdown = (article: Article): string => {
+const articleMarkdown = (article: Article): string => {
   const { meta } = article
   const intro = meta.intro ?? undefined
   const category = meta.categories?.[0]
@@ -76,6 +75,10 @@ export const articleMarkdown = (article: Article): string => {
 
   return `---\n${front.join("\n")}\n---\n${stripLead(article.body, intro)}`
 }
+
+/** 記事のJSONを読み、訳す原文と、記事の最後の更新日時にする。 */
+export const articleDocument = (body: string) =>
+  decodeArticle(body).pipe(Effect.map((article) => ({ text: articleMarkdown(article), modifiedAt: article.meta.modifiedAt })))
 
 // 原文のサイトだけの、行動を促す囲み(`> [!CTA]`)の目印の行。
 const CTA_LINE = /^([ \t]*)>[ \t]?\[!CTA\][ \t]*\n(?=\1>)/gm

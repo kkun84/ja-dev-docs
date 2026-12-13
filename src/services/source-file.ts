@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect"
 import type { PageRef } from "../core/source.ts"
-import { SourceArticles, SourceRepository } from "./ports.ts"
+import { SourceDocuments, SourceRepository } from "./ports.ts"
 
 // 原文のファイルがあるかどうかだけを扱う。WorkerはMarkdownの解析を読み込まずに、これだけを使う。
 
@@ -19,13 +19,16 @@ export const readFirst = Effect.fn("readFirst")(function* (repo: string, revisio
   return Option.none<{ readonly file: string; readonly text: string }>()
 })
 
-/** ページの原文が、原文のリポジトリか原文のサイトの記事にあるか。打ち間違いのURLを列に入れないために確かめる。 */
-export const sourceExists = Effect.fn("sourceExists")(function* (ref: PageRef) {
+/**
+ * ページの原文を、原文のリポジトリか、原文のサイトがページごとに出すファイルから読む。無ければ`None`。
+ * 打ち間違いのURLと、長すぎるページを列に入れないために確かめる。
+ */
+export const readSourceFile = Effect.fn("readSourceFile")(function* (ref: PageRef) {
   const { source } = ref
 
-  if (source.kind === "article") {
-    return Option.isSome(yield* (yield* SourceArticles).read(source.articleUrl(ref.path)))
+  if (source.kind === "document") {
+    return yield* (yield* SourceDocuments).read(source.documentUrl(ref.path))
   }
 
-  return Option.isSome(yield* readFirst(source.repo, source.branch, source.candidates(ref.path)))
+  return Option.map(yield* readFirst(source.repo, source.branch, source.candidates(ref.path)), (found) => found.text)
 })

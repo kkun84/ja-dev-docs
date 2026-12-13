@@ -12,6 +12,15 @@ const serve = async (page: Page, flavor: keyof typeof SAMPLE_PATHS, html: string
   )
 }
 
+// ライセンスの無い原文の帰属表示。原文の著作権者と、どの原文から訳したかを出し、ライセンスは出さない。
+const expectRightsWithoutLicense = async (page: Page, author: string, version: string): Promise<void> => {
+  const attribution = page.locator(".attribution").first()
+
+  await expect(attribution).toContainText(`原文の著作権は${author}にあります。`)
+  await expect(attribution).toContainText(version)
+  await expect(attribution).not.toContainText("ライセンス")
+}
+
 // 見本の本文を描画して出し、開く。`search`はURLのクエリかハッシュ。
 const open = async (page: Page, flavor: keyof typeof SAMPLE_PATHS, markdown: string, search = ""): Promise<void> => {
   await serve(page, flavor, await samplePage(flavor, markdown))
@@ -525,10 +534,22 @@ test.describe("GitHub Blogの記事", () => {
     await expect(page.locator(".blog-byline")).toContainText("December 11, 2026")
     await expect(page.locator(".blog-change-type")).toHaveText("Release")
     await expect(page.locator(".blog-labels li")).toHaveText(["Copilot"])
-    const attribution = page.locator(".attribution").first()
-    await expect(attribution).toContainText("原文の著作権はGitHub, Inc.にあります。")
-    await expect(attribution).toContainText("原文の更新日: 2026-12-01。")
-    await expect(attribution).not.toContainText("ライセンス")
+    await expectRightsWithoutLicense(page, "GitHub, Inc.", "原文の更新日: 2026-12-01。")
+    expect(await axeViolations(page)).toStrictEqual([])
+  })
+})
+
+test.describe("Claudeのドキュメント", () => {
+  test("原文のサイトのヘッダーと題名の下の導入文を出し、帰属表示には著作権者と原文の取得日を出す", async ({ page }) => {
+    const html = await samplePage("claude", "## 節\n\n> [!NOTE]\n> 補足。\n", { lead: "見本の**導入文**。" })
+
+    await serve(page, "claude", html)
+    await page.goto(SAMPLE_PATHS.claude)
+
+    await expect(page.getByRole("navigation", { name: "見本のサイト" })).toBeVisible()
+    await expect(page.getByTestId("lead").locator("strong")).toHaveText("導入文")
+    await expect(page.locator(".callout")).toContainText("補足。")
+    await expectRightsWithoutLicense(page, "Anthropic PBC", "原文の取得日: 2026-12-01。")
     expect(await axeViolations(page)).toStrictEqual([])
   })
 })

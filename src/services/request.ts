@@ -1,8 +1,8 @@
 import { Effect, Option } from "effect"
 import { PUBLISHED_REPLY, statusReply, type Rejection, type StatusReply } from "../core/reply.ts"
-import { pageId, parsePageUrl, parseSitePath, type PageRef } from "../core/source.ts"
-import { BotCheck, PublishedPages, RateLimiter, RequestQueue, WorkflowDispatcher } from "./ports.ts"
-import { sourceExists } from "./source-file.ts"
+import { isTooLong, japaneseOf, officialPageOfSitePath, pageId, parsePageUrl, parseSitePath, type PageRef } from "../core/source.ts"
+import { BotCheck, PublishedPages, RateLimiter, RequestQueue, SourceDocuments, WorkflowDispatcher } from "./ports.ts"
+import { readSourceFile } from "./source-file.ts"
 
 /** 翻訳リクエストの入力。読者のブラウザから来るので、どれも信用しない。 */
 interface TranslationRequest {
@@ -23,10 +23,15 @@ const rejected = (reason: Rejection): RequestReply => ({ kind: "rejected", reaso
 
 const currentStatus = (page: string) => RequestQueue.use((queue) => queue.status(page)).pipe(Effect.map(Option.getOrUndefined))
 
-// 列に入れてよいページか。打ち間違いなど、原文のリポジトリに無いページは列に入れない。
-// 前にリクエストされたページは、そのときに確かめてあるので、確かめ直さない。
-const isKnownPage = Effect.fn("isKnownPage")(function* (ref: PageRef) {
-  return (yield* currentStatus(idOf(ref))) !== undefined || (yield* sourceExists(ref))
+// 列に入れてはいけないページなら、その理由。打ち間違いなどで原文が無いページと、原文が長すぎるページは列に入れない。
+const sourceProblem = Effect.fn("sourceProblem")(function* (ref: PageRef) {
+  const text = yield* readSourceFile(ref)
+
+  if (Option.isNone(text)) {
+    return "source-not-found" as const
+  }
+
+  return isTooLong(text.value) ? ("too-large" as const) : undefined
 })
 
 const enqueue = Effect.fn("enqueue")(function* (ref: PageRef) {
@@ -36,8 +41,11 @@ const enqueue = Effect.fn("enqueue")(function* (ref: PageRef) {
     return { kind: "accepted", reply: PUBLISHED_REPLY } satisfies RequestReply
   }
 
-  if (!(yield* isKnownPage(ref))) {
-    return rejected("source-not-found")
+  // 前にリクエストされたページは、そのときに確かめてあるので、確かめ直さない。
+  const problem = (yield* currentStatus(page)) === undefined ? yield* sourceProblem(ref) : undefined
+
+  if (problem !== undefined) {
+    return rejected(problem)
   }
 
   if (!(yield* (yield* RequestQueue).add(page))) {
@@ -96,19 +104,37 @@ type PageReply =
   | { readonly kind: "redirect"; readonly location: string }
   /** まだ訳が無い。翻訳をリクエストする画面を返す。 */
   | { readonly kind: "untranslated"; readonly page: string }
+  /** 原文のサイトに公式の日本語版がある。そこへ移す。 */
+  | { readonly kind: "official"; readonly location: string }
+
+// 原文のページに公式の日本語版があれば、その案内先。日本語版の有無は、日本語版のファイルの先頭を読んで確かめる。
+const officialPageOfRef = Effect.fn("officialPageOfRef")(function* (ref: PageRef) {
+  const japanese = japaneseOf(ref)
+  const start = japanese === undefined ? Option.none<string>() : yield* (yield* SourceDocuments).readStart(japanese.check)
+
+  return japanese !== undefined && Option.isSome(start) && japanese.isJapanese(start.value) ? japanese.page : undefined
+})
 
 /** このサイトのURLのパスから、どう答えるかを決める。訳があるページは静的ファイルとして先に配信されるので、ここには来ない。 */
-export const resolvePage = (pathname: string): PageReply => {
+export const resolvePage = Effect.fn("resolvePage")(function* (pathname: string) {
   const ref = parseSitePath(pathname)
 
   if (ref === undefined) {
-    return { kind: "not-found" }
+    const official = officialPageOfSitePath(pathname)
+
+    return (official === undefined ? { kind: "not-found" } : { kind: "official", location: official }) satisfies PageReply
   }
 
   const page = idOf(ref)
 
-  return pathname === `/${page}` ? { kind: "untranslated", page } : { kind: "redirect", location: `/${page}` }
-}
+  if (pathname !== `/${page}`) {
+    return { kind: "redirect", location: `/${page}` } satisfies PageReply
+  }
+
+  const official = yield* officialPageOfRef(ref)
+
+  return (official === undefined ? { kind: "untranslated", page } : { kind: "official", location: official }) satisfies PageReply
+})
 
 /**
  * 順番待ちのページが残っていれば、翻訳のワークフローを起動する。Workerの定期実行から呼ぶ。

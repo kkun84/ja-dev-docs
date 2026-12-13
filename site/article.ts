@@ -11,7 +11,7 @@ import { CHANGELOG_DIRECTORY, type Article, type SiteChangelogMonth as Changelog
 import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
-import { BLOG_HOME, BlogHeader, GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
+import { BLOG_HOME, BlogHeader, ClaudeHeader, GithubHeader, MermaidHeader, VscodeHeader } from "./origin-header.ts"
 
 type Variant = Article["variants"][number]
 
@@ -240,7 +240,8 @@ const Approved = <M>(h: Html.H<M>, article: Article) =>
 const Content = <M, C extends View.Children<M, never>>(h: Html.H<M>, children: C) =>
   h.main.class("content").attr("id", "main").children(h.article.attr("data-pagefind-body", "").children(children))
 
-// VS CodeとMermaid(VitePress)は、どちらも左のナビゲーション、本文、右の「このページの内容」の3列。見た目はCSSで分ける。
+// VS Code、Mermaid(VitePress)、Claudeのドキュメントは、どれも左のナビゲーション、本文、右の「このページの内容」の3列。
+// 見た目はCSSで分ける。Claudeのドキュメントだけは、原文のサイトと同じく題名の下に導入文を出す。
 const sidebarView = <M>(h: Html.H<M>, article: Article) =>
   h.div.class(`layout layout-${article.flavor}`).children(
     NavOpener(h, article.nav.title),
@@ -249,7 +250,13 @@ const sidebarView = <M>(h: Html.H<M>, article: Article) =>
         .attr("aria-label", "トピック")
         .children(h.h2.class("side-nav-title").children(article.nav.title), NavList(h, article.nav, article.id, article.trail))
     ]),
-    Content(h, [h.h1.children(article.title), ...(ReleaseInfo(h, article) ?? []), ...Variants(h, article), Approved(h, article)]),
+    Content(h, [
+      h.h1.children(article.title),
+      article.flavor === "claude" ? Lead(h, article) : null,
+      ...(ReleaseInfo(h, article) ?? []),
+      ...Variants(h, article),
+      Approved(h, article)
+    ]),
     h.aside
       .class("page-toc")
       .attr("data-pagefind-ignore", "all")
@@ -420,6 +427,10 @@ const originOf = <M>(h: Html.H<M>, article: Article) => {
 
   if (article.flavor === "blog") {
     return [BlogHeader(h), blogView(h, article)]
+  }
+
+  if (article.flavor === "claude") {
+    return [ClaudeHeader(h, { label: article.source, home: article.home }), sidebarView(h, article)]
   }
 
   return [article.flavor === "mermaid" ? MermaidHeader(h) : VscodeHeader(h), sidebarView(h, article)]

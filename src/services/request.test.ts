@@ -54,12 +54,22 @@ describe("requestTranslation", () => {
 
   it.effect("GitHub Blogの記事は、記事のJSONがあれば列に入れる。無ければ受け付けない", () =>
     Effect.gen(function* () {
-      const articles = { "https://blog.github.com/api/article/?pathname=%2Fchangelog%2Fx%2F": "{}" }
-      const known = yield* run({ articles }, requestTranslation({ ...request, page: "https://github.blog/changelog/x/" }))
-      const missing = yield* run({ articles }, requestTranslation({ ...request, page: "https://github.blog/changelog/y/" }))
+      const documents = { "https://blog.github.com/api/article/?pathname=%2Fchangelog%2Fx%2F": "{}" }
+      const known = yield* run({ documents }, requestTranslation({ ...request, page: "https://github.blog/changelog/x/" }))
+      const missing = yield* run({ documents }, requestTranslation({ ...request, page: "https://github.blog/changelog/y/" }))
 
       expect(known.result).toMatchObject({ kind: "accepted" })
       expect(missing.result).toStrictEqual({ kind: "rejected", reason: "source-not-found" })
+    })
+  )
+
+  it.effect("原文が長すぎるページは受け付けない", () =>
+    Effect.gen(function* () {
+      const documents = { "https://claude.com/docs/long.md": "a".repeat(400_001) }
+      const { result, record } = yield* run({ documents }, requestTranslation({ ...request, page: "https://claude.com/docs/long" }))
+
+      expect(result).toStrictEqual({ kind: "rejected", reason: "too-large" })
+      expect(record.dispatches).toBe(0)
     })
   )
 
@@ -143,24 +153,64 @@ describe("requestStatus", () => {
 })
 
 describe("resolvePage", () => {
-  it("正規の形のURLには、翻訳をリクエストする画面を返す", () => {
-    expect(resolvePage(`/${PAGE}`)).toStrictEqual({ kind: "untranslated", page: PAGE })
-  })
+  const resolve = (pathname: string, documents: TestOptions["documents"] = {}) =>
+    resolvePage(pathname).pipe(Effect.provide(testLayer({ files, documents })))
 
-  it.each([
-    [`/https://${PAGE}`],
-    [`/https:/${PAGE}`],
-    [`/${PAGE}/`],
-    ["/https%3A%2F%2Fcode.visualstudio.com%2Fdocs%2Fa"],
-    ["/code.visualstudio.com/docs/a.md"]
-  ])("%sは正規の形へ移す", (pathname) => {
-    expect(resolvePage(pathname)).toStrictEqual({ kind: "redirect", location: `/${PAGE}` })
-  })
+  it.effect("正規の形のURLには、翻訳をリクエストする画面を返す", () =>
+    Effect.gen(function* () {
+      expect(yield* resolve(`/${PAGE}`)).toStrictEqual({ kind: "untranslated", page: PAGE })
+    })
+  )
 
-  it("対象外のURLは見つからないと答える", () => {
-    expect(resolvePage("/favicon.ico")).toStrictEqual({ kind: "not-found" })
-    expect(resolvePage("/docs.github.com/en/enterprise-server@3.10/x")).toStrictEqual({ kind: "not-found" })
-  })
+  it.effect.each([
+    `/https://${PAGE}`,
+    `/https:/${PAGE}`,
+    `/${PAGE}/`,
+    "/https%3A%2F%2Fcode.visualstudio.com%2Fdocs%2Fa",
+    "/code.visualstudio.com/docs/a.md"
+  ])("%sは正規の形へ移す", (pathname) =>
+    Effect.gen(function* () {
+      expect(yield* resolve(pathname)).toStrictEqual({ kind: "redirect", location: `/${PAGE}` })
+    })
+  )
+
+  it.effect("対象外のURLは見つからないと答える", () =>
+    Effect.gen(function* () {
+      expect(yield* resolve("/favicon.ico")).toStrictEqual({ kind: "not-found" })
+      expect(yield* resolve("/docs.github.com/en/enterprise-server@3.10/x")).toStrictEqual({ kind: "not-found" })
+    })
+  )
+
+  it.effect("Claude APIのドキュメントは、公式の日本語版があればそこへ移し、無ければ翻訳をリクエストする画面を返す", () =>
+    Effect.gen(function* () {
+      const documents = {
+        "https://platform.claude.com/docs/ja/x.md": "---\nurl: https://platform.claude.com/docs/ja/x\n---\n",
+        "https://platform.claude.com/docs/ja/y.md": "---\nurl: https://platform.claude.com/docs/en/y\n---\n"
+      }
+
+      expect(yield* resolve("/platform.claude.com/docs/en/x", documents)).toStrictEqual({
+        kind: "official",
+        location: "https://platform.claude.com/docs/ja/x"
+      })
+      expect(yield* resolve("/platform.claude.com/docs/en/y", documents)).toStrictEqual({
+        kind: "untranslated",
+        page: "platform.claude.com/docs/en/y"
+      })
+    })
+  )
+
+  it.effect("Claude Codeのドキュメントとヘルプセンターは、訳さずに公式の日本語版へ移す", () =>
+    Effect.gen(function* () {
+      expect(yield* resolve("/code.claude.com/docs/en/hooks")).toStrictEqual({
+        kind: "official",
+        location: "https://code.claude.com/docs/ja/hooks"
+      })
+      expect(yield* resolve("/support.claude.com/en/articles/123-x")).toStrictEqual({
+        kind: "official",
+        location: "https://support.claude.com/ja/articles/123-x"
+      })
+    })
+  )
 })
 
 describe("dispatchIfQueued", () => {

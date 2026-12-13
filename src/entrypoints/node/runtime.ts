@@ -1,7 +1,7 @@
 import { Effect, Exit, Layer } from "effect"
 import { DEFAULT_CHAIN } from "../../core/model.ts"
 import { geminiTranslatorLayer } from "../../layers/http/gemini.ts"
-import { sourceArticlesLayer } from "../../layers/http/source-articles.ts"
+import { sourceDocumentsLayer } from "../../layers/http/source-documents.ts"
 import { sourceRepositoryLayer } from "../../layers/http/source-repository.ts"
 import { sourceSiteLayer } from "../../layers/http/source-site.ts"
 import { disableFetchTimeouts } from "../../layers/node/fetch.ts"
@@ -15,12 +15,12 @@ const GLOSSARY_FILE = "data/glossary.yml"
 /** 訳文と用語集を、リポジトリのファイルとして読み書きする層。 */
 export const storeLayer = translationStoreLayer({ directory: CONTENT_DIRECTORY, glossary: GLOSSARY_FILE })
 
-/** 原文のリポジトリと記事、翻訳モデル、訳文の置き場所。CLIと翻訳ジョブで共通。 */
+/** 原文のリポジトリと、原文のサイトがページごとに出すファイル、翻訳モデル、訳文の置き場所。CLIと翻訳ジョブで共通。 */
 export const translationLayer = (environment: NodeJS.ProcessEnv, apiKey: string) =>
   Layer.mergeAll(
     sourceRepositoryLayer({ fetch, githubToken: environment["GITHUB_TOKEN"] }),
     sourceSiteLayer(fetch),
-    sourceArticlesLayer(fetch),
+    sourceDocumentsLayer(fetch),
     geminiTranslatorLayer({ apiKey, fetch }),
     storeLayer
   )

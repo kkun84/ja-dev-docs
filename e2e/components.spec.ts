@@ -565,7 +565,10 @@ test.describe("GitHub Changelogの一覧", () => {
     await expect(newer.locator(".blog-change-type")).toHaveText("Release")
     await expect(newer.getByRole("link", { name: "新しい記事" })).toHaveAttribute("href", "/blog.github.com/changelog/2026-12-11-newer/")
     await expect(newer.locator(".blog-labels li")).toHaveText(["Copilot", "Actions"])
-    await expect(page.getByRole("link", { name: "原文", exact: true })).toHaveAttribute("href", "https://blog.github.com/changelog/")
+    await expect(page.getByRole("banner").getByRole("link", { name: "原文(英語)を開く" })).toHaveAttribute(
+      "href",
+      "https://blog.github.com/changelog/"
+    )
     expect(await axeViolations(page)).toStrictEqual([])
   })
 })

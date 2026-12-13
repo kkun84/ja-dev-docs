@@ -3,11 +3,11 @@
 import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { childPagesMarkdown } from "../src/core/presentation.ts"
-import { rightsOf, type BlogMeta, type ChildEntry } from "../src/core/site.ts"
+import { changelogMonths, rightsOf, type BlogMeta, type ChangelogEntry, type ChildEntry } from "../src/core/site.ts"
 import { parsePageUrl } from "../src/core/source.ts"
 import { renderMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
-import { articlePage } from "../site/article.ts"
+import { articlePage, changelogPage } from "../site/article.ts"
 import { CODICONS, DIAGRAMS, documentOf } from "../scripts/document.ts"
 
 /** 見本のページの場所。ビルドしたサイトに無い場所にする。 */
@@ -17,6 +17,9 @@ export const SAMPLE_PATHS = {
   mermaid: "/mermaid.js.org/e2e-sample/components/",
   blog: "/blog.github.com/changelog/e2e-sample/"
 } as const
+
+/** 見本のGitHub Changelogの一覧の場所。ビルドしたサイトに無い場所にする。 */
+export const CHANGELOG_SAMPLE_PATH = "/blog.github.com/e2e-sample-changelog/"
 
 /** 見本のページの、本文のほかの値。 */
 interface SampleOptions {
@@ -99,4 +102,12 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
 
       return yield* documentOf(page, new Map(), flavor === "vscode" ? [CODICONS] : [], flavor === "mermaid" ? [DIAGRAMS] : [])
     })
+  )
+
+/** 見本の記事を並べた、GitHub Changelogの一覧の1枚のHTML文書。 */
+export const sampleChangelog = (entries: ReadonlyArray<ChangelogEntry>) =>
+  Effect.runPromise(
+    HtmlServer.renderToHtml(changelogPage(changelogMonths(entries)), {}, { static: true }).pipe(
+      Effect.flatMap((page) => documentOf(page, new Map()))
+    )
   )

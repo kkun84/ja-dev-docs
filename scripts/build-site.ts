@@ -5,6 +5,8 @@ import { HtmlServer } from "effect/ui/html"
 import {
   articleOf,
   catalogFor,
+  CHANGELOG_DIRECTORY,
+  changelogFor,
   loadSite,
   NOT_FOUND_PAGE_DIRECTORY,
   recentFor,
@@ -12,7 +14,7 @@ import {
   SITES,
   usageOf
 } from "../src/entrypoints/site/pages.ts"
-import { articlePage } from "../site/article.ts"
+import { articlePage, changelogPage } from "../site/article.ts"
 import { renderModelSwitch, type Island } from "../site/islands/server.ts"
 import { homePage, listPage, notFoundPage, requestPage, siteListPage, siteListPath } from "../site/pages.ts"
 import { writeAssets } from "./assets.ts"
@@ -77,6 +79,11 @@ const program = Effect.gen(function* () {
     const html = yield* documentOf(rendered, common)
     yield* Effect.promise(() => write(siteListPath(host.host).slice(1, -1), html))
   }
+
+  // GitHub Changelogの一覧。原文の一覧のJSONは無いので、訳した記事から作る。
+  const changelog = yield* HtmlServer.renderToHtml(changelogPage(changelogFor(site.pages)), {}, { static: true })
+  const changelogHtml = yield* documentOf(changelog, common)
+  yield* Effect.promise(() => write(CHANGELOG_DIRECTORY, changelogHtml))
 
   // 訳がまだ無いページの画面。Workerが読んで返す(src/core/request-page.ts)。
   const request = yield* HtmlServer.renderToHtml(requestPage(), {}, { static: true })

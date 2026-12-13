@@ -44,6 +44,15 @@ export class SourceArticles extends Context.Service<
   }
 >()("ja-dev-docs/SourceArticles") {}
 
+/** 原文のサイトが新しいページを知らせるフィード(RSS 2.0かAtom)。 */
+export class SourceFeeds extends Context.Service<
+  SourceFeeds,
+  {
+    /** フィードの本文。フィードが無ければ、ほかの障害と同じく失敗する。 */
+    readonly read: (url: string) => Effect.Effect<string, SourceUnavailable>
+  }
+>()("ja-dev-docs/SourceFeeds") {}
+
 /** 翻訳モデル。断片と、目印の対応表を渡して、断片ごとの訳を受け取る。 */
 export class Translator extends Context.Service<
   Translator,

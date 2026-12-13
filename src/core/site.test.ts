@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   alertsToCallouts,
+  changelogMonths,
+  type ChangelogEntry,
   bookmarklet,
   catalogOf,
   displayPage,
@@ -226,6 +228,7 @@ describe("displayPage", () => {
     expect(page.blog).toStrictEqual({
       changelog: true,
       published: "December 11, 2026",
+      publishedAt: "2026-12-12T00:36:06.000Z",
       authors: [],
       category: undefined,
       subcategory: undefined,
@@ -308,5 +311,45 @@ describe("帰属表示", () => {
     expect(bookmarklet("https://ja-dev-docs.keke.works")).toBe(
       String.raw`javascript:location.href='https://ja-dev-docs.keke.works/'+location.href.replace(/^https?:\/\//,'')`
     )
+  })
+})
+
+const changelogEntry = (slug: string, publishedAt?: string): ChangelogEntry => ({
+  id: `blog.github.com/changelog/${slug}`,
+  title: slug,
+  publishedAt,
+  changeType: "Release",
+  labels: []
+})
+
+describe("changelogMonths", () => {
+  it("米国太平洋時間の月ごとに、新しい順に並べ、日付を原文のサイトと同じく書く", () => {
+    const months = changelogMonths([
+      changelogEntry("2026-11-30-a", "2026-11-30T18:00:00.000Z"),
+      // UTCでは12月1日だが、太平洋時間では11月30日。
+      changelogEntry("2026-11-30-b", "2026-12-01T03:00:00.000Z"),
+      changelogEntry("2026-12-11-c", "2026-12-12T00:36:06.000Z")
+    ])
+
+    expect(months.map(({ name, entries }) => ({ name, entries: entries.map(({ entry, day }) => [entry.title, day]) }))).toStrictEqual([
+      { name: "December 2026", entries: [["2026-12-11-c", "Dec.11"]] },
+      {
+        name: "November 2026",
+        entries: [
+          ["2026-11-30-b", "Nov.30"],
+          ["2026-11-30-a", "Nov.30"]
+        ]
+      }
+    ])
+  })
+
+  it("公開日時が無ければURLの日付を使い、どちらも無い記事は載せない", () => {
+    const months = changelogMonths([changelogEntry("2026-10-01-a"), changelogEntry("no-date", "not a date")])
+
+    expect(months).toStrictEqual([{ name: "October 2026", entries: [{ entry: changelogEntry("2026-10-01-a"), day: "Oct.1" }] }])
+  })
+
+  it("記事が無ければ空", () => {
+    expect(changelogMonths([])).toStrictEqual([])
   })
 })

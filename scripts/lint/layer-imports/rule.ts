@@ -10,7 +10,8 @@ const PURE_PARSERS: ReadonlyArray<string> = [
   "remark-gfm",
   "mdast-util-to-string",
   "github-slugger",
-  "yaml"
+  "yaml",
+  "@rgrove/parse-xml"
 ]
 
 /** 型だけを読み込んでよいパッケージ。実行時には何も読み込まれない。 */

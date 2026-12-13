@@ -29,7 +29,7 @@ VS Code、GitHub、Mermaidの公式ドキュメントと、GitHub Blogの記事�
 - `.github/workflows/translate.yml` — 列から取り出して訳し、コミットする
 - `.github/workflows/deploy.yml` — ビルドしてデプロイし、公開待ちのページを公開済みにする
 - `.github/workflows/preview.yml` — main以外のブランチを、ブランチごとのURLで見られるプレビューとして出す。URLは実行結果の要約と、プルリクエストのコメントに出る
-- `.github/workflows/release-notes.yml` — 毎週木曜7時(日本時間)に、VS Codeの最新のリリースノートが未訳なら翻訳に回す
+- `.github/workflows/new-pages.yml` — 1時間ごとに、原文のサイトのフィードに載った新しいページ(VS Codeのリリースノートとブログ、GitHub Blogの記事、GitHub Changelogの記事)を、まだ訳も列の行も無ければ順番待ちの列に入れる
 
 ## 開発
 

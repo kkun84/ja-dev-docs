@@ -407,9 +407,9 @@ interface Broken {
   readonly operation: Operation
 }
 
-// 操作が読む列。addは既知のページか(n)、statusは行(page、count、state)と前にある数(n)を読む。
+// 操作が読む列。addは受け付けた行(page)、statusは行(page、count、state)と前にある数(n)を読む。
 const READS: Readonly<Record<Operation, ReadonlyArray<Field>>> = {
-  add: ["n"],
+  add: ["page"],
   status: ["n", "page", "count", "state"],
   takeNext: ["page"],
   countQueued: ["n"],

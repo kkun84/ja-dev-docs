@@ -4,7 +4,8 @@ import { TestClock } from "effect/testing"
 import { DAILY_NEW_PAGES } from "../../core/queue.ts"
 import { QueueUnavailable } from "../../services/errors.ts"
 import { RequestQueue } from "../../services/ports.ts"
-import { memoryD1Client } from "../test/sqlite.ts"
+import { bindingD1Client } from "../cloudflare/d1.ts"
+import { memoryD1Binding, memoryD1Client } from "../test/sqlite.ts"
 import type { D1Client } from "./client.ts"
 import { requestQueueLayer } from "./queue.ts"
 
@@ -125,6 +126,25 @@ describe("順番待ちの列", () => {
 
         expect(yield* queue.add("extra")).toBe(true)
       })
+    )
+  )
+
+  it.effect("上限の1つ手前で新しいページのリクエストが重なっても、受け付けるのは1つだけ", () =>
+    withQueue(
+      Effect.gen(function* () {
+        const queue = yield* RequestQueue
+
+        for (let index = 0; index < DAILY_NEW_PAGES - 1; index += 1) {
+          yield* queue.add(`p${index}`)
+        }
+
+        const accepted = yield* Effect.all([queue.add("x"), queue.add("y")], { concurrency: "unbounded" })
+
+        expect(accepted.filter(Boolean)).toHaveLength(1)
+        expect(yield* queue.add("p0")).toBe(true)
+      }),
+      // 問い合わせごとに待つD1のバインディングで、2つのaddの問い合わせを交互に進める。
+      bindingD1Client(memoryD1Binding())
     )
   )
 

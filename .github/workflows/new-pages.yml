@@ -1,0 +1,33 @@
+name: new-pages
+
+# 原文のサイトのフィードに載った新しいページを、翻訳リクエストの列に入れる。
+# 対象は、VS Codeのリリースノートとブログ、GitHub Blogの記事、GitHub Changelogの記事(src/core/source.tsのNEW_PAGE_FEEDS)。
+# 列は翻訳のワークフロー(毎時17分)が処理するので、その前の毎時7分に動かす。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  enqueue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Enqueue new pages
+        env:
+          # 列(D1)の読み書きにだけ使う。
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node src/entrypoints/node/new-pages.ts

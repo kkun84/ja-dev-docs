@@ -35,7 +35,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 Workerは小さく保ちます。訳文やMarkdownの解析(`src/core`の`page.ts`、`segment.ts`、`check.ts`など)をWorkerから読み込んではいけません。バンドルの大きさの上限は`budgets.json`にあります。
 
-`src/core`が使ってよい外部パッケージは、`effect`と、純粋な構文解析のライブラリ(`unified`、`remark-parse`、`remark-gfm`、`mdast-util-to-string`、`github-slugger`、`yaml`)だけです。
+`src/core`が使ってよい外部パッケージは、`effect`と、純粋な構文解析のライブラリ(`unified`、`remark-parse`、`remark-gfm`、`mdast-util-to-string`、`github-slugger`、`yaml`、`@rgrove/parse-xml`)だけです。
 
 ## テスト
 

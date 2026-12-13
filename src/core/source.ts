@@ -245,27 +245,15 @@ export const lookupOf = (input: string): Lookup => {
 export const parseSitePath = (pathname: string): PageRef | undefined =>
   parsePageUrl(pathname.slice(1).replace(/^(https?):\/(?!\/)/, "$1://"))
 
-/** VS Codeのリリースノートを置く、原文のサイトとリポジトリのディレクトリ。 */
-export const RELEASE_NOTES = { source: vscode, directory: "release-notes" } as const
-
-const RELEASE_NOTES_FILE = /^v(\d+)_(\d+)\.md$/
-
 /**
- * VS Codeのリリースノートのファイル名(`v1_147.md`など)から、いちばん新しい版のページを選ぶ。
- * 版は数として比べる(`v1_99`より`v1_100`が新しい)。リリースノートが1つも無ければ`undefined`。
+ * 原文のサイトが新しいページを知らせる、公式のフィード(RSS 2.0かAtom)。新しいページを翻訳の列に入れるのに使う。
+ * 原文のサイトを足すときは、そのサイトのフィードをここに足す。
  */
-export const latestReleaseNotes = (names: ReadonlyArray<string>): PageRef | undefined => {
-  let latest: { readonly major: number; readonly minor: number; readonly name: string } | undefined
-
-  for (const name of names) {
-    const match = RELEASE_NOTES_FILE.exec(name)
-    const major = Number(match?.[1])
-    const minor = Number(match?.[2])
-
-    if (match !== null && (latest === undefined || major > latest.major || (major === latest.major && minor > latest.minor))) {
-      latest = { major, minor, name: `v${match[1]}_${match[2]}` }
-    }
-  }
-
-  return latest === undefined ? undefined : { source: vscode, path: `updates/${latest.name}` }
-}
+export const NEW_PAGE_FEEDS: ReadonlyArray<string> = [
+  // VS Codeのリリースノートとブログ(Atom)。
+  `https://${vscode.host}/feed.xml`,
+  // GitHub Blogの記事(RSS 2.0)。変更履歴の記事は載らない。
+  `https://${BLOG_HOST}/feed/`,
+  // GitHub Changelogの記事(RSS 2.0)。
+  `https://${BLOG_HOST}/changelog/feed/`
+]

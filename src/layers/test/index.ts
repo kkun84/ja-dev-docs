@@ -18,6 +18,7 @@ import {
   RateLimiter,
   RequestQueue,
   SourceArticles,
+  SourceFeeds,
   SourceRepository,
   SourceSite,
   TranslationStore,
@@ -45,6 +46,8 @@ export interface TestOptions {
   readonly files?: Readonly<Record<string, string>>
   /** 原文のサイトが記事ごとに出すJSON。キーはJSONのURL。 */
   readonly articles?: Readonly<Record<string, string>>
+  /** 原文のサイトのフィード。キーはフィードのURL。無いフィードは、読もうとすると障害で失敗する。 */
+  readonly feeds?: Readonly<Record<string, string>>
   /** 原文のブランチの最新のコミット。`null`なら取得できない。 */
   readonly commit?: string | null
   /** 読もうとすると障害で失敗するファイル。キーは`files`と同じ形。 */
@@ -97,6 +100,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
 type TestServices =
   | SourceRepository
   | SourceArticles
+  | SourceFeeds
   | SourceSite
   | Translator
   | CallBudget
@@ -217,6 +221,13 @@ export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> 
       return Layer.mergeAll(
         sourceLayer(options, record),
         Layer.succeed(SourceArticles, { read: (url) => Effect.succeed(Option.fromUndefinedOr(options.articles?.[url])) }),
+        Layer.succeed(SourceFeeds, {
+          read: (url) => {
+            const feed = options.feeds?.[url]
+
+            return feed === undefined ? Effect.fail(new SourceUnavailable({ url, detail: "test" })) : Effect.succeed(feed)
+          }
+        }),
         Layer.succeed(SourceSite, { redirect: (url) => Effect.succeed(Option.fromUndefinedOr(options.redirects?.[url])) }),
         modelLayers(options, record),
         storeLayers(options, record),

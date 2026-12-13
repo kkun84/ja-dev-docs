@@ -430,6 +430,7 @@ test.describe("アクセシビリティ", () => {
     ["VS Codeの文書", VSCODE_PAGE],
     ["GitHub Docsの文書", GITHUB_PAGE],
     ["リリースノート", "/code.visualstudio.com/updates/v1_146/"],
+    ["GitHub Changelogの一覧", "/blog.github.com/changelog/"],
     ["一覧", "/list/"],
     ["トップ", "/"],
     ["翻訳のリクエスト", "/code.visualstudio.com/docs/editing/e2e-a11y"],

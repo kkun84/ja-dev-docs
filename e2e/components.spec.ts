@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 import { SECURITY_HEADERS } from "../src/core/security-headers.ts"
 import { alertsToCallouts } from "../src/core/site.ts"
 import { axeViolations, expect, test, useTheme } from "./fixtures.ts"
-import { SAMPLE_PATHS, samplePage } from "./sample.ts"
+import { CHANGELOG_SAMPLE_PATH, SAMPLE_PATHS, sampleChangelog, samplePage } from "./sample.ts"
 
 // 見本のページを、Workerの場所で出す。サイトのJSとCSSは、ビルドしたサイトからWorkerが返す。
 const serve = async (page: Page, flavor: keyof typeof SAMPLE_PATHS, html: string): Promise<void> => {
@@ -504,6 +504,7 @@ test.describe("GitHub Blogの記事", () => {
       blog: {
         changelog: true,
         published: "December 11, 2026",
+        publishedAt: "2026-12-12T00:36:06.000Z",
         authors: [],
         category: undefined,
         subcategory: undefined,
@@ -518,7 +519,7 @@ test.describe("GitHub Blogの記事", () => {
     await expect(page.getByRole("navigation", { name: "GitHub Blogのサイト" }).getByRole("link", { name: "Changelog" })).toBeVisible()
     await expect(page.getByRole("navigation", { name: "パンくずリスト" }).getByRole("link", { name: "Changelog" })).toHaveAttribute(
       "href",
-      "https://blog.github.com/changelog/"
+      "/blog.github.com/changelog/"
     )
     await expect(page.getByTestId("lead").locator("strong")).toHaveText("導入文")
     await expect(page.locator(".blog-byline")).toContainText("December 11, 2026")
@@ -528,6 +529,43 @@ test.describe("GitHub Blogの記事", () => {
     await expect(attribution).toContainText("原文の著作権はGitHub, Inc.にあります。")
     await expect(attribution).toContainText("原文の更新日: 2026-12-01。")
     await expect(attribution).not.toContainText("ライセンス")
+    expect(await axeViolations(page)).toStrictEqual([])
+  })
+})
+
+// 見本の変更履歴の記事。
+const changelogEntry = (slug: string, title: string, publishedAt: string, labels: ReadonlyArray<string>) => ({
+  id: `blog.github.com/changelog/${slug}`,
+  title,
+  publishedAt,
+  changeType: "Release",
+  labels
+})
+
+test.describe("GitHub Changelogの一覧", () => {
+  test("訳した記事を月ごとに新しい順に並べ、日付、種類、題名のリンク、ラベルを出す", async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === CHANGELOG_SAMPLE_PATH,
+      async (route) =>
+        route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          headers: { ...SECURITY_HEADERS },
+          body: await sampleChangelog([
+            changelogEntry("2026-11-30-older", "古い記事", "2026-11-30T18:00:00.000Z", []),
+            changelogEntry("2026-12-11-newer", "新しい記事", "2026-12-12T00:36:06.000Z", ["Copilot", "Actions"])
+          ])
+        })
+    )
+    await page.goto(CHANGELOG_SAMPLE_PATH)
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Changelog")
+    await expect(page.locator(".changelog-month h2")).toHaveText(["December 2026", "November 2026"])
+    const newer = page.locator(".changelog-entry").first()
+    await expect(newer.locator(".blog-date")).toHaveText("Dec.11")
+    await expect(newer.locator(".blog-change-type")).toHaveText("Release")
+    await expect(newer.getByRole("link", { name: "新しい記事" })).toHaveAttribute("href", "/blog.github.com/changelog/2026-12-11-newer/")
+    await expect(newer.locator(".blog-labels li")).toHaveText(["Copilot", "Actions"])
+    await expect(page.getByRole("link", { name: "原文", exact: true })).toHaveAttribute("href", "https://blog.github.com/changelog/")
     expect(await axeViolations(page)).toStrictEqual([])
   })
 })

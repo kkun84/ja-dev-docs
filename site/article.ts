@@ -1,13 +1,13 @@
 // 訳したページの画面。このサイトの枠に開いた穴の奥に、原文のサイトと同じ作りで本文を出す。
 // VS CodeとMermaidは左のナビゲーション、本文、右の「このページの内容」。GitHub Docsはパンくずリスト、左のナビゲーション、題名と導入文、本文と目次。
-// GitHub Blogは分類、題名と導入文、日付と著者、本文と目次。
+// GitHub Blogは分類、題名と導入文、日付と著者、本文と目次。GitHub Changelogの一覧も、ここで作る。
 // 原文への道、訳したモデルの切り替え、帰属表示のような、このサイトのものは枠(上の帯と台座)に置き、穴の中には置かない。
 import { Schema } from "effect"
 import { HtmlHead } from "effect/ui/html"
 import { Head, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { RenderedMarkdown } from "../src/entrypoints/site/markdown.ts"
-import type { Article } from "../src/entrypoints/site/pages.ts"
+import { CHANGELOG_DIRECTORY, type Article, type SiteChangelogMonth as ChangelogMonth } from "../src/entrypoints/site/pages.ts"
 import { ArticleChrome, icon, islandSlot, Seal, SITE_NAME } from "./chrome.ts"
 import { hastView, octiconView } from "./hast.ts"
 import { hrefOf, NavList } from "./nav.ts"
@@ -358,11 +358,12 @@ const githubView = <M>(h: Html.H<M>, article: Article) => {
 }
 
 // GitHub Blogの記事の上のパンくずリスト。分類は記事のURLの1つ目と2つ目の階層で、原文のサイトの分類のページへつなぐ。
+// 変更履歴の記事は、このサイトの変更履歴の一覧へつなぐ。
 const BlogCrumbs = <M>(h: Html.H<M>, article: Article, blog: BlogMeta) => {
   const [first = "", second = ""] = new URL(article.url).pathname.split("/").filter((part) => part !== "")
 
   const crumbs = blog.changelog
-    ? [{ title: "Changelog", href: `${BLOG_HOME}changelog/` }]
+    ? [{ title: "Changelog", href: `/${CHANGELOG_DIRECTORY}/` }]
     : [
         ...(blog.category === undefined ? [] : [{ title: blog.category, href: `${BLOG_HOME}${first}/` }]),
         ...(blog.subcategory === undefined ? [] : [{ title: blog.subcategory, href: `${BLOG_HOME}${first}/${second}/` }])
@@ -424,16 +425,22 @@ const originOf = <M>(h: Html.H<M>, article: Article) => {
   return [article.flavor === "mermaid" ? MermaidHeader(h) : VscodeHeader(h), sidebarView(h, article)]
 }
 
+// サーバーでだけ描画する画面。ブラウザでは島だけを動かす。
+const ServerPage = Html.component({ name: "ArticlePage", model: Schema.Struct({}), message: Schema.Never })
+
+// 題名と説明。説明が無ければmetaを出さない。
+const headOf = (title: string, description: string | undefined) => [
+  Head.title(`${title} | ${SITE_NAME}`),
+  HtmlHead.lang("ja"),
+  ...(description === undefined ? [] : [HtmlHead.meta({ name: "description", content: description })])
+]
+
 /** 1ページの画面を作る。サーバーでだけ描画し、ブラウザでは島だけを動かす。 */
 export const articlePage = (article: Article) =>
-  Html.component({ name: "ArticlePage", model: Schema.Struct({}), message: Schema.Never }).make({
+  ServerPage.make({
     init: () => ({}),
     update: ($) => $.model,
-    head: () => [
-      Head.title(`${article.title} | ${SITE_NAME}`),
-      HtmlHead.lang("ja"),
-      ...(article.description === undefined ? [] : [HtmlHead.meta({ name: "description", content: article.description })])
-    ],
+    head: () => headOf(article.title, article.description),
     view: (h) =>
       h.div.class("page page-article").children(
         ArticleChrome(h, { url: article.url }, About(h, article)),
@@ -441,5 +448,91 @@ export const articlePage = (article: Article) =>
           .class(`sheet well well-${article.flavor}`)
           .attr("id", "sheet")
           .children(...originOf(h, article), Attributions(h, article))
+      )
+  })
+
+// GitHub Changelogの一覧(原文の https://blog.github.com/changelog/)。原文の一覧のJSONは無いので、訳した記事だけを、
+// 原文の一覧と同じく月ごとに新しい順に並べ、日付、種類、題名、ラベルを出す。
+const CHANGELOG_URL = `${BLOG_HOME}changelog/`
+
+const ChangelogAbout = <M>(h: Html.H<M>) => [
+  h.h2.children("この訳について"),
+  h.p.children(
+    "GitHub Blogの変更履歴(Changelog)の記事のうち、日本語に機械翻訳したものを並べた、非公式の一覧です。原文のサイトの運営者とは関係ありません。新しい記事は自動で訳して加えます。まだ訳していない記事は、原文の一覧で読めます。"
+  ),
+  h.p.class("about-url").children(CHANGELOG_URL),
+  h.div
+    .class("actions")
+    .children(h.a.class("button button-primary").attr("href", CHANGELOG_URL).children("原文(英語)を開く", icon(h, "external")))
+]
+
+const ChangelogEntries = <M>(h: Html.H<M>, month: ChangelogMonth) =>
+  h.ol
+    .class("changelog-entries")
+    .children(
+      month.entries.map(({ entry, day }) =>
+        h.li
+          .class("changelog-entry")
+          .children(
+            h.p
+              .class("changelog-meta")
+              .children(
+                h.span.class("blog-date").children(day),
+                entry.changeType === undefined ? null : h.span.class("blog-change-type").children(entry.changeType)
+              ),
+            h.h3.children(h.a.attr("href", `/${entry.id}/`).children(entry.title)),
+            entry.labels.length === 0 ? null : h.ul.class("blog-labels").children(entry.labels.map((label) => h.li.children(label)))
+          )
+      )
+    )
+
+const ChangelogAttribution = <M>(h: Html.H<M>) =>
+  h.footer
+    .class("attribution-block")
+    .children(
+      Seal(h),
+      h.div.children(
+        h.div
+          .class("attribution")
+          .children(
+            h.p.children(
+              "この一覧は、",
+              h.a.attr("href", CHANGELOG_URL).children(CHANGELOG_URL),
+              " の記事のうち、日本語に機械翻訳したものの題名を並べたものです。原文の著作権はGitHub, Inc.にあります。"
+            )
+          ),
+        h.p.children(`「${SITE_NAME}」は非公式のサイトです。原文のサイトの運営者とは関係ありません。`)
+      )
+    )
+
+/** GitHub Changelogの一覧の画面を作る。 */
+export const changelogPage = (months: ReadonlyArray<ChangelogMonth>) =>
+  ServerPage.make({
+    init: () => ({}),
+    update: ($) => $.model,
+    head: () => headOf("Changelog", "GitHub Changelogの記事のうち、日本語訳があるものの一覧です。"),
+    view: (h) =>
+      h.div.class("page page-article").children(
+        ArticleChrome(h, { url: CHANGELOG_URL }, ChangelogAbout(h)),
+        h.div
+          .class("sheet well well-blog")
+          .attr("id", "sheet")
+          .children(
+            BlogHeader(h),
+            h.div.class("layout layout-blog layout-changelog").children(
+              h.main
+                .class("content")
+                .attr("id", "main")
+                .children(
+                  h.div.class("article-head").children(h.h1.children("Changelog")),
+                  months.length === 0
+                    ? h.p.class("changelog-empty").children("訳した記事は、まだありません。")
+                    : months.map((month) =>
+                        h.section.class("changelog-month").children(h.h2.children(month.name), ChangelogEntries(h, month))
+                      )
+                )
+            ),
+            ChangelogAttribution(h)
+          )
       )
   })

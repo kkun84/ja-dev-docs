@@ -279,6 +279,8 @@ export interface BlogMeta {
   readonly changelog: boolean
   /** 公開した日。原文のサイトと同じ英語の書き方。例: `December 11, 2026`。 */
   readonly published: string | undefined
+  /** 公開した日時。原文の記事のJSONのまま(ISO 8601)。 */
+  readonly publishedAt: string | undefined
   readonly authors: ReadonlyArray<string>
   readonly category: string | undefined
   readonly subcategory: string | undefined
@@ -343,7 +345,8 @@ const githubFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage>
 }
 
 // 原文のサイトは、公開日時を米国太平洋時間の日付で出す(UTCの12日0時台の変更履歴を11日と出し、URLの日付も11日になる)。
-const BLOG_DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "long", day: "numeric" })
+const BLOG_TIME_ZONE = "America/Los_Angeles"
+const BLOG_DATE = new Intl.DateTimeFormat("en-US", { timeZone: BLOG_TIME_ZONE, year: "numeric", month: "long", day: "numeric" })
 
 const blogDate = (iso: string | undefined): string | undefined => {
   const time = iso === undefined ? Number.NaN : Date.parse(iso)
@@ -364,6 +367,7 @@ const blogFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage> =
         blog: {
           changelog: collection === "changelog",
           published: blogDate(fields.get("published")),
+          publishedAt: fields.get("published"),
           authors: nameList(fields.get("author")),
           category: fields.get("category"),
           subcategory: fields.get("subcategory"),
@@ -371,6 +375,68 @@ const blogFields = (fields: ReadonlyMap<string, string>): Partial<DisplayPage> =
           labels: nameList(fields.get("labels"))
         }
       }
+}
+
+/** GitHub Changelogの一覧のページの場所。原文の`https://blog.github.com/changelog/`にあたる。 */
+export const CHANGELOG_LIST = "blog.github.com/changelog"
+
+/** 一覧に載せる、訳した変更履歴の記事1つ。 */
+export interface ChangelogEntry {
+  /** ページの場所。 */
+  readonly id: string
+  readonly title: string
+  /** 公開した日時(ISO 8601)。 */
+  readonly publishedAt: string | undefined
+  /** 種類。例: `Release`。 */
+  readonly changeType: string | undefined
+  readonly labels: ReadonlyArray<string>
+}
+
+/** 一覧の、月1つ分。 */
+export interface ChangelogMonth {
+  /** 原文のサイトと同じ英語の書き方。例: `December 2026`。 */
+  readonly name: string
+  /** 新しい順の記事と、原文のサイトと同じ書き方の日付(`Dec.11`)。 */
+  readonly entries: ReadonlyArray<{ readonly entry: ChangelogEntry; readonly day: string }>
+}
+
+const BLOG_MONTH = new Intl.DateTimeFormat("en-US", { timeZone: BLOG_TIME_ZONE, year: "numeric", month: "long" })
+const BLOG_DAY = new Intl.DateTimeFormat("en-US", { timeZone: BLOG_TIME_ZONE, month: "short", day: "numeric" })
+
+// URLの先頭の日付(`changelog/2026-12-01-...`)。太平洋時間で同じ日になるよう、UTCの正午とみなす。
+const URL_DATE = /\/changelog\/(\d{4}-\d{2}-\d{2})-/
+
+const timeOf = (entry: ChangelogEntry): number => {
+  const published = entry.publishedAt === undefined ? Number.NaN : Date.parse(entry.publishedAt)
+  const date = URL_DATE.exec(entry.id)?.[1]
+
+  return Number.isNaN(published) && date !== undefined ? Date.parse(`${date}T12:00:00Z`) : published
+}
+
+const dayOf = (time: number): string => {
+  const parts = new Map(BLOG_DAY.formatToParts(time).map((part) => [part.type, part.value]))
+
+  return `${parts.get("month") ?? ""}.${parts.get("day") ?? ""}`
+}
+
+/**
+ * 訳した変更履歴の記事を、原文の一覧と同じく、公開した月ごとに新しい順に並べる。
+ *
+ * 公開日時が無い記事は、URLの日付を使う。どちらも無い記事は載せない。
+ */
+export const changelogMonths = (entries: ReadonlyArray<ChangelogEntry>): ReadonlyArray<ChangelogMonth> => {
+  const dated = entries
+    .flatMap((entry) => {
+      const time = timeOf(entry)
+
+      return Number.isNaN(time) ? [] : [{ entry, time }]
+    })
+    .toSorted((left, right) => right.time - left.time || right.entry.id.localeCompare(left.entry.id))
+
+  return [...Map.groupBy(dated, ({ time }) => BLOG_MONTH.format(time))].map(([name, grouped]) => ({
+    name,
+    entries: grouped.map(({ entry, time }) => ({ entry, day: dayOf(time) }))
+  }))
 }
 
 const releaseOf = (fields: ReadonlyMap<string, string>): Release | undefined => {

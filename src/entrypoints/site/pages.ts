@@ -8,6 +8,8 @@ import type { TranslationRecord } from "../../core/record.ts"
 import {
   bookmarklet,
   catalogOf,
+  CHANGELOG_LIST,
+  changelogMonths,
   groupPages,
   hostLabel,
   hostOf,
@@ -16,6 +18,7 @@ import {
   SOURCE_SITES,
   sourceFileUrl,
   type CatalogEntry,
+  type ChangelogMonth,
   type BlogMeta,
   type CatalogHost,
   type Page,
@@ -141,6 +144,22 @@ export const catalogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<Catalo
 
 /** 最近訳したページ。新しい順に`limit`件。 */
 export const recentFor = (pages: ReadonlyArray<SitePage>, limit: number): ReadonlyArray<CatalogEntry> => recentOf(entriesOf(pages), limit)
+
+/** GitHub Changelogの一覧の画面を置くディレクトリ。 */
+export const CHANGELOG_DIRECTORY: string = CHANGELOG_LIST
+
+/** 訳したGitHub Changelogの記事を、原文の一覧と同じく月ごとに新しい順に並べる。 */
+export const changelogFor = (pages: ReadonlyArray<SitePage>): ReadonlyArray<ChangelogMonth> =>
+  changelogMonths(
+    pages.flatMap(({ id, primary: { data } }) =>
+      data.blog?.changelog === true
+        ? [{ id, title: data.title, publishedAt: data.blog.publishedAt, changeType: data.blog.changeType, labels: data.blog.labels }]
+        : []
+    )
+  )
+
+/** GitHub Changelogの一覧の、月1つ分。 */
+export type SiteChangelogMonth = ChangelogMonth
 
 /** 対象の原文のサイト。 */
 export const SITES = SOURCE_SITES

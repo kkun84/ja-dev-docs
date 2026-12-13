@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
   githubContentPath,
-  latestReleaseNotes,
   lookupOf,
   pageId,
   pageUrl,
@@ -148,24 +147,6 @@ describe("ページの名前とURL", () => {
       "docs/intro/README.md"
     ])
     expect(sourceOf("example.com")).toBeUndefined()
-  })
-})
-
-describe("latestReleaseNotes", () => {
-  it("版を数として比べ、いちばん新しいリリースノートのページを選ぶ", () => {
-    const latest = latestReleaseNotes(["v1_99.md", "v1_147.md", "v1_100.md", "README.md", "images"])
-
-    expect(latest === undefined ? undefined : pageUrl(latest)).toBe("https://code.visualstudio.com/updates/v1_147")
-  })
-
-  it("メジャーの版が上がれば、マイナーの版が小さくても新しい", () => {
-    const latest = latestReleaseNotes(["v1_200.md", "v2_0.md"])
-
-    expect(latest?.path).toBe("updates/v2_0")
-  })
-
-  it("リリースノートが無ければundefined", () => {
-    expect(latestReleaseNotes(["README.md", "v1_147.txt"])).toBeUndefined()
   })
 })
 

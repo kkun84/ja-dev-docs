@@ -2,11 +2,20 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Logger, Option, Schema } from "effect"
 import { passTime } from "../test/time.ts"
 import { BotCheckNotConfigured, ModelRequestFailed, QueueUnavailable, QuotaExceeded, SourceUnavailable } from "../../services/errors.ts"
-import { BotCheck, SourceArticles, SourceRepository, SourceSite, Translator, WorkflowDispatcher } from "../../services/ports.ts"
+import {
+  BotCheck,
+  SourceArticles,
+  SourceFeeds,
+  SourceRepository,
+  SourceSite,
+  Translator,
+  WorkflowDispatcher
+} from "../../services/ports.ts"
 import { d1RestClient } from "./d1-rest.ts"
 import type { Fetch } from "./fetch.ts"
 import { geminiTranslatorLayer } from "./gemini.ts"
 import { sourceArticlesLayer } from "./source-articles.ts"
+import { sourceFeedsLayer } from "./source-feeds.ts"
 import { sourceRepositoryLayer, type SourceRepositoryOptions } from "./source-repository.ts"
 import { sourceSiteLayer } from "./source-site.ts"
 import { turnstileLayer } from "./turnstile.ts"
@@ -147,6 +156,24 @@ describe("sourceArticlesLayer", () => {
 
       expect(yield* Effect.flip(failing.read(URL))).toStrictEqual(new SourceUnavailable({ url: URL, detail: "HTTP 503" }))
       expect(yield* Effect.flip(offline.read(URL))).toBeInstanceOf(SourceUnavailable)
+    })
+  )
+})
+
+const feedsOf = (fetch: Fetch) => SourceFeeds.use((feeds) => Effect.succeed(feeds)).pipe(Effect.provide(sourceFeedsLayer(fetch)))
+
+describe("sourceFeedsLayer", () => {
+  const URL = "https://blog.github.com/changelog/feed/"
+
+  it.effect("フィードの本文を返す。フィードが無いことも、ほかの失敗と同じくSourceUnavailableにする", () =>
+    Effect.gen(function* () {
+      const { fetch, sent } = fakeFetch(text("<rss/>"), text("Not Found", 404), text("oops", 503))
+      const feeds = yield* feedsOf(fetch)
+
+      expect(yield* feeds.read(URL)).toBe("<rss/>")
+      expect(headerOf(sent[0], "accept")).toContain("application/rss+xml")
+      expect(yield* Effect.flip(feeds.read(URL))).toStrictEqual(new SourceUnavailable({ url: URL, detail: "HTTP 404" }))
+      expect(yield* Effect.flip(feeds.read(URL))).toStrictEqual(new SourceUnavailable({ url: URL, detail: "HTTP 503" }))
     })
   )
 })

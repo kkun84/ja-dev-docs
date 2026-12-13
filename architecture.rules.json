@@ -310,7 +310,7 @@
         "rumdl",
         "remark-cjk-friendly"
       ],
-      "message": "core may depend only on `effect` and the pure parsers (unified, remark-parse, remark-gfm, mdast-util-to-string, github-slugger, yaml): move code that needs another package to services/ or layers/.",
+      "message": "core may depend only on `effect` and the pure parsers (unified, remark-parse, remark-gfm, mdast-util-to-string, github-slugger, yaml, @rgrove/parse-xml): move code that needs another package to services/ or layers/.",
       "severity": "error"
     },
     {

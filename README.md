@@ -54,7 +54,7 @@ GitHubのリポジトリの設定に、次を登録します。
 | 種類         | 名前                    | 中身                                                                                                                                       |
 | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | シークレット | `GEMINI_API_KEY`        | Google AI StudioのAPIキー(登録済み)                                                                                                        |
-| シークレット | `CLOUDFLARE_API_TOKEN`  | CloudflareのAPIトークン。Workers ScriptsとD1とWorkers Routesの編集、ゾーン`keke.works`の読み取りとDNSとWAFの編集                           |
+| シークレット | `CLOUDFLARE_API_TOKEN`  | CloudflareのAPIトークン。Workers ScriptsとD1とWorkers Routesの編集、ゾーン`keke.works`の読み取りと設定とDNSとWAFの編集                     |
 | シークレット | `CLOUDFLARE_ACCOUNT_ID` | CloudflareのアカウントID                                                                                                                   |
 | 変数         | `TURNSTILE_SITE_KEY`    | `ja-dev-docs.keke.works`用のTurnstileのサイトキー                                                                                          |
 | シークレット | `TURNSTILE_SECRET`      | 同じウィジェットの秘密鍵                                                                                                                   |

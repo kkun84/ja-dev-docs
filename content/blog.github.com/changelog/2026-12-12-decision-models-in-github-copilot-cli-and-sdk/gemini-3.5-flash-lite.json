@@ -1,0 +1,30 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-12-decision-models-in-github-copilot-cli-and-sdk/",
+  "modifiedAt": "2026-12-12T20:14:56.000Z",
+  "translatedAt": "2026-12-13T07:56:27.510Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 9,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 9
+  },
+  "untranslated": [],
+  "headings": [
+    "How to use decision models",
+    "Availability"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 9,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.668
+    }
+  ]
+}

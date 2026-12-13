@@ -1,0 +1,32 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-11-gpt-6-3-astra-in-github-copilot/",
+  "modifiedAt": "2026-12-12T00:36:06.000Z",
+  "translatedAt": "2026-12-13T07:56:21.214Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 22,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 22
+  },
+  "untranslated": [],
+  "headings": [
+    "Availability in GitHub Copilot",
+    "Enabling access",
+    "Learn more",
+    "Share your feedback"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 22,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 2.056
+    }
+  ]
+}

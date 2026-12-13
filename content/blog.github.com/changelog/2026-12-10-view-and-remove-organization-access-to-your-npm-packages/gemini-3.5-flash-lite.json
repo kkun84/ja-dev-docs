@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-10-view-and-remove-organization-access-to-your-npm-packages/",
+  "modifiedAt": "2026-12-10T17:57:14.000Z",
+  "translatedAt": "2026-12-13T07:50:59.514Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 7,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 7
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 7,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.766
+    }
+  ]
+}

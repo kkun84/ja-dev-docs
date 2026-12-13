@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-10-image-generation-in-copilot-ga/",
+  "modifiedAt": "2026-12-10T17:42:01.000Z",
+  "translatedAt": "2026-12-13T07:50:46.604Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 8,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 8
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 8,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.554
+    }
+  ]
+}

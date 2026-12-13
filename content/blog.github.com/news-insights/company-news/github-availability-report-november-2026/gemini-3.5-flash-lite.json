@@ -1,0 +1,53 @@
+{
+  "url": "https://blog.github.com/news-insights/company-news/github-availability-report-november-2026/",
+  "modifiedAt": "2026-12-10T01:36:41.000Z",
+  "translatedAt": "2026-12-13T07:50:21.720Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 92,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 92
+  },
+  "untranslated": [],
+  "headings": [
+    "November 09 18:12 UTC (lasting 47 minutes)",
+    "Impact summary",
+    "What went wrong and why?",
+    "How did we respond?",
+    "How are we making incidents like this less likely or less impactful?",
+    "November 10 16:10 UTC (lasting 1 hour and 45 minutes)",
+    "Impact summary",
+    "What went wrong and why?",
+    "How did we respond?",
+    "How are we making incidents like this less likely or less impactful?",
+    "November 11 20:48 UTC (lasting 33 minutes)",
+    "Impact summary",
+    "What went wrong and why?",
+    "How did we respond?",
+    "How are we making incidents like this less likely or less impactful?",
+    "November 25 00:08 UTC (lasting 1 hour and 7 minutes)",
+    "Impact summary",
+    "What went wrong and why?",
+    "How did we respond?",
+    "How are we making incidents like this less likely or less impactful?",
+    "November 25 15:55 UTC (lasting 57 minutes)",
+    "Impact summary",
+    "What went wrong and why?",
+    "How did we respond?",
+    "How are we making incidents like this less likely or less impactful?"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 92,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 13.931
+    }
+  ]
+}

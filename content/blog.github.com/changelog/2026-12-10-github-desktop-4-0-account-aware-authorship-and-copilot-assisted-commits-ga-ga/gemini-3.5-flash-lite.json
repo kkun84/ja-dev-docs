@@ -1,0 +1,32 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-10-github-desktop-4-0-account-aware-authorship-and-copilot-assisted-commits-ga-ga/",
+  "modifiedAt": "2026-12-10T17:56:49.000Z",
+  "translatedAt": "2026-12-13T07:50:52.235Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 21,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 21
+  },
+  "untranslated": [],
+  "headings": [
+    "Account-aware commit authorship",
+    "Copilot-assisted commits",
+    "The road to 4.0",
+    "Getting started"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 21,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 3.206
+    }
+  ]
+}

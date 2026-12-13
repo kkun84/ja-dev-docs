@@ -1,0 +1,74 @@
+{
+  "url": "https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/",
+  "modifiedAt": "2026-12-07T16:54:29.000Z",
+  "translatedAt": "2026-12-13T07:45:58.633Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 79,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 79
+  },
+  "untranslated": [],
+  "headings": [
+    "One workflow per turn",
+    "Switching models has a price",
+    "Built for production",
+    "What we learned building Copilot Fusion",
+    "The independent numbers",
+    "Try Copilot Fusion",
+    "Acknowledgments",
+    "Meet the team"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 79,
+      "failed": [
+        {
+          "id": 73,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 74,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 75,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 76,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 77,
+          "errors": [
+            "html tag"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 11.98
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 5,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.94
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "url": "https://code.visualstudio.com/blogs/2026/12/10/vscode-sweeper",
+  "repo": "microsoft/vscode-docs",
+  "file": "blogs/2026/12/10/vscode-sweeper.md",
+  "commit": "4a7b499a600f8cce47dc8703749005c84cf3d8f6",
+  "translatedAt": "2026-12-13T07:46:52.499Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 92,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 92
+  },
+  "untranslated": [],
+  "headings": [
+    "VS Code Sweeper: reviewing 25,000 issues, and when we let a bot close one",
+    "Why a sweeper",
+    "Propose first",
+    "A sweeper that only proposes",
+    "What a review does",
+    "Can we trust a verdict?",
+    "A second review",
+    "When the two reviews disagree",
+    "The review prompt, and how we change it",
+    "Testing a prompt change",
+    "What happened to the proposals",
+    "What the sweeper misses",
+    "From proposing to closing",
+    "Auto-closing",
+    "What comes back",
+    "Where this leaves us"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 92,
+      "failed": [
+        {
+          "id": 25,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 27,
+          "errors": [
+            "untranslated"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 16.978
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 2,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.277
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing/",
+  "modifiedAt": "2026-12-09T18:29:37.000Z",
+  "translatedAt": "2026-12-13T07:46:39.835Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 40,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 40
+  },
+  "untranslated": [],
+  "headings": [
+    "You can be more than one thing",
+    "Pay attention to what makes you laugh and what makes you afraid",
+    "Use AI for its strengths",
+    "Start before you're an expert",
+    "Start exploring"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 40,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 7.85
+    }
+  ]
+}

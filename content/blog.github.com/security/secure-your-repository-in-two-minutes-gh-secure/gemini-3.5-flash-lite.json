@@ -1,0 +1,52 @@
+{
+  "url": "https://blog.github.com/security/secure-your-repository-in-two-minutes-gh-secure/",
+  "modifiedAt": "2026-12-08T20:06:26.000Z",
+  "translatedAt": "2026-12-13T07:46:16.797Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 38,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 38
+  },
+  "untranslated": [],
+  "headings": [
+    "Getting started",
+    "Branch protection: What it stops",
+    "Private vulnerability reporting: What it adds",
+    "Secret scanning and push protection: What they block",
+    "Dependabot: Alerts and security updates",
+    "Code scanning with CodeQL: What it finds",
+    "Frequently asked questions",
+    "How do I quickly enable all the free security scanning features on my repo?",
+    "How do I set up branch protection rules to prevent insecure merges?",
+    "What are the best practices for securing an open source project?"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 38,
+      "failed": [
+        {
+          "id": 12,
+          "errors": [
+            "page structure"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 5.485
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.25
+    }
+  ]
+}

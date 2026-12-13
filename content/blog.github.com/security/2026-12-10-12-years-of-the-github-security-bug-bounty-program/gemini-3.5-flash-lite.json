@@ -1,0 +1,39 @@
+{
+  "url": "https://blog.github.com/security/2026-12-10-12-years-of-the-github-security-bug-bounty-program/",
+  "modifiedAt": "2026-12-09T17:01:50.000Z",
+  "translatedAt": "2026-12-13T07:46:27.765Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 55,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 55
+  },
+  "untranslated": [],
+  "headings": [
+    "2026 highlights",
+    "Our highest bounty ever",
+    "Raising the bar: Research in the AI era",
+    "The next chapter: A restructured program",
+    "VIP bounty engagements",
+    "A clearer scope",
+    "Community events",
+    "Cybersecurity Awareness Month",
+    "A refreshed swag store",
+    "What's next",
+    "Thank you!"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 55,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 7.81
+    }
+  ]
+}

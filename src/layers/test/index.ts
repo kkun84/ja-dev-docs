@@ -17,6 +17,7 @@ import {
   Publisher,
   RateLimiter,
   RequestQueue,
+  SourceArticles,
   SourceRepository,
   SourceSite,
   TranslationStore,
@@ -42,6 +43,8 @@ export const fakeTranslation = (segments: ReadonlyArray<Segment>): ModelOutput =
 export interface TestOptions {
   /** 原文のリポジトリのファイル。キーは`owner/name:path`。どの版でも同じ中身を返す。 */
   readonly files?: Readonly<Record<string, string>>
+  /** 原文のサイトが記事ごとに出すJSON。キーはJSONのURL。 */
+  readonly articles?: Readonly<Record<string, string>>
   /** 原文のブランチの最新のコミット。`null`なら取得できない。 */
   readonly commit?: string | null
   /** 読もうとすると障害で失敗するファイル。キーは`files`と同じ形。 */
@@ -93,6 +96,7 @@ export class TestRecorder extends Context.Service<TestRecorder, { readonly read:
 
 type TestServices =
   | SourceRepository
+  | SourceArticles
   | SourceSite
   | Translator
   | CallBudget
@@ -212,6 +216,7 @@ export const testLayer = (options: TestOptions = {}): Layer.Layer<TestServices> 
 
       return Layer.mergeAll(
         sourceLayer(options, record),
+        Layer.succeed(SourceArticles, { read: (url) => Effect.succeed(Option.fromUndefinedOr(options.articles?.[url])) }),
         Layer.succeed(SourceSite, { redirect: (url) => Effect.succeed(Option.fromUndefinedOr(options.redirects?.[url])) }),
         modelLayers(options, record),
         storeLayers(options, record),

@@ -3,29 +3,46 @@
  *
  * 同じページを別の名前で列に入れられないよう、URLの表記の揺れはここで1つにまとめる。
  */
+import { prepareBlog } from "./blog.ts"
 import { prepareMermaid } from "./mermaid.ts"
 
-/** 原文のサイト1つ分の決まり。 */
-export interface Source {
+/** 原文のサイト1つ分の決まりのうち、原文の置き場所によらないもの。 */
+interface SourceRules {
   readonly host: string
-  readonly repo: string
-  readonly branch: string
   /** URLのパスを、このサイトでのページの名前に正規化する。受け付けないURLは`undefined`。 */
   readonly canonical: (path: string) => string | undefined
-  /** 正規化したパスから、候補になるリポジトリ内のファイルを返す。先に見つかったものを使う。 */
-  readonly candidates: (path: string) => ReadonlyArray<string>
   /** 取得した原文を、訳す前に整える。サイトに出ない注記を除き、原文のサイトの書き方をこのサイトの書き方にそろえる。 */
   readonly prepare: (markdown: string) => string
 }
 
+/** 原文のMarkdownを、GitHubのリポジトリのファイルとして読むサイト。 */
+export interface RepositorySource extends SourceRules {
+  readonly kind: "repository"
+  readonly repo: string
+  readonly branch: string
+  /** 正規化したパスから、候補になるリポジトリ内のファイルを返す。先に見つかったものを使う。 */
+  readonly candidates: (path: string) => ReadonlyArray<string>
+}
+
+/** 原文を、原文のサイトが記事ごとに出すJSON(題名などの情報とMarkdownの本文)として読むサイト。 */
+export interface ArticleSource extends SourceRules {
+  readonly kind: "article"
+  /** 正規化したパスから、記事のJSONのURLを作る。 */
+  readonly articleUrl: (path: string) => string
+}
+
+/** 原文のサイト1つ分の決まり。 */
+type Source = RepositorySource | ArticleSource
+
 /** 原文のページ1つ。 */
-export interface PageRef {
-  readonly source: Source
+export interface PageRef<S extends Source = Source> {
+  readonly source: S
   /** 正規化したURLのパス。先頭と末尾の`/`は無い。ページの名前と、訳文の置き場所に使う。 */
   readonly path: string
 }
 
-const vscode: Source = {
+const vscode: RepositorySource = {
+  kind: "repository",
   host: "code.visualstudio.com",
   repo: "microsoft/vscode-docs",
   branch: "main",
@@ -43,7 +60,8 @@ const stripLanguage = (path: string): string => path.replace(/^en(?:\/|$)/, "")
 
 const ENTERPRISE = /^enterprise-(?:server|cloud)@/
 
-const github: Source = {
+const github: RepositorySource = {
+  kind: "repository",
   host: "docs.github.com",
   repo: "github/docs",
   branch: "main",
@@ -63,7 +81,8 @@ const github: Source = {
   prepare: (markdown) => markdown
 }
 
-const mermaid: Source = {
+const mermaid: RepositorySource = {
+  kind: "repository",
   host: "mermaid.js.org",
   repo: "mermaid-js/mermaid",
   // サイトはmasterから作られる(developは次の版の作業場所)。
@@ -81,6 +100,30 @@ const mermaid: Source = {
   prepare: prepareMermaid
 }
 
+/** GitHub Blogのホスト名。`github.blog`は、同じパスのまま、ここへ転送される。 */
+export const BLOG_HOST = "blog.github.com"
+
+const blog: ArticleSource = {
+  kind: "article",
+  host: BLOG_HOST,
+  // 原文のサイトは、大文字のパスを小文字のパスへ転送する。
+  // トップページと、記事を返すAPI(`api/…`)は記事ではないので受け付けない。分類の一覧のページは、記事のJSONが無いので取得の時に分かる。
+  canonical: (path) => {
+    const page = path.toLowerCase()
+
+    return page === "" || page === "api" || page.startsWith("api/") ? undefined : page
+  },
+  // 記事のページが`<link rel="alternate" type="application/json">`で示す、題名などの情報と本文のMarkdownを返すAPI。
+  articleUrl: (path) => `https://${BLOG_HOST}/api/article/?pathname=${encodeURIComponent(`/${path}/`)}`,
+  prepare: prepareBlog
+}
+
+// 別のホスト名で同じ原文を指すサイト。ホスト名を、対象のサイトのものに読み替える。
+const ALIASES: ReadonlyMap<string, string> = new Map([["github.blog", BLOG_HOST]])
+
+/** Mermaidの原文のリポジトリ。リンクを、リポジトリのファイルへ向けるときに使う。 */
+export const MERMAID_SOURCE: RepositorySource = mermaid
+
 /**
  * GitHub Docsの本文のリンク(`/enterprise-cloud@latest/admin/…`、`/en/get-started/…`)から、
  * 原文のリポジトリでの`content/`からのパスを作る。版はどれも同じファイルを指すので除く。
@@ -88,16 +131,25 @@ const mermaid: Source = {
 export const githubContentPath = (href: string): string =>
   stripLanguage(href.replaceAll(/^\/+|\/+$/g, "")).replace(/^(?:free-pro-team|enterprise-cloud|enterprise-server)@[^/]+(?:\/|$)/, "")
 
-const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github, mermaid].map((source) => [source.host, source]))
+const SOURCES: ReadonlyMap<string, Source> = new Map([vscode, github, mermaid, blog].map((source) => [source.host, source]))
 
-/** ホスト名から原文のサイトを引く。対象外のホストは`undefined`。 */
-export const sourceOf = (host: string): Source | undefined => SOURCES.get(host)
+/** ホスト名から原文のサイトを引く。別名のホスト名(`github.blog`)も受け付ける。対象外のホストは`undefined`。 */
+export const sourceOf = (host: string): Source | undefined => SOURCES.get(ALIASES.get(host) ?? host)
+
+/** ホスト名から、原文をリポジトリのファイルとして読むサイトを引く。それ以外のサイトは`undefined`。 */
+export const repositorySourceOf = (host: string): RepositorySource | undefined => {
+  const source = sourceOf(host)
+
+  return source?.kind === "repository" ? source : undefined
+}
 
 /** このサイトでのページの場所。原文のURLから`https://`を除いたもの。 */
 export const pageId = (host: string, path: string): string => (path === "" ? host : `${host}/${path}`)
 
 /** ページの原文のURL。 */
-export const pageUrl = (ref: PageRef): string => `https://${ref.source.host}/${ref.path}`
+export const pageUrl = (ref: PageRef): string =>
+  // 記事のサイト(GitHub Blog)のURLは、原文のサイトと同じく`/`で終える。
+  `https://${ref.source.host}/${ref.path}${ref.source.kind === "article" ? "/" : ""}`
 
 /** 原文のリポジトリのファイルを、そのまま取得できるURL。`revision`はブランチ名かコミット。 */
 export const rawUrl = (repo: string, revision: string, file: string): string =>

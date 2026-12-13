@@ -3,7 +3,7 @@
 import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { childPagesMarkdown } from "../src/core/presentation.ts"
-import { licenseOf, type ChildEntry } from "../src/core/site.ts"
+import { rightsOf, type BlogMeta, type ChildEntry } from "../src/core/site.ts"
 import { parsePageUrl } from "../src/core/source.ts"
 import { renderMarkdown } from "../src/entrypoints/site/markdown.ts"
 import type { Article } from "../src/entrypoints/site/pages.ts"
@@ -14,7 +14,8 @@ import { CODICONS, DIAGRAMS, documentOf } from "../scripts/document.ts"
 export const SAMPLE_PATHS = {
   github: "/docs.github.com/en/e2e-sample/components/",
   vscode: "/code.visualstudio.com/docs/e2e-sample/components/",
-  mermaid: "/mermaid.js.org/e2e-sample/components/"
+  mermaid: "/mermaid.js.org/e2e-sample/components/",
+  blog: "/blog.github.com/changelog/e2e-sample/"
 } as const
 
 /** 見本のページの、本文のほかの値。 */
@@ -26,6 +27,8 @@ interface SampleOptions {
   readonly product?: string
   /** カテゴリのページの、下のページの一覧。 */
   readonly children?: ReadonlyArray<ChildEntry>
+  /** GitHub Blogの記事の、題名の周りに出す情報。 */
+  readonly blog?: BlogMeta
 }
 
 /** 見本の本文を描画した、1枚のHTML文書。 */
@@ -69,6 +72,7 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
         defaults: options.defaults ?? { platform: undefined, tool: undefined },
         release: undefined,
         approved: undefined,
+        blog: options.blog,
         url,
         nav: { title: "見本", page: undefined, items: [] },
         trail: [],
@@ -77,7 +81,16 @@ export const samplePage = (flavor: keyof typeof SAMPLE_PATHS, markdown: string, 
             model: "e2e",
             label: "E2E",
             rendered,
-            attribution: { url, license: licenseOf(url), model: "E2E", date: "2026-12-01", commit: undefined }
+            attribution: {
+              url,
+              rights: rightsOf(url),
+              model: "E2E",
+              date: "2026-12-01",
+              version:
+                flavor === "blog"
+                  ? { label: "原文の更新日", text: "2026-12-01", url: undefined }
+                  : { label: "原文のコミット", text: undefined, url: undefined }
+            }
           }
         ]
       }

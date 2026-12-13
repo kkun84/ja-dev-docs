@@ -4,6 +4,7 @@ import { bindingD1Client } from "../../layers/cloudflare/d1.ts"
 import { publishedPagesLayer, rateLimiterLayer } from "../../layers/cloudflare/edge.ts"
 import { requestQueueLayer } from "../../layers/d1/queue.ts"
 import type { Fetch } from "../../layers/http/fetch.ts"
+import { sourceArticlesLayer } from "../../layers/http/source-articles.ts"
 import { sourceRepositoryLayer } from "../../layers/http/source-repository.ts"
 import { turnstileLayer } from "../../layers/http/turnstile.ts"
 import { workflowDispatcherLayer } from "../../layers/http/workflow-dispatcher.ts"
@@ -24,6 +25,7 @@ export const layerFor = (request: Request, env: Env, fetch: Fetch) =>
     publishedPagesLayer(env.ASSETS, request.url),
     rateLimiterLayer(env.REQUEST_LIMITER),
     sourceRepositoryLayer({ fetch }),
+    sourceArticlesLayer(fetch),
     turnstileLayer({ fetch, secret: env.TURNSTILE_SECRET }),
     dispatcherFor(env, fetch)
   )

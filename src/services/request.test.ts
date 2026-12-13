@@ -52,6 +52,17 @@ describe("requestTranslation", () => {
     })
   )
 
+  it.effect("GitHub Blogの記事は、記事のJSONがあれば列に入れる。無ければ受け付けない", () =>
+    Effect.gen(function* () {
+      const articles = { "https://blog.github.com/api/article/?pathname=%2Fchangelog%2Fx%2F": "{}" }
+      const known = yield* run({ articles }, requestTranslation({ ...request, page: "https://github.blog/changelog/x/" }))
+      const missing = yield* run({ articles }, requestTranslation({ ...request, page: "https://github.blog/changelog/y/" }))
+
+      expect(known.result).toMatchObject({ kind: "accepted" })
+      expect(missing.result).toStrictEqual({ kind: "rejected", reason: "source-not-found" })
+    })
+  )
+
   it.effect("訳がもう公開されていれば、列に入れずにそう答える", () =>
     Effect.gen(function* () {
       const { result, status, record } = yield* run({ published: [PAGE] }, requestTranslation(request))

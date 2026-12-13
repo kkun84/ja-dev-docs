@@ -7,15 +7,15 @@
  * どちらでも、#の後ろは保つ。VS Codeの原文がパスや#だけで書いた見出しへのリンクは、原文のサイトと同じく#の後ろに`_`を付ける。
  * このサイトへ向けるときは、表示する手順を選ぶ`platform`と`tool`だけをクエリに残す。
  */
-import { pageId, parsePageUrl, rawUrl, type PageRef } from "./source.ts"
+import { BLOG_HOST, MERMAID_SOURCE, pageId, parsePageUrl, rawUrl, type PageRef } from "./source.ts"
 import { capture } from "./text.ts"
 
 /** リンクを書き換えるページの、原文での場所。 */
 export interface LinkOrigin {
   /** 原文のページ。GitHub Docsの相対リンクを解決する起点になる。 */
   readonly page: PageRef
-  /** 原文のリポジトリの中のファイル。VS Codeの相対リンクを解決する起点になる。 */
-  readonly file: string
+  /** 原文のリポジトリの中のファイル。VS Codeの相対リンクを解決する起点になる。原文がリポジトリに無いサイト(GitHub Blog)は`undefined`。 */
+  readonly file: string | undefined
 }
 
 const VSCODE = "code.visualstudio.com"
@@ -37,7 +37,7 @@ const normalizePath = (path: string): string => {
   return resolved.join("/")
 }
 
-const directoryOf = (file: string): string => file.split("/").slice(0, -1).join("/")
+const directoryOf = (file: string | undefined): string => (file ?? "").split("/").slice(0, -1).join("/")
 
 // hrefを、パスと、?から#の前までのクエリと、#からの後ろに分ける。
 interface Parts {
@@ -145,7 +145,7 @@ const resolveMermaid = (parts: Parts, target: Target): string => {
     return `https://${MERMAID}${parts.path}${parts.query}${parts.hash}`
   }
 
-  const { repo, branch } = target.origin.page.source
+  const { repo, branch } = MERMAID_SOURCE
   const repoPath = normalizePath(`${directoryOf(target.origin.file)}/${parts.path}`)
 
   if (!repoPath.startsWith("docs/")) {
@@ -168,6 +168,22 @@ const resolveMermaid = (parts: Parts, target: Target): string => {
   return `https://${MERMAID}/${file.replace(/^\//, "")}${parts.query}${parts.hash}`
 }
 
+// GitHub Blogの原文は、サイトのパスを/始まりで指す。記事のURLは`/`で終わるので、相対パスは記事のURLを起点に解決する。
+// 画像などのファイル(拡張子のあるパス)と、記事として受け付けないパス(トップページなど)は、そのまま原文のサイトへ。
+const resolveBlog = (parts: Parts, target: Target): string => {
+  const sitePath = normalizePath(parts.path.startsWith("/") ? parts.path : `${target.origin.page.path}/${parts.path}`)
+  const isFile = /\.\w{2,5}$/.test(sitePath)
+  const page = target.media || isFile ? undefined : target.origin.page.source.canonical(sitePath)
+
+  if (page === undefined) {
+    return `https://${BLOG_HOST}/${sitePath}${parts.path.endsWith("/") && sitePath !== "" ? "/" : ""}${parts.query}${parts.hash}`
+  }
+
+  const id = pageId(BLOG_HOST, page)
+
+  return target.translated.has(id) ? toSite(id, parts) : `https://${BLOG_HOST}/${page}/${parts.query}${parts.hash}`
+}
+
 // 絶対URLは、原文のサイトの訳があるページを指すときだけ書き換える。原文のURLとして読むときと同じ規則で正規化する。
 const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<string>): string => {
   const page = parsePageUrl(`${parts.path.replace(/^https?:\/\//i, "")}${parts.query}`)
@@ -179,7 +195,8 @@ const resolveAbsolute = (href: string, parts: Parts, translated: ReadonlySet<str
 const RESOLVERS: ReadonlyMap<string, (parts: Parts, target: Target) => string> = new Map([
   [VSCODE, resolveVscode],
   [GITHUB, resolveGithub],
-  [MERMAID, resolveMermaid]
+  [MERMAID, resolveMermaid],
+  [BLOG_HOST, resolveBlog]
 ])
 
 const isOtherScheme = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)

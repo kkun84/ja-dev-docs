@@ -17,6 +17,10 @@ import { sourceOf } from "./source.ts"
 const VSCODE = "code.visualstudio.com"
 const GITHUB = "docs.github.com"
 const MERMAID = "mermaid.js.org"
+const BLOG = "blog.github.com"
+
+// 原文のサイトが同じパスのままblog.github.comへ転送する、GitHub Blogの別のホスト名。
+const BLOG_ALIAS = "github.blog"
 
 // リンクに付くクエリ。表示する手順を選ぶplatformとtoolと、それ以外が混ざるもの。
 const QUERIES = ["?view=all", "?platform=mac", "?view=all&tool=cli&platform=linux", "?toolbar=1&tool=webui"] as const
@@ -83,6 +87,38 @@ const mermaidUrl = (path: string): string => {
   return `https://${MERMAID}/${page.served}`
 }
 
+// GitHub Blogの記事。リンクに書くパスと、ページとしてのサイトでのパス。原文のサイトは、大文字のパスを小文字のパスへ転送する。
+// 記事のURLは、サイトでのパスの後ろに/を付けたもの。
+interface BlogPage {
+  readonly written: string
+  readonly path: string
+}
+
+const BLOG_PAGES: ReadonlyArray<BlogPage> = [
+  { written: "changelog/2026-12-11-y", path: "changelog/2026-12-11-y" },
+  { written: "ai-and-ml/github-copilot/x", path: "ai-and-ml/github-copilot/x" },
+  { written: "ai-and-ml/github-copilot/w", path: "ai-and-ml/github-copilot/w" },
+  { written: "news-insights/Company-News/z", path: "news-insights/company-news/z" }
+]
+
+// GitHub Blogの記事から指す、記事ではないもの。パスはサイトの/からのもの。
+// 拡張子のあるファイルと、トップページ(空のパス)と、記事を返すAPI(api/)は、原文のサイトのそのURLから読む。
+// slashableは、書かれた末尾の/を保つもの(ファイルではないもの)。mediaOnlyは拡張子の無い画像で、img要素などから参照されるときだけ現れる。
+interface BlogAsset {
+  readonly path: string
+  readonly slashable: boolean
+  readonly mediaOnly: boolean
+}
+
+const BLOG_ASSETS: ReadonlyArray<BlogAsset> = [
+  { path: "wp-content/uploads/2026/12/chart.png", slashable: false, mediaOnly: false },
+  { path: "wp-content/uploads/2026/12/demo.mp4", slashable: false, mediaOnly: false },
+  { path: "wp-content/uploads/2026/12/Diagram", slashable: false, mediaOnly: true },
+  { path: "api/article", slashable: true, mediaOnly: false },
+  { path: "API", slashable: true, mediaOnly: false },
+  { path: "", slashable: true, mediaOnly: false }
+]
+
 // Mermaidのページから指す、ページではないもの。hrefはリンクに書く形(相対パスはfileから組み立てる)。
 // docs/の中のファイルはリポジトリのmasterから、docs/の外はGitHubのファイルのページ、/始まりは原文のサイトから読む。
 interface MermaidAsset {
@@ -128,11 +164,12 @@ const VSCODE_ASSETS: ReadonlyArray<VscodeAsset> = [
 // GitHub Docsの画像は、サイトの/assets/から配信される。
 const GITHUB_ASSETS: ReadonlyArray<string> = ["/assets/images/help/copilot/chat.png", "/assets/cb-1234/images/help/x.gif"]
 
-// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページか、Mermaidのページ。
+// 訳文を描画するページ。VS Codeのページか、GitHub Docsのページか、Mermaidのページか、GitHub Blogの記事。
 type Origin =
   | { readonly site: "vscode"; readonly page: VscodePage }
   | { readonly site: "github"; readonly page: string }
   | { readonly site: "mermaid"; readonly page: MermaidPage }
+  | { readonly site: "blog"; readonly page: BlogPage }
 
 const sourceFor = (host: string) => {
   const source = sourceOf(host)
@@ -151,6 +188,10 @@ const linkOrigin = (origin: Origin): LinkOrigin => {
 
   if (origin.site === "mermaid") {
     return { page: { source: sourceFor(MERMAID), path: origin.page.path }, file: origin.page.file }
+  }
+
+  if (origin.site === "blog") {
+    return { page: { source: sourceFor(BLOG), path: origin.page.path }, file: undefined }
   }
 
   return { page: { source: sourceFor(GITHUB), path: githubPath(origin.page) }, file: `content/${origin.page}.md` }
@@ -195,7 +236,8 @@ const siteId = (host: string, path: string): string => `${host}/${path}`
 const ALL_IDS: ReadonlyArray<string> = [
   ...VSCODE_PAGES.map((page) => siteId(VSCODE, page.path)),
   ...GITHUB_PAGES.map((page) => siteId(GITHUB, githubPath(page))),
-  ...MERMAID_PAGES.flatMap((page) => (page.path === "" ? [] : [siteId(MERMAID, page.path)]))
+  ...MERMAID_PAGES.flatMap((page) => (page.path === "" ? [] : [siteId(MERMAID, page.path)])),
+  ...BLOG_PAGES.map((page) => siteId(BLOG, page.path))
 ]
 
 // モデル。訳があればこのサイトの/<host>/<path>に#の後ろを付け、無ければ原文のURLにする。
@@ -246,7 +288,11 @@ const expectedHref = (link: Link, translated: ReadonlySet<string>): string => {
     return asWritten(link.href)
   }
 
-  const url = target.host === MERMAID ? mermaidUrl(target.path) : `https://${id}`
+  const url = Match.value(target.host).pipe(
+    Match.when(MERMAID, () => mermaidUrl(target.path)),
+    Match.when(BLOG, () => `https://${id}/`),
+    Match.orElse(() => `https://${id}`)
+  )
 
   return `${url}${target.query}${hash}`
 }
@@ -310,12 +356,13 @@ const ORIGINS: ReadonlyArray<Origin> = [
   ...VSCODE_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.file === "docs/index.md" ? [] : [{ site: "vscode", page }])),
   { site: "github", page: "copilot/x" },
   { site: "github", page: "copilot/concepts/agents" },
-  ...MERMAID_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.path === "" ? [] : [{ site: "mermaid", page }]))
+  ...MERMAID_PAGES.flatMap((page): ReadonlyArray<Origin> => (page.path === "" ? [] : [{ site: "mermaid", page }])),
+  ...BLOG_PAGES.map((page): Origin => ({ site: "blog", page }))
 ]
 
 // 生成する履歴は、shrinkできるよう、表の番号と書き方の選択だけの値にする。resolveが、それを表から引いて、
 // リンクのhrefと、モデルが使うリンク先の種類に組み立てる。
-const KINDS = ["vscodePage", "githubPage", "mermaidPage", "asset", "outside"] as const
+const KINDS = ["vscodePage", "githubPage", "mermaidPage", "blogPage", "asset", "outside"] as const
 const FORMS = ["url", "shortest", "dot", "detour", "root", "rootWithoutMd"] as const
 const HASHES = ["", "#usage", "#step-2_b", "#_hot-exit"] as const
 const SCHEMES = ["https://", "http://", "HTTPS://", "//"] as const
@@ -325,6 +372,7 @@ const SCHEMES = ["https://", "http://", "HTTPS://", "//"] as const
 // scheme、upperHost、slashは絶対URLの書き方の揺れ(スキーム、ホスト名の大文字、末尾の/)。queryはクエリを付けるか、
 // queryItemは付けるクエリの表の番号。
 // languageとversionはGitHub Docsのリンクの揺れで、絶対URLに/en/を書くかと、書く版。
+// aliasはGitHub Blogの絶対URLの揺れで、ホスト名をgithub.blogと書くか。
 interface LinkSpec {
   readonly kind: (typeof KINDS)[number]
   readonly item: number
@@ -338,6 +386,7 @@ interface LinkSpec {
   readonly media: boolean
   readonly language: boolean
   readonly version: Version
+  readonly alias: boolean
 }
 
 interface History {
@@ -438,6 +487,47 @@ const mermaidPageLink = (origin: Origin, spec: LinkSpec): Link => {
   return pageLink(href, MERMAID, page.path, spec, false)
 }
 
+// GitHub Blogの記事から見た相対パス。記事のURLは/で終わるので、記事のパスをディレクトリとして扱う。
+const blogRelative = (origin: BlogPage, to: string, form: RelativeForm): string => relativeHref(`${origin.path}/index`, to, form)
+
+// GitHub Blogの記事へのリンク。GitHub Blogの原文からは、/始まりのサイトのパスか、記事のURLからの相対パスでも書く。
+// ほかのサイトの原文からは絶対URLで、ホスト名をgithub.blogと書くこともある。末尾の/は、書き方の揺れとして付け外しする。
+// 埋め込む要素(img要素など)で記事を指すと、ページではなくファイルとして、書かれたパスのまま原文のサイトから読む。
+const blogPageLink = (origin: Origin, spec: LinkSpec): Link => {
+  const page = pick(BLOG_PAGES, spec.item)
+
+  if (origin.site !== "blog" || spec.form === "url") {
+    return pageLink(absoluteUrl(spec, spec.alias ? BLOG_ALIAS : BLOG, page.written), BLOG, page.path, spec, true)
+  }
+
+  const written = isRelative(spec.form) ? blogRelative(origin.page, page.written, spec.form) : `/${page.written}`
+  const slash = spec.slash ? "/" : ""
+  const href = `${written}${slash}${queryOf(spec)}${spec.hash}`
+
+  if (spec.media) {
+    return {
+      href,
+      media: true,
+      target: { kind: "asset", served: `https://${BLOG}/${page.written}${slash}`, query: queryOf(spec), hash: spec.hash }
+    }
+  }
+
+  return pageLink(href, BLOG, page.path, spec, false)
+}
+
+// GitHub Blogの記事の、記事ではないものへのリンク。/始まりのサイトのパスか、ファイルは記事のURLからの相対パスでも書く。
+const blogAssetLink = (origin: Origin & { readonly site: "blog" }, spec: LinkSpec): Link => {
+  const asset = pick(BLOG_ASSETS, spec.item)
+  const slash = asset.slashable && spec.slash && asset.path !== "" ? "/" : ""
+  const written = !asset.slashable && isRelative(spec.form) ? blogRelative(origin.page, asset.path, spec.form) : `/${asset.path}${slash}`
+
+  return {
+    href: `${written}${queryOf(spec)}${spec.hash}`,
+    media: spec.media || asset.mediaOnly,
+    target: { kind: "asset", served: `https://${BLOG}/${asset.path}${slash}`, query: queryOf(spec), hash: spec.hash }
+  }
+}
+
 // Mermaidの原文の、ページではないものへのリンク。/始まりのものは書いたまま、ほかは相対パスで書く。
 const mermaidAssetLink = (origin: Origin & { readonly site: "mermaid" }, spec: LinkSpec): Link => {
   const asset = pick(MERMAID_ASSETS, spec.item)
@@ -456,6 +546,10 @@ const assetLink = (origin: Origin, spec: LinkSpec): Link => {
 
   if (origin.site === "mermaid") {
     return mermaidAssetLink(origin, spec)
+  }
+
+  if (origin.site === "blog") {
+    return blogAssetLink(origin, spec)
   }
 
   if (origin.site !== "vscode") {
@@ -491,6 +585,10 @@ const resolveLink = (origin: Origin, spec: LinkSpec): Link => {
     return mermaidPageLink(origin, spec)
   }
 
+  if (spec.kind === "blogPage") {
+    return blogPageLink(origin, spec)
+  }
+
   if (spec.kind === "asset") {
     return assetLink(origin, spec)
   }
@@ -519,7 +617,8 @@ const linkSpec: fc.Arbitrary<LinkSpec> = fc.record({
   queryItem: fc.nat({ max: QUERIES.length - 1 }),
   media: fc.boolean(),
   language: fc.boolean(),
-  version: fc.constantFrom(...VERSIONS)
+  version: fc.constantFrom(...VERSIONS),
+  alias: fc.boolean()
 })
 
 const history: fc.Arbitrary<History> = fc.record({
@@ -549,7 +648,8 @@ const DEFAULT_SPEC: Omit<LinkSpec, "kind" | "item"> = {
   queryItem: 0,
   media: false,
   language: true,
-  version: ""
+  version: "",
+  alias: false
 }
 
 const vscodePage = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
@@ -587,10 +687,30 @@ const mermaidAsset = (file: string, spec: Partial<LinkSpec> = {}): LinkSpec => (
   ...spec
 })
 
+const blogPage = (written: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "blogPage",
+  item: indexOf(BLOG_PAGES, (page) => page.written === written),
+  ...spec
+})
+
+const blogAsset = (path: string, spec: Partial<LinkSpec> = {}): LinkSpec => ({
+  ...DEFAULT_SPEC,
+  kind: "asset",
+  item: indexOf(BLOG_ASSETS, (asset) => asset.path === path),
+  ...spec
+})
+
 const outsideSpec = (item: number): LinkSpec => ({ ...DEFAULT_SPEC, kind: "outside", item })
 
 const originAt = (file: string): number =>
-  indexOf(ORIGINS, (origin) => (origin.site === "github" ? `github:${origin.page}` === file : origin.page.file === file))
+  indexOf(ORIGINS, (origin) =>
+    Match.value(origin).pipe(
+      Match.when({ site: "github" }, (github) => `github:${github.page}` === file),
+      Match.when({ site: "blog" }, (blog) => `blog:${blog.page.path}` === file),
+      Match.orElse((other) => other.page.file === file)
+    )
+  )
 
 // 訳があるページを、生成する側と同じ順に並べる。
 const translatedOnly = (...ids: ReadonlyArray<string>): ReadonlyArray<string> => ALL_IDS.filter((id) => ids.includes(id))
@@ -604,8 +724,9 @@ oracleProperty({
       "Which page a link names follows the rules for source URLs: for VS Code, .md and /index are removed and release-notes/ is shown as updates/; " +
       "for GitHub Docs, the en/ language is added when missing and free-pro-team@latest/ is removed, " +
       "and Enterprise versions are not translated, so links to them are links to pages without a translation; " +
-      "for Mermaid, .html, .md and a trailing index are removed, and the top page of mermaid.js.org is not translated. " +
-      "A link to a code.visualstudio.com, docs.github.com or mermaid.js.org page that has a translation, whether written as a path or as an absolute http(s) URL " +
+      "for Mermaid, .html, .md and a trailing index are removed, and the top page of mermaid.js.org is not translated; " +
+      "for GitHub Blog, github.blog is read as blog.github.com, the path is made lowercase, and the top page and api/ paths are not translated. " +
+      "A link to a code.visualstudio.com, docs.github.com, mermaid.js.org or GitHub Blog page that has a translation, whether written as a path or as an absolute http(s) URL " +
       "(any letter case in the scheme and host, with or without a trailing / or a query), becomes /<host>/<page path> followed by " +
       "the platform= and tool= parameters of the link's query in their written order (as ?a&b, nothing when there are none; other parameters are dropped) " +
       "and the link's fragment. " +
@@ -613,7 +734,9 @@ oracleProperty({
       "and the page URL for GitHub Docs, or from the root of the source repository or site) " +
       "becomes that page's absolute URL on the source site, https://<host>/<page path> followed by the link's query and fragment; " +
       "on a Mermaid page a link to a page is a relative path to a .md file under docs/, and the URL on mermaid.js.org is " +
-      "<page path>.html, or <directory>/ for an index.md (the top page for docs/index.md). " +
+      "<page path>.html, or <directory>/ for an index.md (the top page for docs/index.md); " +
+      "on a GitHub Blog article a link to an article is a path from the root of the site or relative to the article URL, which ends with /, " +
+      "and the URL on blog.github.com is https://blog.github.com/<page path>/. " +
       "A link written as an absolute http(s) URL to a page without a translation or to another site stays as written, and a protocol-relative // link gets https:. " +
       "A link that is only a fragment, an empty link, and a link with another scheme (mailto:, vscode:, command:) stay as written, " +
       "except that on a VS Code page a link that is only a fragment gets _ after # as code.visualstudio.com heading IDs have it " +
@@ -626,15 +749,20 @@ oracleProperty({
       "On a Mermaid page, a file under docs/ that is not a .md file, or any file that an image or video element embeds, " +
       "resolves to raw.githubusercontent.com/mermaid-js/mermaid/master/<repository path>, a path outside docs/ resolves to " +
       "github.com/mermaid-js/mermaid/blob/master/<repository path>, and a path starting with / resolves to the same path on mermaid.js.org, " +
-      "all followed by the link's query and fragment.",
+      "all followed by the link's query and fragment. " +
+      "On a GitHub Blog article, a path with a file extension, the top page, an api/ path, or an article that an image or video element embeds " +
+      "resolves to the same path on blog.github.com as written (with its trailing / when written), followed by the link's query and fragment.",
     authority:
       "The law 「リンクの向き先」 approved by the user on 2026-12-10 (訳があるページへのリンクだけがこのサイトに向き、訳が無いページや外のサイトへのリンクは原文のURLのまま。#の後ろは保つ。), " +
       "with the changes approved by the user on 2026-12-10: keep ?platform= and ?tool= when pointing to this site, " +
       "write Enterprise version links as links to the source site, and give VS Code heading links the _ that code.visualstudio.com uses; " +
       "the Mermaid rules (relative .md links, files from the repository, / paths at mermaid.js.org) approved by the user on 2026-12-11; " +
+      "the GitHub Blog rules (articles to this site when translated and otherwise to the lowercase article URL ending with /, " +
+      "files, the top page and api/ at blog.github.com, absolute github.blog and blog.github.com URLs to this site only when translated) " +
+      "approved by the user on 2026-12-13; " +
       "docs/design.md (ページ内のリンク, URL) and src/core/links.ts rewriteLink",
     limits:
-      "Pages are drawn from small tables of VS Code, GitHub Docs and Mermaid pages, and the translating page is one of them; " +
+      "Pages are drawn from small tables of VS Code, GitHub Docs, Mermaid and GitHub Blog pages, and the translating page is one of them; " +
       "its PageRef is built with source.ts sourceOf, as production callers get it from parsePageUrl. " +
       "Not generated: paths that climb above the repository root, images at the root of the repository, " +
       "GitHub Docs links written from the root with the language (/en/...), Enterprise pages in the translated set (the site does not accept them), " +
@@ -831,6 +959,49 @@ oracleProperty({
         }
       },
       {
+        name: "GitHub Blog links to articles",
+        history: {
+          origin: originAt("blog:ai-and-ml/github-copilot/x"),
+          translated: translatedOnly("blog.github.com/changelog/2026-12-11-y"),
+          links: [
+            blogPage("changelog/2026-12-11-y", { form: "root", slash: true, hash: "#usage" }),
+            blogPage("ai-and-ml/github-copilot/w", { form: "shortest", slash: true }),
+            blogPage("news-insights/Company-News/z", { form: "root", slash: true, hash: "#usage" }),
+            blogPage("changelog/2026-12-11-y", { form: "dot", query: true, queryItem: 2 }),
+            blogPage("ai-and-ml/github-copilot/x", { form: "detour", query: true, hash: "#step-2_b" })
+          ]
+        }
+      },
+      {
+        name: "GitHub Blog files, the top page and api/ stay at the source site",
+        history: {
+          origin: originAt("blog:changelog/2026-12-11-y"),
+          translated: translatedOnly("blog.github.com/changelog/2026-12-11-y", "blog.github.com/ai-and-ml/github-copilot/x"),
+          links: [
+            blogAsset("wp-content/uploads/2026/12/chart.png", { form: "shortest" }),
+            blogAsset("wp-content/uploads/2026/12/demo.mp4", { form: "root", media: true, hash: "#usage" }),
+            blogAsset("wp-content/uploads/2026/12/Diagram", { form: "dot", query: true }),
+            blogAsset("api/article", { form: "root", slash: true }),
+            blogAsset("API", { form: "root" }),
+            blogAsset("", { form: "root", slash: true, hash: "#usage" }),
+            blogPage("ai-and-ml/github-copilot/x", { form: "root", media: true, slash: true })
+          ]
+        }
+      },
+      {
+        name: "absolute GitHub Blog URLs from other source sites",
+        history: {
+          origin: originAt("docs/agents/overview.md"),
+          translated: translatedOnly("blog.github.com/changelog/2026-12-11-y", "blog.github.com/news-insights/company-news/z"),
+          links: [
+            blogPage("changelog/2026-12-11-y", { alias: true, slash: true, query: true, queryItem: 1, hash: "#usage" }),
+            blogPage("changelog/2026-12-11-y", { scheme: "HTTPS://", upperHost: true }),
+            blogPage("news-insights/Company-News/z", { slash: true }),
+            blogPage("ai-and-ml/github-copilot/w", { alias: true, scheme: "//", slash: true })
+          ]
+        }
+      },
+      {
         name: "links outside the source sites stay as written",
         history: {
           origin: originAt("docs/agents/overview.md"),
@@ -936,6 +1107,20 @@ oracleProperty({
         trace.map((observation) =>
           observation.checkpoint === "hrefs" && Array.isArray(observation.value)
             ? { ...observation, value: observation.value.map((href) => String(href).replace(".html", ".md")) }
+            : observation
+        )
+    },
+    {
+      name: "GitHub Blog article URLs without the trailing slash",
+      law: "link targets",
+      history: { fixed: "GitHub Blog links to articles" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          observation.checkpoint === "hrefs" && Array.isArray(observation.value)
+            ? {
+                ...observation,
+                value: observation.value.map((href) => String(href).replace(/(https:\/\/blog\.github\.com\/[^?#]+)\//, "$1"))
+              }
             : observation
         )
     },

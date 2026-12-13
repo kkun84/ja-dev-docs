@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { judge, planPage, renderPage } from "../core/page.ts"
 import { displayPage } from "../core/site.ts"
-import { parsePageUrl, type PageRef } from "../core/source.ts"
+import { parsePageUrl, type PageRef, type RepositorySource } from "../core/source.ts"
 import { testLayer, type TestOptions } from "../layers/test/index.ts"
 import { expandGithubLiquid, loadVariables } from "./source.ts"
 
@@ -21,14 +21,14 @@ const fixtures: Readonly<Record<string, string>> = Object.fromEntries(
     })
 )
 
-const refOf = (url: string): PageRef => {
+const refOf = (url: string): PageRef<RepositorySource> => {
   const ref = parsePageUrl(url)
 
-  if (ref === undefined) {
+  if (ref?.source.kind !== "repository") {
     throw new Error(`unsupported URL in the test: ${url}`)
   }
 
-  return ref
+  return { source: ref.source, path: ref.path }
 }
 
 const expandPage = (url: string, options: TestOptions = {}) => {

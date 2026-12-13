@@ -54,6 +54,17 @@ describe("訳文の記録", () => {
     expect(json.endsWith("}\n")).toBe(true)
   })
 
+  it.effect("記事のサイトの記録は、リポジトリとファイルの代わりに原文の更新日時を残す", () =>
+    Effect.gen(function* () {
+      const { repo: _repo, file: _file, commit: _commit, ...rest } = record
+      const article: TranslationRecord = { ...rest, url: "https://blog.github.com/changelog/x/", modifiedAt: "2026-01-01T00:00:00.000Z" }
+      const json = encodeRecord(article)
+
+      expect(yield* decodeRecord(json)).toStrictEqual(article)
+      expect(json.indexOf('"modifiedAt"')).toBeLessThan(json.indexOf('"translatedAt"'))
+    })
+  )
+
   it.effect("コミットや手順の無い古い記録も読める", () =>
     Effect.gen(function* () {
       const { commit: _commit, steps: _steps, unresolvedLiquid: _liquid, ...old } = record

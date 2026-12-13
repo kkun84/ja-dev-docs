@@ -1,6 +1,6 @@
 // コードブロックを、原文のサイトと同じく色付けする。明るい画面と暗い画面の両方の色を、style属性のCSS変数に入れる。
 // どちらの色を使うかは、CSS(site/styles/origin.cssの.shiki)が配色で選ぶ。
-// 配色は、GitHub DocsとMermaidはGitHubの配色、VS CodeはVS Codeの既定の配色(Light+とDark+)にする。
+// 配色は、GitHub Docs、Mermaid、GitHub BlogはGitHubの配色、VS CodeはVS Codeの既定の配色(Light+とDark+)にする。
 import type { Element, Root } from "hast"
 import { toString } from "hast-util-to-string"
 import { bundledLanguages, createHighlighter, type BundledLanguage, type Highlighter } from "shiki"
@@ -9,7 +9,8 @@ import { classesOf, elements, isElement } from "./hast.ts"
 const THEMES = {
   github: { light: "github-light", dark: "github-dark" },
   vscode: { light: "light-plus", dark: "dark-plus" },
-  mermaid: { light: "github-light", dark: "github-dark" }
+  mermaid: { light: "github-light", dark: "github-dark" },
+  blog: { light: "github-light", dark: "github-dark" }
 } as const
 
 let highlighter: Promise<Highlighter> | undefined

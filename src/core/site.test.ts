@@ -8,7 +8,7 @@ import {
   headingIds,
   hostLabel,
   hostOf,
-  licenseOf,
+  rightsOf,
   recentOf,
   releaseDate,
   sectionOf,
@@ -79,6 +79,7 @@ describe("一覧", () => {
       ["code.visualstudio.com", 0],
       ["docs.github.com", 0],
       ["mermaid.js.org", 0],
+      ["blog.github.com", 0],
       ["example.com", 1]
     ])
   })
@@ -215,6 +216,29 @@ describe("displayPage", () => {
   it("リストの無い下のページの一覧は空にする", () => {
     expect(displayPage('---\nchildPages: "文だけ"\n---\n', []).children).toStrictEqual([])
   })
+
+  it("GitHub Blogの記事の情報を読み、公開日は原文のサイトと同じく米国太平洋時間の英語で書く", () => {
+    const page = displayPage(
+      '---\ntitle: "題名"\ncollection: "changelog"\npublished: "2026-12-12T00:36:06.000Z"\nchangeType: "Release"\nlabels: "Copilot, Actions"\n---\n本文\n',
+      []
+    )
+
+    expect(page.blog).toStrictEqual({
+      changelog: true,
+      published: "December 11, 2026",
+      authors: [],
+      category: undefined,
+      subcategory: undefined,
+      changeType: "Release",
+      labels: ["Copilot", "Actions"]
+    })
+  })
+
+  it("GitHub Blogの記事の分類と著者を読む", () => {
+    const page = displayPage('---\ncollection: "blog"\nauthor: "Ada, Bob"\ncategory: "AI & ML"\nsubcategory: "GitHub Copilot"\n---\n', [])
+
+    expect(page.blog).toMatchObject({ changelog: false, authors: ["Ada", "Bob"], category: "AI & ML", subcategory: "GitHub Copilot" })
+  })
 })
 
 describe("見出しのID", () => {
@@ -266,9 +290,10 @@ describe("見出しのID", () => {
 
 describe("帰属表示", () => {
   it("原文のサイトごとのライセンスを返す", () => {
-    expect(licenseOf("https://docs.github.com/en/x").name).toBe("CC BY 4.0")
-    expect(licenseOf("https://code.visualstudio.com/docs/x").name).toBe("CC BY 3.0 US")
-    expect(licenseOf("https://mermaid.js.org/syntax/flowchart.html").name).toBe("MIT License")
+    expect(rightsOf("https://docs.github.com/en/x").license?.name).toBe("CC BY 4.0")
+    expect(rightsOf("https://code.visualstudio.com/docs/x").license?.name).toBe("CC BY 3.0 US")
+    expect(rightsOf("https://mermaid.js.org/syntax/flowchart.html").license?.name).toBe("MIT License")
+    expect(rightsOf("https://blog.github.com/changelog/x/")).toStrictEqual({ author: "GitHub, Inc.", license: undefined })
   })
 
   it("原文のコミットの時点のファイルのURLを作る", () => {
@@ -276,6 +301,7 @@ describe("帰属表示", () => {
       "https://github.com/github/docs/blob/abc/content/x.md"
     )
     expect(sourceFileUrl({ repo: "github/docs", file: "content/x.md", commit: undefined })).toBeUndefined()
+    expect(sourceFileUrl({ repo: undefined, file: undefined, commit: undefined })).toBeUndefined()
   })
 
   it("ブックマークレットは、開いているページのURLをこのサイトの後ろに付ける", () => {

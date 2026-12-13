@@ -51,7 +51,7 @@ Cloudflare Workersの無料プランで公開します。Cloudflareが新規プ�
 
 ネットの攻撃や情報漏洩に備え、絞れる相手は絞ります。翻訳をリクエストする入口を海外やデータセンターのボットに叩かれ、Geminiの無料枠や1日の受付の上限を使われることも防ぎます。
 
-ゾーン`keke.works`のWAFカスタムルールで、本番のホスト名(`ja-dev-docs.keke.works`と、転送のために残す`ja.keke.works`)への次の接続を止め、403を返します。ルールは`src/core/firewall.ts`が決め、`scripts/deploy.sh`がデプロイのたびに`src/entrypoints/node/firewall.ts`で合わせます。
+ゾーン`keke.works`のWAFカスタムルールで、本番のホスト名(`ja-dev-docs.keke.works`と、転送のために残す`ja.keke.works`)への次の接続を止め、403を返します。ルールは`src/core/firewall.ts`が決め、`scripts/deploy.sh`がデプロイのたびに`src/entrypoints/node/zone.ts`で合わせます。
 
 - 日本以外の国や地域からの接続。Cloudflareが接続元のIPアドレスから判定する国(`ip.src.country`)が`JP`でなければ止めます。
 - Cloudflareが確かめたボット(`cf.client.bot`)。Googlebotなどの検索エンジンのクローラーも止めるので、サイトは検索結果に出ません。サイトは、原文のURLの前に足して開く道具として使います。
@@ -70,6 +70,26 @@ WAFのルールは、Workerより前に、静的ファイルへのリクエス�
 検索エンジンには、ほかの方法でも載せません。`robots.txt`で全ページの巡回を断り、どの応答にも`X-Robots-Tag: noindex, nofollow`を付けます。
 
 止められないものもあります。日本の家庭の回線を経由するVPNや、一覧に無い事業者からの接続は通ります。ゾーン全体に掛かるBot Fight Modeは、ゾーンのほかのホスト名にも効き、このサイトだけに絞れないので使いません。プレビューのURLは`workers.dev`にあり、ゾーンのWAFは掛かりませんが、Cloudflare Accessでログインを求めます。
+
+## ゾーンの設定
+
+ゾーン`keke.works`の設定のうち、TLSとHSTSとメールのDNSレコードも、デプロイのたびに`src/entrypoints/node/zone.ts`で合わせます。中身は`src/core/zone-settings.ts`と`src/core/mail-dns.ts`が決めます。ダッシュボードで変えても、次のデプロイで戻ります。
+
+- TLSは1.2から受けます(`min_tls_version`)。1.0と1.1は、主なブラウザが2020年に使うのをやめた古いバージョンです。
+- HSTSを有効にし、ブラウザに12か月のあいだHTTPSだけで来させます(`security_header`)。サブドメインにも掛け、preloadは付けません。ゾーンの頂点(`keke.works`)で応答を返していないので、ブラウザのpreloadの一覧に載せる条件を満たさないうえ、載せると外すのに数か月かかり、今後`keke.works`の下に置くすべてのホスト名をHTTPSに縛るためです。
+- `X-Content-Type-Options: nosniff`を、ゾーンの設定でも付けます。Workerと`public/_headers`も付けますが、Cloudflareが返すリダイレクトやエラーの応答にも付けるためです。
+
+無料プランでは、TLSの最低のバージョンもHSTSも、ホスト名ごとには決められず、ゾーンのすべてのホスト名に効きます。いまゾーンにあるホスト名はこのサイトの2つだけです。HSTSを有効にした後は、このゾーンのホスト名を、CloudflareのプロキシからDNSだけの設定に切り替えたり、HTTPで出したりしてはいけません。ブラウザが覚えている間、開けなくなります。
+
+ゾーンからはメールを送りも受けもしないので、M3AAWGの「Protecting Parked Domains」(2022)に沿って、そのことをDNSで示します。他人がこのドメインを差出人にしたメールを、受け取る側が拒めるようにするためです。
+
+- ゾーンの頂点と、このサイトのホスト名に、SPF(TXT `v=spf1 -all`)とnull MX(RFC 7505の`MX 0 .`)を置きます。
+- 頂点の`_dmarc`に、DMARC(TXT `v=DMARC1; p=reject`)を置きます。RFC 9989では、`sp`と`np`を書かなければ`p`がサブドメインにも効きます。集計の報告(`rua`)は受け取る宛先が無いので書きません。
+- DKIMの鍵は置きません。鍵が無ければ、偽の署名は検証に通りません。
+
+このサイトが置いたDNSレコードには、コメントに`ja-dev-docs: `を付けます。合わせるときは、このコメントのレコードだけを足し、直し、消します。コメントの無いSPFやMXが同じ名前にあれば、ほかの用途でメールを使っているとみなし、上書きせずにデプロイを止めます。
+
+`CLOUDFLARE_API_TOKEN`には、ゾーン`keke.works`の設定の編集(Zone Settings Edit)とDNSの編集(DNS Edit)の権限も要ります。
 
 ## フレームワーク
 

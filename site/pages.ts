@@ -26,8 +26,8 @@ const SITE_LOOKS: ReadonlyMap<string, { readonly mark: string; readonly color: s
   ["docs.github.com", { mark: "GH", color: "#1f2328", thumb: "github" }],
   ["mermaid.js.org", { mark: "MM", color: "#d6245f", thumb: "mermaid" }],
   ["blog.github.com", { mark: "GB", color: "#6639ba", thumb: "plain" }],
-  ["claude.com", { mark: "CL", color: "#c6613f", thumb: "plain" }],
-  ["platform.claude.com", { mark: "API", color: "#c6613f", thumb: "plain" }]
+  ["claude.com", { mark: "CL", color: "#b0502f", thumb: "plain" }],
+  ["platform.claude.com", { mark: "API", color: "#b0502f", thumb: "plain" }]
 ])
 
 const lookOf = (host: string) => SITE_LOOKS.get(host) ?? { mark: host.slice(0, 2).toUpperCase(), color: "#5b5f66", thumb: "plain" }

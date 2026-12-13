@@ -541,7 +541,7 @@ test.describe("GitHub Blogの記事", () => {
 
 test.describe("Claudeのドキュメント", () => {
   test("原文のサイトのヘッダーと題名の下の導入文を出し、帰属表示には著作権者と原文の取得日を出す", async ({ page }) => {
-    const html = await samplePage("claude", "## 節\n\n> [!NOTE]\n> 補足。\n", { lead: "見本の**導入文**。" })
+    const html = await samplePage("claude", alertsToCallouts("## 節\n\n> [!NOTE]\n> 補足。\n"), { lead: "見本の**導入文**。" })
 
     await serve(page, "claude", html)
     await page.goto(SAMPLE_PATHS.claude)

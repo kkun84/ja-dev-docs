@@ -1,0 +1,34 @@
+{
+  "url": "https://code.visualstudio.com/updates/v1_152",
+  "repo": "microsoft/vscode-docs",
+  "file": "release-notes/v1_152.md",
+  "commit": "a5244d2dca56aa8d303462216e2aad00ce9547c0",
+  "translatedAt": "2026-12-15T11:31:47.501Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 16,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 16
+  },
+  "untranslated": [],
+  "headings": [
+    "Visual Studio Code 1.152 <!-- %IF INSIDERS % (Insiders) %ENDIF % -->",
+    "December 15, 2026",
+    "December 14, 2026",
+    "December 11, 2026"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 16,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 33.267
+    }
+  ]
+}

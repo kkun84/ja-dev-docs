@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-github-copilot-computer-use-available-on-linux-and-in-the-cloud-select-an-option/",
+  "modifiedAt": "2026-12-15T15:42:40.000Z",
+  "translatedAt": "2026-12-16T06:01:06.646Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 6,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 6
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 6,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.54
+    }
+  ]
+}

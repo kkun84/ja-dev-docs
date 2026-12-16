@@ -1,0 +1,139 @@
+{
+  "url": "https://blog.github.com/ai-and-ml/github-copilot/how-github-copilot-fusion-can-save-energy-on-coding-agent-tasks/",
+  "modifiedAt": "2026-12-15T16:00:00.000Z",
+  "translatedAt": "2026-12-16T06:01:30.048Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 81,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 79,
+    "gemini-3.8-flash": 2
+  },
+  "untranslated": [],
+  "headings": [
+    "What Copilot Fusion does",
+    "The results: Lower estimated energy and the best performance",
+    "Where the energy savings came from",
+    "Try Copilot Fusion in your own tasks",
+    "Methodology",
+    "Count the work in each attempt",
+    "Calibrate against open-weight models",
+    "Relative token weights and facility overhead",
+    "References"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 81,
+      "failed": [
+        {
+          "id": 2,
+          "errors": [
+            "placeholder",
+            "broken placeholder",
+            "html tag",
+            "new link"
+          ]
+        },
+        {
+          "id": 3,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 9,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 12,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 14,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 16,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 18,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 30,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 31,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 43,
+          "errors": [
+            "html tag"
+          ]
+        },
+        {
+          "id": 68,
+          "errors": [
+            "placeholder",
+            "broken placeholder",
+            "new link"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 13.711
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 11,
+      "failed": [
+        {
+          "id": 2,
+          "errors": [
+            "placeholder",
+            "broken placeholder",
+            "html tag"
+          ]
+        },
+        {
+          "id": 43,
+          "errors": [
+            "html tag"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 37.644
+    },
+    {
+      "spec": "gemini-3.8-flash@low",
+      "sent": 2,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 231.366
+    }
+  ]
+}

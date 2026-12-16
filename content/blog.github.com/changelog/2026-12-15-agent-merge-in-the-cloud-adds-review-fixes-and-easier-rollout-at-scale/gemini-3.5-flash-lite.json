@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-agent-merge-in-the-cloud-adds-review-fixes-and-easier-rollout-at-scale/",
+  "modifiedAt": "2026-12-15T15:42:40.000Z",
+  "translatedAt": "2026-12-16T06:01:12.376Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 19,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 19
+  },
+  "untranslated": [],
+  "headings": [
+    "Automatically handle pull request feedback",
+    "Automatically enable Agent Merge for every pull request",
+    "Getting started with Agent Merge in the cloud"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 19,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 4.704
+    }
+  ]
+}

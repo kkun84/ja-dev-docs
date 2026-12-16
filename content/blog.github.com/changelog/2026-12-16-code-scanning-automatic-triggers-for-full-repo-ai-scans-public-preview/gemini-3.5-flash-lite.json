@@ -1,0 +1,117 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-16-code-scanning-automatic-triggers-for-full-repo-ai-scans-public-preview/",
+  "modifiedAt": "2026-12-16T11:50:25.000Z",
+  "translatedAt": "2026-12-16T17:16:08.145Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 13,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 13
+  },
+  "untranslated": [],
+  "headings": [
+    "Schedule weekly scans",
+    "Who can use it",
+    "Learn more"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 13,
+      "failed": [
+        {
+          "id": 1,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 2,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 3,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 4,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 5,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 6,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 7,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 8,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 9,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 10,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 11,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 12,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 13,
+          "errors": [
+            "request"
+          ]
+        }
+      ],
+      "error": "request: HTTP 503",
+      "seconds": 187.266
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 13,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 3.493
+    }
+  ]
+}

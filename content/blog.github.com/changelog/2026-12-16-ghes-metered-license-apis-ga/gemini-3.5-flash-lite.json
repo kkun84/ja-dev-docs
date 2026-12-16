@@ -1,0 +1,59 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-16-ghes-metered-license-apis-ga/",
+  "modifiedAt": "2026-12-16T14:49:35.000Z",
+  "translatedAt": "2026-12-16T17:19:23.093Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 4,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 4
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [
+        {
+          "id": 1,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 2,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 3,
+          "errors": [
+            "request"
+          ]
+        },
+        {
+          "id": 4,
+          "errors": [
+            "request"
+          ]
+        }
+      ],
+      "error": "request: HTTP 503",
+      "seconds": 186.654
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 99.883
+    }
+  ]
+}

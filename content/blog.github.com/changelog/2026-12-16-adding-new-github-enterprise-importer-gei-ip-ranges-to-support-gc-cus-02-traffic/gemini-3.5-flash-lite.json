@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-16-adding-new-github-enterprise-importer-gei-ip-ranges-to-support-gc-cus-02-traffic/",
+  "modifiedAt": "2026-12-16T16:11:41.000Z",
+  "translatedAt": "2026-12-16T17:24:13.697Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 7,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 7
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 7,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 111.503
+    }
+  ]
+}

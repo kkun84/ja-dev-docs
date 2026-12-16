@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-16-enterprise-teams-now-support-up-to-15000-members/",
+  "modifiedAt": "2026-12-16T21:24:56.000Z",
+  "translatedAt": "2026-12-16T23:31:33.959Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 4,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 4
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 3.78
+    }
+  ]
+}

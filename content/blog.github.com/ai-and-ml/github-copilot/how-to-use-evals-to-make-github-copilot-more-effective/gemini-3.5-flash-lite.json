@@ -1,0 +1,43 @@
+{
+  "url": "https://blog.github.com/ai-and-ml/github-copilot/how-to-use-evals-to-make-github-copilot-more-effective/",
+  "modifiedAt": "2026-12-16T17:31:44.000Z",
+  "translatedAt": "2026-12-16T23:31:04.067Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 80,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 80
+  },
+  "untranslated": [],
+  "headings": [
+    "Before you begin",
+    "1. Define your task",
+    "Pick a recurring task",
+    "Write down the job and success criteria",
+    "2. Build the eval",
+    "Create an eval with Copilot",
+    "Review the eval before you run it",
+    "3. Build the skill to pass the eval",
+    "Review the results",
+    "Fix what fails",
+    "Check that it passes consistently",
+    "Bonus: Compare models",
+    "Congratulations!",
+    "Optional: more things you can try",
+    "Share feedback and what you built"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 80,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 12.918
+    }
+  ]
+}

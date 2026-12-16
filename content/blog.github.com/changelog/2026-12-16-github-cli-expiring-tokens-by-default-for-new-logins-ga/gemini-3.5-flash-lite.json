@@ -1,0 +1,33 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-16-github-cli-expiring-tokens-by-default-for-new-logins-ga/",
+  "modifiedAt": "2026-12-16T21:58:26.000Z",
+  "translatedAt": "2026-12-16T23:31:41.895Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 15,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 15
+  },
+  "untranslated": [],
+  "headings": [
+    "Sign in again to switch",
+    "Using expiring tokens with Git",
+    "Things to watch out for",
+    "Who can use it",
+    "Opting out"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 15,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 2.595
+    }
+  ]
+}

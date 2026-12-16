@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-github-noodles-in-technical-preview/",
+  "modifiedAt": "2026-12-15T15:42:40.000Z",
+  "translatedAt": "2026-12-16T01:17:30.429Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 16,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 16
+  },
+  "untranslated": [],
+  "headings": [
+    "Inside a noodle",
+    "Use agents with Noodles",
+    "Availability"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 16,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 3.396
+    }
+  ]
+}

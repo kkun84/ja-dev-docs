@@ -1,0 +1,32 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-pull-request-artifacts-public-preview/",
+  "modifiedAt": "2026-12-15T15:42:40.000Z",
+  "translatedAt": "2026-12-16T01:17:21.153Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 35,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 35
+  },
+  "untranslated": [],
+  "headings": [
+    "What you can share",
+    "Why it matters",
+    "Get Started",
+    "Share your feedback"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 35,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 5.086
+    }
+  ]
+}

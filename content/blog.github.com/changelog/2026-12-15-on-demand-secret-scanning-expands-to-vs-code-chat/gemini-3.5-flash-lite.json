@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-on-demand-secret-scanning-expands-to-vs-code-chat/",
+  "modifiedAt": "2026-12-16T02:12:13.000Z",
+  "translatedAt": "2026-12-16T06:11:51.115Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 21,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 21
+  },
+  "untranslated": [],
+  "headings": [
+    "Secret scanning in VS Code Chat",
+    "Secret scanning by default in Copilot",
+    "Estimated secret detection consumption"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 21,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 4.336
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-kimi-k3-1-pro-is-now-available-in-github-copilot/",
+  "modifiedAt": "2026-12-15T21:31:11.000Z",
+  "translatedAt": "2026-12-16T06:11:31.198Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 23,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 23
+  },
+  "untranslated": [],
+  "headings": [
+    "Availability in GitHub Copilot",
+    "Enabling access for Copilot Business and Copilot Enterprise"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 23,
+      "failed": [
+        {
+          "id": 23,
+          "errors": [
+            "placeholder",
+            "new link"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 3.858
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 1,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 4.156
+    }
+  ]
+}

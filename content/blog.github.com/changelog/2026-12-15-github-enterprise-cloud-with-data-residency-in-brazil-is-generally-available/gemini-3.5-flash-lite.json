@@ -1,0 +1,29 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-15-github-enterprise-cloud-with-data-residency-in-brazil-is-generally-available/",
+  "modifiedAt": "2026-12-15T21:10:27.000Z",
+  "translatedAt": "2026-12-16T06:09:50.593Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 10,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 10
+  },
+  "untranslated": [],
+  "headings": [
+    "How can you get started?"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 10,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 96.399
+    }
+  ]
+}

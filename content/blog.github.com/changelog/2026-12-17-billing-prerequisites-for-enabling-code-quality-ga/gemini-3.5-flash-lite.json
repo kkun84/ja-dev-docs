@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-billing-prerequisites-for-enabling-code-quality-ga/",
+  "modifiedAt": "2026-12-17T16:20:31.000Z",
+  "translatedAt": "2026-12-17T18:31:13.512Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 4,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 4
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 8.17
+    }
+  ]
+}

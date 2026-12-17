@@ -1,0 +1,29 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-sync-your-copilot-customizations-to-the-cloud-with-dotfiles/",
+  "modifiedAt": "2026-12-17T17:45:23.000Z",
+  "translatedAt": "2026-12-17T18:31:31.660Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 12,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 12
+  },
+  "untranslated": [],
+  "headings": [
+    "To get started"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 12,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 5.412
+    }
+  ]
+}

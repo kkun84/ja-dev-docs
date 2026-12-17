@@ -1,0 +1,32 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-pull-request-overview-page-improvements-public-preview/",
+  "modifiedAt": "2026-12-17T20:17:50.000Z",
+  "translatedAt": "2026-12-17T22:45:59.201Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 18,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 18
+  },
+  "untranslated": [],
+  "headings": [
+    "🔄 Rerun failed checks from the overview",
+    "💬 Dismiss reviews directly from the review card",
+    "🔧 Fixes and restored behavior",
+    "✨ Try the new Overview page and give feedback"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 18,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 2.57
+    }
+  ]
+}

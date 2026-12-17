@@ -1,0 +1,47 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-list-github-code-quality-findings-with-the-github-mcp-server/",
+  "modifiedAt": "2026-12-17T21:38:38.000Z",
+  "translatedAt": "2026-12-17T22:46:05.865Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 11,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 11
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 11,
+      "failed": [
+        {
+          "id": 10,
+          "errors": [
+            "untranslated"
+          ]
+        },
+        {
+          "id": 11,
+          "errors": [
+            "untranslated"
+          ]
+        }
+      ],
+      "finishReason": "STOP",
+      "seconds": 1.954
+    },
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 2,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.024
+    }
+  ]
+}

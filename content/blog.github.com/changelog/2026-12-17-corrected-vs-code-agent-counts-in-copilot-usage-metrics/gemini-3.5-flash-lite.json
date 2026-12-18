@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-corrected-vs-code-agent-counts-in-copilot-usage-metrics/",
+  "modifiedAt": "2026-12-18T00:58:37.000Z",
+  "translatedAt": "2026-12-18T02:16:24.198Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 18,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 18
+  },
+  "untranslated": [],
+  "headings": [
+    "What you'll see",
+    "Why it happened",
+    "Important notes"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 18,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 3.731
+    }
+  ]
+}

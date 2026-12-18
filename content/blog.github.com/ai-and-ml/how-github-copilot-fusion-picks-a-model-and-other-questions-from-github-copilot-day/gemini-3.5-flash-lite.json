@@ -1,0 +1,47 @@
+{
+  "url": "https://blog.github.com/ai-and-ml/how-github-copilot-fusion-picks-a-model-and-other-questions-from-github-copilot-day/",
+  "modifiedAt": "2026-12-17T23:34:10.000Z",
+  "translatedAt": "2026-12-18T02:16:01.659Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 79,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 79
+  },
+  "untranslated": [],
+  "headings": [
+    "GitHub Copilot Fusion",
+    "How does GitHub Copilot Fusion pick a model?",
+    "Is GitHub Copilot Fusion a separate product, and what does it cost?",
+    "Can I control which models GitHub Copilot Fusion uses?",
+    "GitHub Copilot code review",
+    "How do I keep code review thorough without overspending?",
+    "Automations and the Copilot SDK",
+    "How do I build the factories from the stream?",
+    "Can I share automations and keep a person in the loop?",
+    "What does it mean to run an agent \"as your organization\"?",
+    "Cloud sandboxes",
+    "How does an agent in a cloud sandbox reach our private resources?",
+    "Is a cloud sandbox the same as a codespace?",
+    "For engineering leaders",
+    "How do I keep AI spend predictable across a team?",
+    "How do I get my security team on board?",
+    "How to optimally use AI",
+    "With AI doing more of the work, should I still learn coding fundamentals?",
+    "Keep building"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 79,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 12.27
+    }
+  ]
+}

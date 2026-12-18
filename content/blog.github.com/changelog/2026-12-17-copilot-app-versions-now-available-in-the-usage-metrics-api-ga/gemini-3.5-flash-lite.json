@@ -1,0 +1,31 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-17-copilot-app-versions-now-available-in-the-usage-metrics-api-ga/",
+  "modifiedAt": "2026-12-18T00:46:43.000Z",
+  "translatedAt": "2026-12-18T02:16:18.123Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 11,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 11
+  },
+  "untranslated": [],
+  "headings": [
+    "What's new",
+    "Why this matters",
+    "Important notes"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 11,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 1.833
+    }
+  ]
+}

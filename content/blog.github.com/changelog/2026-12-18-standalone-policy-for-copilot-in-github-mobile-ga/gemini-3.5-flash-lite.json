@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-18-standalone-policy-for-copilot-in-github-mobile-ga/",
+  "modifiedAt": "2026-12-18T13:32:36.000Z",
+  "translatedAt": "2026-12-18T15:01:16.540Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 4,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 4
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 4,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 9.038
+    }
+  ]
+}

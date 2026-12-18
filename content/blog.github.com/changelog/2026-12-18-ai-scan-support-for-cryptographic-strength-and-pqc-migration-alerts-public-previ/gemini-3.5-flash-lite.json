@@ -1,0 +1,27 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-18-ai-scan-support-for-cryptographic-strength-and-pqc-migration-alerts-public-previ/",
+  "modifiedAt": "2026-12-18T13:37:18.000Z",
+  "translatedAt": "2026-12-18T15:01:29.762Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 9,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 9
+  },
+  "untranslated": [],
+  "headings": [],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 9,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 36.153
+    }
+  ]
+}

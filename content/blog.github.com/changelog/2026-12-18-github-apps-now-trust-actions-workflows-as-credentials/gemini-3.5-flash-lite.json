@@ -1,0 +1,29 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-18-github-apps-now-trust-actions-workflows-as-credentials/",
+  "modifiedAt": "2026-12-18T19:13:01.000Z",
+  "translatedAt": "2026-12-18T19:50:26.124Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 12,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 12
+  },
+  "untranslated": [],
+  "headings": [
+    "Get started"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 12,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 12.923
+    }
+  ]
+}

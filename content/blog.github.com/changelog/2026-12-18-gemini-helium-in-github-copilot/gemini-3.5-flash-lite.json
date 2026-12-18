@@ -1,0 +1,30 @@
+{
+  "url": "https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/",
+  "modifiedAt": "2026-12-18T18:58:43.000Z",
+  "translatedAt": "2026-12-18T19:49:36.252Z",
+  "model": "gemini-3.5-flash-lite",
+  "chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash@low"
+  ],
+  "segments": 22,
+  "segmentsByModel": {
+    "gemini-3.5-flash-lite": 22
+  },
+  "untranslated": [],
+  "headings": [
+    "Availability in GitHub Copilot",
+    "Enabling access"
+  ],
+  "unresolvedLiquid": [],
+  "steps": [
+    {
+      "spec": "gemini-3.5-flash-lite",
+      "sent": 22,
+      "failed": [],
+      "finishReason": "STOP",
+      "seconds": 45.762
+    }
+  ]
+}
